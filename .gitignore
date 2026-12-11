@@ -1,0 +1,90 @@
+# ============================================================
+# Secrets & environment files — NEVER commit these
+# ============================================================
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+google-services.json
+GoogleService-Info.plist
+*.pfx
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+key.properties
+
+# ============================================================
+# .NET
+# ============================================================
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.rsuser
+.vs/
+*.nupkg
+coverage*.json
+coverage*.xml
+
+# ============================================================
+# Node / frontend
+# ============================================================
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.local
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================
+# Flutter / Dart
+# ============================================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+*.iml
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/Pods/
+
+# ============================================================
+# Python
+# ============================================================
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# IDEs & OS
+# ============================================================
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.sw?
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log

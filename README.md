@@ -1,0 +1,93 @@
+# EventFlow AI
+
+EventFlow AI is an AI-powered event management platform. This monorepo contains:
+
+| App | Path | Stack |
+|---|---|---|
+| API (the only component that touches the database) | [`backend/`](backend) | C# / ASP.NET Core on .NET 10 (layered modular monolith) |
+| Web app | [`frontend/`](frontend) | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query |
+| Mobile app | [`mobile/`](mobile) | Flutter, Riverpod, Dio, GoRouter |
+| AI service (internal, no database access) | [`ai-service/`](ai-service) | Python 3.12, FastAPI, LangGraph, Pydantic v2 |
+
+Data will live in Neon PostgreSQL, accessed only by the API through EF Core (from a later phase).
+**Current status:** Phase 01. The scaffolding is in place, with health and ping endpoints only.
+See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
+
+## Prerequisites
+
+| Tool | Version used | Notes |
+|---|---|---|
+| .NET SDK | 10.0.404 | Pinned in `backend/global.json` (`rollForward: latestFeature`) |
+| Node.js / npm | 24.x LTS / 11.x | CI uses the current LTS |
+| Flutter / Dart | 3.47.x stable / 3.13.x | |
+| Python | 3.12.x | The AI service requires `>=3.12,<3.13` |
+| Docker Desktop | 29.x, Compose v5 | Optional; runs the API and AI service in containers |
+
+## Configuration
+
+No secrets are committed. Copy [`.env.example`](.env.example) to `.env` (git-ignored) or use `dotnet user-secrets` for
+the API. Phase 01 needs no secrets at all. The web app reads `VITE_API_BASE_URL` from `frontend/.env.local`
+(see `frontend/.env.example`).
+
+## Running locally
+
+### API: http://localhost:5000
+```bash
+cd backend
+dotnet run --project src/EventFlow.Api --launch-profile http
+```
+- `GET /health`: health check
+- `GET /api/v1/ping`: `{ "status": "ok", "version": "0.1.0", "timestampUtc": "..." }`
+- `/swagger`: Swagger UI (Development, or when `Swagger__Enabled=true`)
+
+### Web app: http://localhost:5173
+```bash
+cd frontend
+cp .env.example .env.local     # VITE_API_BASE_URL=http://localhost:5000
+npm ci
+npm run dev
+```
+
+### Mobile app
+```bash
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000   # Android emulator: the host is 10.0.2.2
+flutter run --dart-define=API_BASE_URL=http://localhost:5000  # iOS simulator / desktop / web
+```
+
+### AI service: http://localhost:8000
+```bash
+cd ai-service
+py -3.12 -m venv .venv                 # macOS/Linux: python3.12 -m venv .venv
+.venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn app.main:app --reload --port 8000
+```
+
+### Whole stack
+```bash
+docker compose up --build              # API :5000 + AI service :8000
+./scripts/dev-up.sh                    # same, via the script (Windows: .\scripts\dev-up.ps1)
+./scripts/dev-up.sh --native           # API + AI service + web without Docker (Windows: -Native)
+```
+
+## Running all tests
+
+```bash
+./scripts/check.sh                     # Windows: .\scripts\check.ps1
+```
+Or one app at a time:
+
+| App | Command |
+|---|---|
+| backend | `dotnet build -c Release && dotnet test -c Release` |
+| frontend | `npm run lint && npm test && npm run build` |
+| mobile | `flutter analyze && flutter test` |
+| ai-service | `ruff check . && mypy app && pytest` |
+
+GitHub Actions runs the same checks for each app (`.github/workflows/`), triggered by changes under that app's folder.
+
+## Documentation
+- [CLAUDE.md](CLAUDE.md): project rules and commands for AI-assisted development
+- [docs/](docs): architecture, security, API, progress, ADRs and phase prompts

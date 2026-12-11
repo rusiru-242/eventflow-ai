@@ -1,0 +1,49 @@
+# Local development stack: EventFlow API + internal AI service.
+# Usage: docker compose up --build
+#
+# Values are interpolated from an optional, untracked root .env file (copy .env.example).
+# Each service receives ONLY the variables listed below. The whole .env file is deliberately
+# not passed to containers, so the AI service can never receive database credentials.
+
+name: eventflow-ai
+
+services:
+  api:
+    build:
+      context: ./backend
+    image: eventflow-api:local
+    ports:
+      - "5000:8080"
+    environment:
+      # Non-Development environment => structured JSON logs. Swagger is enabled explicitly for local use.
+      ASPNETCORE_ENVIRONMENT: Docker
+      Swagger__Enabled: "true"
+      Cors__AllowedOrigins: ${Cors__AllowedOrigins:-http://localhost:5173}
+      AiService__BaseUrl: http://ai-service:8000
+      AiService__SharedSecret: ${AiService__SharedSecret:-}
+    depends_on:
+      ai-service:
+        condition: service_healthy
+
+  ai-service:
+    build:
+      context: ./ai-service
+    image: eventflow-ai-service:local
+    ports:
+      - "8000:8000"
+    environment:
+      BACKEND_BASE_URL: http://api:8080
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    # The AI service must never receive database credentials.
+
+  # ---------------------------------------------------------------------------
+  # Database (later phases): EventFlow uses Neon serverless PostgreSQL, so no
+  # database container runs here. Only the API will receive the connection strings:
+  #   ConnectionStrings__DefaultConnection    (pooled Neon endpoint, runtime)
+  #   ConnectionStrings__MigrationsConnection (direct Neon endpoint, EF Core migrations)
+  # e.g. under services.api.environment:
+  #   ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?set in .env}
+  # ---------------------------------------------------------------------------
