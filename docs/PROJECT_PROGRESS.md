@@ -2,25 +2,31 @@
 
 Status values: Not started · In progress · In review · Done.
 
-| Phase | Title | Status |
-|---|---|---|
-| 01 | Project initialization & repository setup | In review |
-| 02 | _To be defined_ | Not started |
-| 03 | _To be defined_ | Not started |
-| 04 | _To be defined_ | Not started |
-| 05 | _To be defined_ | Not started |
-| 06 | _To be defined_ | Not started |
-| 07 | _To be defined_ | Not started |
-| 08 | _To be defined_ | Not started |
-| 09 | _To be defined_ | Not started |
-| 10 | _To be defined_ | Not started |
-| 11 | _To be defined_ | Not started |
-| 12 | _To be defined_ | Not started |
-| 13 | _To be defined_ | Not started |
-| 14 | _To be defined_ | Not started |
-| 15 | _To be defined_ | Not started |
-| 16 | _To be defined_ | Not started |
-| 17 | _To be defined_ | Not started |
-| 18 | _To be defined_ | Not started |
-| 19 | _To be defined_ | Not started |
-| 20 | _To be defined_ | Not started |
+| Phase | Title | Status | Notes |
+|---|---|---|---|
+| 01 | Project Initialization & Repository Setup | In review | Local checks pass; awaiting first CI run and Android emulator check. |
+| 02 | Database Architecture & Neon PostgreSQL Integration | Not started | |
+| 03 | Authentication & Role-Based Access Control | Not started | |
+| 04 | UI/UX Design System & Frontend Foundation | Not started | |
+| 05 | Event & Registration Management | Not started | |
+| 06 | Venue & Scheduling Management | Not started | |
+| 07 | Equipment & Resource Management | Not started | |
+| 08 | Budget & Approval Management | Not started | |
+| 09 | Public Website & Attendee Portal | Not started | |
+| 10 | Organizer Portal | Not started | |
+| 11 | Admin Dashboard | Not started | |
+| 12 | Flutter Mobile Application | Not started | |
+| 13 | AI Planning & Coordination Agent | Not started | |
+| 14 | AI Venue Scheduling Agent | Not started | |
+| 15 | AI Resource Allocation Agent | Not started | |
+| 16 | AI Budget & Compliance Agent | Not started | |
+| 17 | Complete Multi-Agent Workflow Integration | Not started | |
+| 18 | Testing, Security, Performance & Bug Fixes | Not started | |
+| 19 | Deployment & CI/CD | Not started | |
+| 20 | Final QA, Documentation & Release | Not started | |
+
+## Known follow-ups
+
+- Rate limiter needs ForwardedHeaders support when hosted behind a proxy (Phase 19).
+- HTTPS redirection and HSTS to be enabled when hosting is decided (Phase 19).
+- Re-check typescript-eslint support for TypeScript 7 before upgrading.

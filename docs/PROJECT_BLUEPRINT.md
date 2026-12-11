@@ -2,4 +2,4 @@
 
 Product vision, personas, scope and feature roadmap.
 
-> To be completed in a later phase (phase number to be assigned in the phase plan; see [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md)).
+> Updated every phase as scope and features are delivered (see [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md)).
