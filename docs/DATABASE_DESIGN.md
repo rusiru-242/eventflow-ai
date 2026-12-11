@@ -1,6 +1,6 @@
 # EventFlow AI — Database Design
 
-> **Status:** Phase 02 Part A. This is a design for review; nothing is implemented yet.
+> **Status:** Implemented in Phase 02 (Part B). The review decisions are recorded in §9 and applied throughout.
 > **Scope:** the complete PostgreSQL schema on Neon, built with EF Core Code-First (Npgsql): 48 domain tables plus
 > 4 ASP.NET Core Identity support tables, **52 tables in all**.
 > Only the ASP.NET Core API connects to this database (CLAUDE.md rule 3).
@@ -30,14 +30,14 @@
 | Timestamps | `timestamptz`, always UTC. The CLR type is `DateTime` (`Kind=Utc`), because Npgsql maps `tstzrange` to `NpgsqlRange<DateTime>` and one type should be used throughout (see Q17). |
 | Standard columns | **Every** table has `created_at` and `updated_at` (`timestamptz NOT NULL DEFAULT now()`), set by an EF `SaveChanges` interceptor. The DB default is a safety net for raw SQL. On append-only tables `updated_at` always equals `created_at`. |
 | Authorship | Mutable aggregates also have `created_by` and `updated_by` (`uuid NULL → users.id`, `ON DELETE RESTRICT`). NULL means a system or AI actor. |
-| Money | `numeric(14,2)`. Never `float`, `real` or `double`. Every monetary amount has a currency `char(3)` on its own row or its parent row, checked with `CHECK (currency ~ '^[A-Z]{3}$')` (ISO 4217). |
+| Money | `numeric(14,2)`. Never `float`, `real` or `double`. Every monetary amount has a currency `char(3)` on its own row or its parent row, checked with `CHECK (currency ~ '^[A-Z]{3}$')` (ISO 4217). Platform default currency: **LKR** (`system_settings` key `currency.default`). One currency per event, enforced by the app; no FX conversion in v1 (Q1). |
 | Quantities | `integer` for countable stock. `numeric(12,2)` for budget line quantities, which can be fractional (e.g. 2.5 days). |
 | Enumerations | `varchar(32)` with `CHECK (col IN (...))`, mapped to C# enums with `HasConversion<string>()`. No native PG enums. A small model-builder helper generates the CHECK from the enum, so the two cannot drift apart. |
 | JSON | `jsonb`, `NOT NULL DEFAULT '{}'::jsonb` unless stated otherwise. |
 | Time windows | `tstzrange`, half-open `[start, end)`. Every range column gets the **bounded half-open check** below, written `HOR(col)` in this document. |
 | Soft delete | **Only** `events`, `venues` and `equipment` have `deleted_at timestamptz NULL`. They get an EF global query filter and partial unique indexes `WHERE deleted_at IS NULL`. Financial records, reservations, allocations, approvals, AI data and audit rows are never deleted. |
 | Optimistic concurrency | The PostgreSQL system column `xmin` is the EF concurrency token on every mutable aggregate: `builder.Property<uint>("xmin").IsRowVersion()`. It needs no DDL. A conflict raises `DbUpdateConcurrencyException`, which the API maps to `409` ProblemDetails. |
-| Foreign keys | Every FK is indexed, either by its own index or as the leading column of a PK or unique index. `ON DELETE RESTRICT` is the default. `CASCADE` applies only to pure child rows (listed per table). Nothing ever cascades into financial, reservation, approval, AI or audit data. |
+| Foreign keys | Every FK is indexed, either by its own index or as the leading column of a PK or unique index. **Exception (Q5):** `created_by` and `updated_by` keep their FKs but get no index. `ON DELETE RESTRICT` is the default. `CASCADE` applies only to pure child rows (listed per table). Nothing ever cascades into financial, reservation, approval, AI or audit data. |
 | Text | `varchar(n)` (EF `HasMaxLength`) where a limit is meaningful. `text` for free-form prose. |
 | Identity tables | Renamed to `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`. |
 
@@ -55,8 +55,8 @@ CHECK (NOT isempty(col) AND NOT lower_inf(col) AND NOT upper_inf(col)
 | **M** (mutable aggregate) | Profile S + `created_by uuid NULL FK→users RESTRICT` + `updated_by uuid NULL FK→users RESTRICT` + `xmin` concurrency token | rows that are edited after creation |
 | **T** (timestamps only) | `created_at` · `updated_at` (the table has a composite or natural key) | join and preference tables |
 
-The column tables in §3 list only the columns **beyond** the profile. All `created_by` and `updated_by` FKs get
-`ix_<table>_created_by` and `ix_<table>_updated_by` indexes, per the "index every FK" rule (see Q5).
+The column tables in §3 list only the columns **beyond** the profile. The `created_by` and `updated_by` FKs are
+**not** indexed (decision Q5).
 
 ---
 
@@ -185,7 +185,7 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | password_hash | text | yes | | NULL for external-login-only users |
 | security_stamp | text | yes | | Identity. Rotated on credential changes. |
 | concurrency_stamp | text | yes | | Identity's own token, kept alongside `xmin` |
-| phone_number | varchar(32) | yes | | Identity (see Q3) |
+| phone_number | varchar(32) | yes | | Identity. The **only** phone column (Q3). |
 | phone_number_confirmed | boolean | no | false | |
 | two_factor_enabled | boolean | no | false | |
 | lockout_end | timestamptz | yes | | |
@@ -281,12 +281,13 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 - Security records with no `created_by` or `updated_by` (the owner is `user_id`). `xmin` guards rotation (§5.6).
 
 #### 7. `user_profiles`: Profile T + xmin
+(The `phone` column from the brief was removed by decision Q3; use `users.phone_number`.)
+
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | user_id | uuid | no | | **PK**, FK → users **CASCADE** (1:1 pure child) |
 | first_name | varchar(100) | no | | |
 | last_name | varchar(100) | no | | |
-| phone | varchar(32) | yes | | Duplicates `users.phone_number` (see Q3) |
 | avatar_url | varchar(2048) | yes | | |
 | time_zone | varchar(64) | no | `'UTC'` | IANA name, validated by the app (`TimeZoneInfo.FindSystemTimeZoneById`) |
 
@@ -510,7 +511,7 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | equipment_id | uuid | no | | FK → equipment RESTRICT |
 | serial_number | varchar(100) | no | | |
 | status | varchar(32) | no | `'Available'` | CK in (`Available`, `InUse`, `Maintenance`, `Retired`) |
-- **UX** `ux_equipment_units_serial_number` (global, as specified; see Q6) · **IX** `ix_equipment_units_equipment_id_status`.
+- **UX** `ux_equipment_units_equipment_id_serial_number (equipment_id, serial_number)` (per item, decision Q6) · **IX** `ix_equipment_units_equipment_id_status`.
 
 #### 25. `resource_allocations`: Profile M
 | Column | Type | Null | Default | Notes |
@@ -564,7 +565,7 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | description | varchar(500) | no | | |
 | quantity | numeric(12,2) | no | 1 | `CK quantity > 0` |
 | unit_cost | numeric(14,2) | no | | `CK unit_cost >= 0` |
-| amount | numeric(14,2) | no | | `CK amount >= 0` (consistency: see Q13) |
+| amount | numeric(14,2) | no | | `CK amount >= 0`; `CK amount = round(quantity * unit_cost, 2)` (Q13) |
 | source | varchar(32) | no | `'Manual'` | CK in (`Manual`, `AIProposal`) |
 | proposal_item_id | uuid | yes | | FK → ai_proposal_items RESTRICT. `CK source <> 'AIProposal' OR proposal_item_id IS NOT NULL`. |
 - **IX** `ix_budget_items_budget_id_category (budget_id, category)`, `ix_budget_items_proposal_item_id`. Never deleted (see Q4).
@@ -925,7 +926,7 @@ CREATE TRIGGER tg_venue_blocks_reservation_overlap
   `Held` rows with `hold_expires_at < now()` (using the `ix_venue_reservations_hold_expiry` index). The booking
   service also releases expired holds for the target venue in the same transaction before inserting.
 
-### 4.3 Append-only guard for `audit_logs`
+### 4.3 Append-only guard for `audit_logs` and the Q12 tables
 ```sql
 CREATE OR REPLACE FUNCTION fn_reject_modification()
 RETURNS trigger LANGUAGE plpgsql AS $$
@@ -943,6 +944,9 @@ CREATE TRIGGER tg_audit_logs_no_truncate
   BEFORE TRUNCATE ON audit_logs
   FOR EACH STATEMENT EXECUTE FUNCTION fn_reject_modification();
 ```
+The same pair of triggers (`tg_<table>_append_only` for UPDATE/DELETE, `tg_<table>_no_truncate` for TRUNCATE) is
+created on every **Q12 table**: `approval_decisions`, `event_status_history`, `check_ins`, `resource_movements`,
+`ai_tool_calls`, `ai_validation_results` and `ai_proposal_items`.
 This adds defence in depth on top of the grants: it also stops accidental changes by the owner role. The owner can
 still disable the trigger deliberately, for example for a retention job (Q15).
 
@@ -978,9 +982,12 @@ CREATE TRIGGER tg_ai_proposals_immutable
 | SQLSTATE | Raised by | API mapping |
 |---|---|---|
 | `23P01` | exclusion constraints (§4.1) | 409 `venue-conflict` |
+| `23505` | unique violation | 409 `duplicate` |
+| `23514` | check violation | 422 `validation` |
+| `23503` | foreign-key violation | 422 `reference-not-found` |
 | `EF001` | reservation overlaps a block | 409 `venue-blocked` |
 | `EF002` | block overlaps a reservation | 409 `venue-block-conflict` |
-| `EF003` | write to an append-only table | 500 (programming error; logged) |
+| `EF003` | UPDATE/DELETE/TRUNCATE on an append-only table (`audit_logs` + Q12 tables) | 500 (programming error; logged) |
 | `EF004` | change to an immutable proposal | 500 (programming error; logged) |
 
 ---
@@ -1071,6 +1078,18 @@ LIMIT n FOR UPDATE SKIP LOCKED`, so several API instances never process the same
 
 The AI service, web app and mobile app get **no** database role (CLAUDE.md rule 3).
 
+**Which connection string uses which role (R2):**
+
+| Setting | Role | Neon endpoint | Used by |
+|---|---|---|---|
+| `ConnectionStrings:MigrationsConnection` | `neondb_owner` | **direct** host (`ep-…`, no `-pooler`) | `dotnet ef database update` (design-time factory), `scripts/db/db-migrate.ps1`, the seed command (default) |
+| `EVENTFLOW_MIGRATIONS_URL` (env var, `postgresql://` form, current session only) | `neondb_owner` | **direct** host | `scripts/db/db-create-app-role.ps1`, `scripts/db/db-grant.ps1` (psql in Docker) |
+| `ConnectionStrings:DefaultConnection` | `eventflow_app` | **pooled** host (`ep-…-pooler`) | The API at runtime |
+
+Step-by-step instructions are in [NEON_SETUP.md](NEON_SETUP.md). The human has no local psql, so the
+`scripts/db/*.ps1` wrappers run `psql` from the official `postgres:17` Docker image with `scripts/sql` mounted
+read-only (R3). Connection strings and passwords come only from environment variables or `Read-Host -AsSecureString`.
+
 ### 6.1 `scripts/sql/create-app-role.sql` (run once per Neon branch, as the owner)
 ```sql
 -- Usage (password comes from the environment, never from this file):
@@ -1099,12 +1118,19 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ### 6.2 `scripts/sql/grant-app-privileges.sql` (run after **every** migration, as the owner; idempotent)
 ```sql
 \set ON_ERROR_STOP on
+-- (Everything below this header is plain SQL, so integration tests can execute it.)
 BEGIN;
 -- Data access on all current tables.
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO eventflow_app;
 
 -- Exception: the audit log is append-only.
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM eventflow_app;
+
+-- Never-delete tables (decision Q4): no DELETE for the app role.
+REVOKE DELETE ON event_budgets, budget_items, expenses, venue_reservations, resource_allocations,
+  resource_movements, approval_requests, approval_decisions, ai_workflows, ai_workflow_steps, ai_proposals,
+  ai_proposal_items, ai_validation_results, ai_tool_calls, event_status_history, check_ins, tickets,
+  event_registrations FROM eventflow_app;
 
 -- Identity's integer identity columns (user_claims, role_claims) need their sequences.
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO eventflow_app;
@@ -1116,7 +1142,6 @@ COMMIT;
 ```
 - I deliberately use **no** `ALTER DEFAULT PRIVILEGES`. A new table stays inaccessible to the app until this
   script runs, so a forgotten grant fails closed and loudly rather than silently granting too much.
-- Optional hardening: revoke `DELETE` on the never-delete tables too (see Q4).
 - Part B adds an integration test that connects as `eventflow_app` and checks that `UPDATE audit_logs` fails.
 
 ---
@@ -1209,11 +1234,11 @@ Guests can browse public events through anonymous endpoints, which also need no 
 | budgets.read_any | | | | | ✔ | ✔ |
 | budgets.manage_any | | | | | | ✔ |
 | budget_rules.manage | | | | | | ✔ |
-| venues.read | | | ✔ | | ✔ | ✔ |
+| venues.read | | ✔ | ✔ | | ✔ | ✔ |
 | venues.manage | | | ✔ | | | ✔ |
 | reservations.read_any | | | ✔ | | ✔ | ✔ |
 | reservations.confirm | | | ✔ | | | ✔ |
-| equipment.read | | | | ✔ | ✔ | ✔ |
+| equipment.read | | ✔ | | ✔ | ✔ | ✔ |
 | equipment.manage | | | | ✔ | | ✔ |
 | movements.record | | | | ✔ | | ✔ |
 | allocations.read_any | | | | ✔ | ✔ | ✔ |
@@ -1231,7 +1256,10 @@ Guests can browse public events through anonymous endpoints, which also need no 
 Notes on the matrix:
 - All staff roles get `registrations.create` and `registrations.manage_own`, so staff can register for events as attendees.
 - An `_own` permission is checked against ownership in the backend (`events.organizer_id = current user`).
-- The rule "an EventApprover cannot decide approvals for events they organize" is not a permission; the decision service enforces it (§5.4).
+- EventOrganizer also has `venues.read` and `equipment.read` (decision Q9).
+- The rule "an EventApprover cannot decide approvals for events they organize" is not a permission; the decision service enforces it for everyone, administrators and overrides included (§5.4, Q10).
+
+**System settings:** `currency.default` = `"LKR"` (Q1).
 
 **Event categories** (name / slug): Conference `conference` · Workshop `workshop` · Seminar `seminar` ·
 Meetup `meetup` · Networking `networking` · Exhibition `exhibition` · Concert `concert` · Sports `sports` ·
@@ -1256,7 +1284,7 @@ Training `training` · Other `other`.
 
 | name | applies_to | condition | required role | min_approvals | sort_order |
 |---|---|---|---|---|---|
-| High-value proposal | Proposal | `{"all":[{"field":"budget.total","op":"gt","value":10000}]}` (in the event's budget currency; see Q1) | EventApprover | 2 | 10 |
+| High-value proposal | Proposal | `{"all":[{"field":"budget.total","op":"gt","value":1000000}]}` (LKR 1,000,000, in the event's budget currency) | EventApprover | 2 | 10 |
 | Standard proposal | Proposal | `{}` | EventApprover | 1 | 100 |
 | Manual event | ManualEvent | `{}` | EventApprover | 1 | 100 |
 
@@ -1265,9 +1293,12 @@ It runs only when `ASPNETCORE_ENVIRONMENT=Development` **and** `--demo` (or `See
 refuses to run otherwise. All demo data is marked: emails use the reserved `.test` TLD, and slugs and SKUs start with `demo-`.
 
 - **Users:** one per role: `attendee@eventflow.test`, `organizer@eventflow.test`, `venues@eventflow.test`,
-  `resources@eventflow.test`, `approver@eventflow.test`, `admin@eventflow.test`. Each has a `user_profiles` row
+  `resources@eventflow.test`, `approver@eventflow.test`, `admin@eventflow.test`, plus a **second approver**
+  `approver2@eventflow.test` so the 2-approval High-value policy can be tested (R1), and two extra attendees
+  `attendee2@eventflow.test` and `attendee3@eventflow.test` so the waitlist has real, distinct people on it. Each has a `user_profiles` row
   and confirmed email. Passwords come from configuration (`Seed:DemoUserPassword` via user-secrets) and are never
   in code. If the value is missing, the seeder stops with a clear error.
+- **All amounts are in LKR** (Q1).
 - **Venues (6):** different cities, capacities (40 to 2,000), rates and feature sets. One gets a future
   `venue_blocks` row (maintenance), so the block rules have something to show.
 - **Equipment (30)** across the 8 categories: about 20 non-serialized items (chairs, cables, …) with
@@ -1279,7 +1310,7 @@ refuses to run otherwise. All demo data is marked: emails use the reserved `.tes
   - Events from `ProposalReady` onward get a minimal proposal with `payload.source = "demo-seed"`, which makes clear it isn't real AI output.
   - `Approved` and later events have matching reservations, allocations and budgets.
 - **Registrations:**
-  - The `Published` event has 2 ticket types, 5 registrations with tickets, and a full ticket type with 2 waitlist entries.
+  - The `Published` event has 2 ticket types (Standard, VIP), 5 registrations with tickets, and the full VIP ticket type has 2 waitlist entries.
   - The `Completed` event has 3 registrations, 2 of them checked in.
 
 ---
@@ -1293,7 +1324,9 @@ CI/CD. They are never run automatically when the app starts in production.
 | # | Migration | Contents | Kind |
 |---|---|---|---|
 | 1 | `InitialSchema` | All 52 tables, PKs, FKs (with delete behaviour), unique and partial indexes, B-tree and BRIN indexes, all CHECK constraints (including enum CHECKs and `HOR`), `jsonb`/`tstzrange`/`inet`/`bytea` columns, the Identity schema with renamed tables. | EF-generated from the model |
-| 2 | `ExtensionsExclusionsTriggers` | `CREATE EXTENSION btree_gist`; `ex_venue_reservations_no_overlap`; `ex_venue_blocks_no_overlap`; the GiST index `ix_resource_allocations_equipment_id_during`; `fn_venue_block_reservation_guard` and its 2 triggers; `fn_reject_modification` with the `audit_logs` triggers; `fn_ai_proposals_immutable` and its trigger. Includes a full `Down()`. | Raw SQL (`migrationBuilder.Sql`) |
+| 2 | `ExtensionsExclusionsTriggers` | `CREATE EXTENSION btree_gist`; `ex_venue_reservations_no_overlap`; `ex_venue_blocks_no_overlap`; the GiST index `ix_resource_allocations_equipment_id_during`; `fn_venue_block_reservation_guard` and its 2 triggers; `fn_reject_modification` with the append-only triggers on `audit_logs` and the 7 Q12 tables; `fn_ai_proposals_immutable` and its trigger. Includes a full `Down()`. | Raw SQL (`migrationBuilder.Sql`) |
+
+A generated idempotent script of both migrations is committed at [docs/db/migrations.sql](db/migrations.sql) for reference.
 
 **Not migrations:**
 - `scripts/sql/create-app-role.sql`: run once per Neon branch by a human.
@@ -1303,37 +1336,40 @@ CI/CD. They are never run automatically when the app starts in production.
 Notes:
 - The EF model doesn't know about migration 2's objects, so future `migrations add` diffs won't touch them.
   Integration tests check they exist (`pg_constraint`, `pg_trigger`, `pg_extension`).
-- Integration tests in Part B should run against a disposable PostgreSQL 17 container (Testcontainers; Docker is
-  available locally and in CI) rather than Neon, so CI needs no database secret (Q18).
+- Integration tests run against a disposable PostgreSQL 17 container (Testcontainers; Docker is available locally
+  and in CI) rather than Neon, so CI needs no database secret (Q18).
+- **Test isolation (R4):** `audit_logs` and the Q12 tables cannot be truncated, so tests never clean up with
+  `TRUNCATE`. Instead the migrations are applied once to a template database, and every test collection gets its
+  own `CREATE DATABASE … TEMPLATE …` copy.
 - Later phases add migrations only for their own changes (e.g. new enum values change a CHECK).
 
 ---
 
 ## 9. Open questions
 
-Each question comes with my recommendation. The design above assumes the recommendation unless noted otherwise.
+Reviewed by the human after Part A. Each decision has been applied throughout this document.
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q1 | **Currency.** Which default/base currency? Can one event mix currencies (ticket prices vs budget)? | Configure a platform default (`system_settings: currency.default`, seeded as `USD` unless you name another). All money within one event, including its budget, uses that event's budget currency; the app enforces this. No FX conversion in v1. |
-| Q2 | **Draft events without dates.** The brief has `ends_at > starts_at`; I made both columns nullable until the event is `Approved` (§10 D1). | Accept. The AI planner picks the window from `event_requests.preferred_window`. |
-| Q3 | **Phone duplication:** `users.phone_number` (Identity) vs `user_profiles.phone`. | Keep Identity's `phone_number` as the single source, and drop `user_profiles.phone` (or keep it only as a public contact number). |
-| Q4 | **App-role DELETE on never-delete tables.** The brief grants DELETE everywhere except `audit_logs`. | Also revoke `DELETE` on the never-delete tables: `event_budgets`, `budget_items`, `expenses`, `venue_reservations`, `resource_allocations`, `resource_movements`, `approval_requests`, `approval_decisions`, all `ai_*` tables, `event_status_history`, `check_ins`, `tickets`, `event_registrations`. Defence in depth at no cost. |
-| Q5 | **Indexing `created_by`/`updated_by`.** "Index every FK" adds about 60 indexes that are rarely queried, and each slows writes. | Exempt these two columns from the rule (FKs kept, no index). Add an index later if an admin screen filters by author. |
-| Q6 | **Equipment serial uniqueness:** global (as specified) or per equipment item? Different manufacturers can share serial numbers. | Use `UNIQUE (equipment_id, serial_number)`. |
-| Q7 | **Ticket codes in plaintext.** A database leak would expose valid ticket codes. | Keep plaintext in v1, because the attendee app must show the QR again and the QR payload is signed. Revisit in Phase 18 (option: store SHA-256 and derive the displayed code with an HMAC). |
-| Q8 | **VenueManager scope:** all venues, or only venues where `venues.manager_id` = the user? This also affects `checkin.perform_any`. | Scope to assigned venues (`manager_id`) when it is set; otherwise all venues. Check-in only for events reserved at their venues. |
-| Q9 | **Organizer access to the catalogue.** The matrix gives organizers no `venues.read` or `equipment.read`, but manual events (`ManualEvent` policy) and reviewing proposals need venue and equipment details. | Grant `venues.read` and `equipment.read` to EventOrganizer. |
-| Q10 | **Self-approval.** Does "cannot decide for own events" also bind SystemAdministrator, including overrides? Enforce in the DB too? | Yes, it binds everyone, overrides included. Enforce it in the application decision service with a test. A DB trigger is optional; I wouldn't add it in v1. |
-| Q11 | **Seeding mechanism:** EF `HasData` (in migrations, needs fixed GUIDs) or an application seeder? | Use an application seeder that upserts by natural key (§7). It is easier to evolve, and the permission list will grow every phase. |
-| Q12 | **More append-only guards.** Apply `fn_reject_modification` to `approval_decisions`, `event_status_history`, `check_ins`, `resource_movements`, `ai_tool_calls`, `ai_validation_results`, `ai_proposal_items` too? | Yes. It's cheap and catches bugs. Add it to migration 2. |
-| Q13 | **`budget_items.amount` consistency and the locked-budget guard.** | Add `CHECK (amount = round(quantity * unit_cost, 2))`. Enforce "no item changes when the budget is locked" in the app for v1, with a trigger in Phase 08 if needed. |
-| Q14 | **Equipment availability algorithm:** the conservative sum of overlapping allocations vs the exact peak. | Phase 07 should implement the exact peak (a sweep over range boundaries in SQL); the conservative sum is a fallback. |
-| Q15 | **Retention and PII.** `audit_logs`, `ai_tool_calls`, `notifications`, `outbox_messages` and `idempotency_keys` grow without bound, and tool-call arguments may contain PII. | Cleanup jobs for outbox (processed > 30 days), idempotency keys (expired) and notifications (read > 180 days). Partition `audit_logs` and `ai_tool_calls` by month in Phase 18 if volume needs it. Redact tool-call arguments before storing them. |
-| Q16 | **Deleting user accounts (privacy requests).** Users are referenced by financial and audit data with RESTRICT. | Never hard-delete. Anonymise instead (scrub email, name, phone and profile; lock out; keep the id). Phase 03 or 18. |
-| Q17 | **CLR timestamp type:** `DateTime` (UTC) or `DateTimeOffset`? | `DateTime` with `Kind=Utc` throughout, because Npgsql ranges use `NpgsqlRange<DateTime>`. A converter or interceptor rejects non-UTC values. |
-| Q18 | **Test database:** Neon branches or local containers? | Testcontainers PostgreSQL 17 for integration tests (no secrets in CI). An optional Neon dev branch for manual testing, with credentials kept in user-secrets. |
-| Q19 | **Enum CHECK `varchar(32)` vs `text`.** The brief says text. | `varchar(32)`, which behaves like `text` in PostgreSQL and bounds the size. A trivial change if you prefer `text`. |
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| Q1 | **Currency.** Which default/base currency? Can one event mix currencies (ticket prices vs budget)? | Configure a platform default (`system_settings: currency.default`, seeded as `USD` unless you name another). All money within one event, including its budget, uses that event's budget currency; the app enforces this. No FX conversion in v1. | **LKR** platform default (`system_settings` `currency.default` = `"LKR"`). One currency per event, app-enforced. No FX in v1. Demo seed uses LKR. |
+| Q2 | **Draft events without dates.** The brief has `ends_at > starts_at`; I made both columns nullable until the event is `Approved` (§10 D1). | Accept. The AI planner picks the window from `event_requests.preferred_window`. | Accepted. |
+| Q3 | **Phone duplication:** `users.phone_number` (Identity) vs `user_profiles.phone`. | Keep Identity's `phone_number` as the single source, and drop `user_profiles.phone` (or keep it only as a public contact number). | Keep `users.phone_number` only. `user_profiles.phone` **removed**. |
+| Q4 | **App-role DELETE on never-delete tables.** The brief grants DELETE everywhere except `audit_logs`. | Also revoke `DELETE` on the never-delete tables: `event_budgets`, `budget_items`, `expenses`, `venue_reservations`, `resource_allocations`, `resource_movements`, `approval_requests`, `approval_decisions`, all `ai_*` tables, `event_status_history`, `check_ins`, `tickets`, `event_registrations`. Defence in depth at no cost. | Accepted. The grants script revokes DELETE on all listed tables. |
+| Q5 | **Indexing `created_by`/`updated_by`.** "Index every FK" adds about 60 indexes that are rarely queried, and each slows writes. | Exempt these two columns from the rule (FKs kept, no index). Add an index later if an admin screen filters by author. | Accepted. No indexes on `created_by`/`updated_by`; FKs kept. |
+| Q6 | **Equipment serial uniqueness:** global (as specified) or per equipment item? Different manufacturers can share serial numbers. | Use `UNIQUE (equipment_id, serial_number)`. | Accepted. `UNIQUE (equipment_id, serial_number)`. |
+| Q7 | **Ticket codes in plaintext.** A database leak would expose valid ticket codes. | Keep plaintext in v1, because the attendee app must show the QR again and the QR payload is signed. Revisit in Phase 18 (option: store SHA-256 and derive the displayed code with an HMAC). | Accepted. Plaintext in v1; revisit in Phase 18. |
+| Q8 | **VenueManager scope:** all venues, or only venues where `venues.manager_id` = the user? This also affects `checkin.perform_any`. | Scope to assigned venues (`manager_id`) when it is set; otherwise all venues. Check-in only for events reserved at their venues. | Accepted. |
+| Q9 | **Organizer access to the catalogue.** The matrix gives organizers no `venues.read` or `equipment.read`, but manual events (`ManualEvent` policy) and reviewing proposals need venue and equipment details. | Grant `venues.read` and `equipment.read` to EventOrganizer. | Accepted. |
+| Q10 | **Self-approval.** Does "cannot decide for own events" also bind SystemAdministrator, including overrides? Enforce in the DB too? | Yes, it binds everyone, overrides included. Enforce it in the application decision service with a test. A DB trigger is optional; I wouldn't add it in v1. | Accepted. |
+| Q11 | **Seeding mechanism:** EF `HasData` (in migrations, needs fixed GUIDs) or an application seeder? | Use an application seeder that upserts by natural key (§7). It is easier to evolve, and the permission list will grow every phase. | Accepted. |
+| Q12 | **More append-only guards.** Apply `fn_reject_modification` to `approval_decisions`, `event_status_history`, `check_ins`, `resource_movements`, `ai_tool_calls`, `ai_validation_results`, `ai_proposal_items` too? | Yes. It's cheap and catches bugs. Add it to migration 2. | Accepted. `fn_reject_modification` (UPDATE/DELETE/TRUNCATE) on the 7 listed tables. |
+| Q13 | **`budget_items.amount` consistency and the locked-budget guard.** | Add `CHECK (amount = round(quantity * unit_cost, 2))`. Enforce "no item changes when the budget is locked" in the app for v1, with a trigger in Phase 08 if needed. | Accepted. `CHECK (amount = round(quantity * unit_cost, 2))` added. |
+| Q14 | **Equipment availability algorithm:** the conservative sum of overlapping allocations vs the exact peak. | Phase 07 should implement the exact peak (a sweep over range boundaries in SQL); the conservative sum is a fallback. | Accepted. |
+| Q15 | **Retention and PII.** `audit_logs`, `ai_tool_calls`, `notifications`, `outbox_messages` and `idempotency_keys` grow without bound, and tool-call arguments may contain PII. | Cleanup jobs for outbox (processed > 30 days), idempotency keys (expired) and notifications (read > 180 days). Partition `audit_logs` and `ai_tool_calls` by month in Phase 18 if volume needs it. Redact tool-call arguments before storing them. | Accepted. |
+| Q16 | **Deleting user accounts (privacy requests).** Users are referenced by financial and audit data with RESTRICT. | Never hard-delete. Anonymise instead (scrub email, name, phone and profile; lock out; keep the id). Phase 03 or 18. | Accepted. |
+| Q17 | **CLR timestamp type:** `DateTime` (UTC) or `DateTimeOffset`? | `DateTime` with `Kind=Utc` throughout, because Npgsql ranges use `NpgsqlRange<DateTime>`. A converter or interceptor rejects non-UTC values. | Accepted. |
+| Q18 | **Test database:** Neon branches or local containers? | Testcontainers PostgreSQL 17 for integration tests (no secrets in CI). An optional Neon dev branch for manual testing, with credentials kept in user-secrets. | Accepted. |
+| Q19 | **Enum CHECK `varchar(32)` vs `text`.** The brief says text. | `varchar(32)`, which behaves like `text` in PostgreSQL and bounds the size. A trivial change if you prefer `text`. | Accepted. |
 
 ---
 
@@ -1357,6 +1393,14 @@ Each question comes with my recommendation. The design above assumes the recomme
 | contact_messages | `handled_by` | Accountability |
 
 No tables were added beyond the 48 plus the 4 Identity support tables.
+
+### Review findings applied in Part B
+| # | Finding | Applied in |
+|---|---|---|
+| R1 | Demo seed adds `approver2@eventflow.test` so the 2-approval High-value policy is testable | §7.2 |
+| R2 | Runtime uses `eventflow_app` over the pooled endpoint; migrations and seeding use the owner over the direct endpoint | §6 |
+| R3 | No local psql: `scripts/db/*.ps1` wrappers run psql from the `postgres:17` Docker image | §6, NEON_SETUP.md |
+| R4 | Tests isolate data with a fresh database per test collection (template copy), never `TRUNCATE` | §8 |
 
 ### Deviations from the conventions
 | # | Deviation | Reason |
