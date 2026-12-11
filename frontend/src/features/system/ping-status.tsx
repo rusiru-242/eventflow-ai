@@ -31,7 +31,7 @@ export function PingStatus() {
 
   return (
     <div role="status" className="flex flex-col items-center gap-1">
-      <p className="flex items-center gap-2 text-green-700 dark:text-green-400">
+      <p className="flex items-center gap-2 text-status-success-foreground">
         <CheckCircle2 aria-hidden="true" />
         API status: {data.status}
       </p>

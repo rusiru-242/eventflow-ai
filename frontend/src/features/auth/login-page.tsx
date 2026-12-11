@@ -4,9 +4,10 @@ import { useForm } from 'react-hook-form'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { preloadPortalChunks } from '@/app/route-modules'
 import { emailSchema, login, safeReturnTo } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/auth-layout'
-import { FormAlert, FormField } from '@/features/auth/components/form-field'
+import { FormAlert, FormField } from '@/components/form-field'
 import { applyApiError } from '@/features/auth/form-errors'
 import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
@@ -21,7 +22,9 @@ type LoginForm = z.infer<typeof loginSchema>
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const returnTo = safeReturnTo(searchParams.get('returnTo'))
+  const requested = searchParams.get('returnTo')
+  // An explicit return path wins; otherwise /portal sends the user to their home portal.
+  const returnTo = requested === null ? '/portal' : safeReturnTo(requested)
   const status = useAuthStore((state) => state.status)
   const endReason = useAuthStore((state) => state.endReason)
 
@@ -37,6 +40,7 @@ export function LoginPage() {
   const onSubmit = handleSubmit(async ({ email, password }) => {
     try {
       await login(email, password)
+      void preloadPortalChunks()
       await navigate(returnTo, { replace: true })
     } catch (error) {
       if (error instanceof ApiError && error.is('email-not-confirmed')) {

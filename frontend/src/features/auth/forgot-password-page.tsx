@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { emailSchema, forgotPassword } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/auth-layout'
-import { FormAlert, FormField } from '@/features/auth/components/form-field'
+import { FormAlert, FormField } from '@/components/form-field'
 import { applyApiError } from '@/features/auth/form-errors'
 
 const forgotSchema = z.object({ email: emailSchema })
