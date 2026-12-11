@@ -1092,10 +1092,11 @@ read-only (R3). Connection strings and passwords come only from environment vari
 
 ### 6.1 `scripts/sql/create-app-role.sql` (run once per Neon branch, as the owner)
 ```sql
--- Usage (password comes from the environment, never from this file):
---   psql "$MIGRATIONS_URL" -v app_role_pw="$EVENTFLOW_APP_DB_PASSWORD" -f scripts/sql/create-app-role.sql
--- Neon requires a strong password for SQL-created roles; generate a long random one.
+-- Usage: scripts/db/db-create-app-role.ps1. The password comes from the environment variable
+-- EVENTFLOW_APP_DB_PASSWORD (read with \getenv into the psql variable app_role_pw), never from this file
+-- or a command line. Neon requires a strong password for SQL-created roles; generate a long random one.
 \set ON_ERROR_STOP on
+\getenv app_role_pw EVENTFLOW_APP_DB_PASSWORD
 
 SELECT format('CREATE ROLE eventflow_app LOGIN PASSWORD %L', :'app_role_pw')
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'eventflow_app')
@@ -1149,7 +1150,7 @@ COMMIT;
 ## 7. Seed data design
 
 Seeding is done by **application seeders**, not migrations (Q11). They run with
-`dotnet run --project src/EventFlow.Api -- seed [--demo]`, or on startup in Development. Every seeder is
+`dotnet run --project src/EventFlow.Api -- seed [--demo]` (never at API startup). Every seeder is
 **idempotent**: it upserts by natural key (`code`, `normalized_name`, `slug`), never by hard-coded id, and it
 never removes rows an admin added.
 
@@ -1401,6 +1402,15 @@ No tables were added beyond the 48 plus the 4 Identity support tables.
 | R2 | Runtime uses `eventflow_app` over the pooled endpoint; migrations and seeding use the owner over the direct endpoint | §6 |
 | R3 | No local psql: `scripts/db/*.ps1` wrappers run psql from the `postgres:17` Docker image | §6, NEON_SETUP.md |
 | R4 | Tests isolate data with a fresh database per test collection (template copy), never `TRUNCATE` | §8 |
+
+### Implementation notes (Part B)
+| # | Note | Reason |
+|---|---|---|
+| I1 | Check violations (`23514`) map to **422** `validation`; foreign-key violations (`23503`) map to **422** `reference-not-found` | The request is well-formed but its content breaks a data rule. 23503 is not in the brief but would otherwise be a 500. |
+| I2 | The database health check is a small custom `IHealthCheck` (`SELECT 1` with a 5 s timeout) instead of the EF/Npgsql health-check package | It reports `Unhealthy` without throwing when no connection string is configured, and its description never contains connection details. |
+| I3 | Identity's schema is pinned to `IdentitySchemaVersions.Version2` (no passkey table) and the Identity entity classes live in Infrastructure | Keeps the 52-table design; the Domain project has no dependency on ASP.NET Core Identity. |
+| I4 | `create-app-role.sql` reads the password with psql's `\getenv` | The wrappers pass secrets to Docker as `-e NAME`, so they never appear on a command line. |
+| I5 | Seeding runs only through the `seed` command (no seeding at startup) | Same rule as migrations: nothing changes the database implicitly. |
 
 ### Deviations from the conventions
 | # | Deviation | Reason |

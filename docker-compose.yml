@@ -21,6 +21,8 @@ services:
       Cors__AllowedOrigins: ${Cors__AllowedOrigins:-http://localhost:5173}
       AiService__BaseUrl: http://ai-service:8000
       AiService__SharedSecret: ${AiService__SharedSecret:-}
+      # Runtime role eventflow_app on the pooled Neon endpoint (from .env). Empty => the API starts and /health/ready is 503.
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:-}
     depends_on:
       ai-service:
         condition: service_healthy
@@ -40,10 +42,7 @@ services:
     # The AI service must never receive database credentials.
 
   # ---------------------------------------------------------------------------
-  # Database (later phases): EventFlow uses Neon serverless PostgreSQL, so no
-  # database container runs here. Only the API will receive the connection strings:
-  #   ConnectionStrings__DefaultConnection    (pooled Neon endpoint, runtime)
-  #   ConnectionStrings__MigrationsConnection (direct Neon endpoint, EF Core migrations)
-  # e.g. under services.api.environment:
-  #   ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?set in .env}
+  # Database: EventFlow uses Neon serverless PostgreSQL, so no database container runs here.
+  # Only the API receives a connection string, and only the runtime one (DefaultConnection, eventflow_app,
+  # pooled endpoint). Migrations and seeding run from the host with the owner role: docs/NEON_SETUP.md.
   # ---------------------------------------------------------------------------

@@ -9,9 +9,8 @@ EventFlow AI is an AI-powered event management platform. This monorepo contains:
 | Mobile app | [`mobile/`](mobile) | Flutter, Riverpod, Dio, GoRouter |
 | AI service (internal, no database access) | [`ai-service/`](ai-service) | Python 3.12, FastAPI, LangGraph, Pydantic v2 |
 
-Data will live in Neon PostgreSQL, accessed only by the API through EF Core (from a later phase).
-**Current status:** Phase 01. The scaffolding is in place, with health and ping endpoints only.
-See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
+Data lives in Neon PostgreSQL, accessed only by the API through EF Core.
+**Current status:** Phase 02 (database) is in review. See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
 
 ## Prerequisites
 
@@ -26,7 +25,7 @@ See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
 ## Configuration
 
 No secrets are committed. Copy [`.env.example`](.env.example) to `.env` (git-ignored) or use `dotnet user-secrets` for
-the API. Phase 01 needs no secrets at all. The web app reads `VITE_API_BASE_URL` from `frontend/.env.local`
+the API (database connection strings: see [Database](#database)). The web app reads `VITE_API_BASE_URL` from `frontend/.env.local`
 (see `frontend/.env.example`).
 
 ## Running locally
@@ -36,9 +35,25 @@ the API. Phase 01 needs no secrets at all. The web app reads `VITE_API_BASE_URL`
 cd backend
 dotnet run --project src/EventFlow.Api --launch-profile http
 ```
-- `GET /health`: health check
+- `GET /health`: overall health, including the database
+- `GET /health/ready`: readiness (database reachable); `GET /health/live`: liveness (no database)
 - `GET /api/v1/ping`: `{ "status": "ok", "version": "0.1.0", "timestampUtc": "..." }`
 - `/swagger`: Swagger UI (Development, or when `Swagger__Enabled=true`)
+
+Without a database connection string the API still starts: `/health/live` is 200 and `/health/ready` is 503.
+
+## Database
+
+PostgreSQL on Neon, managed with EF Core migrations ([design](docs/DATABASE_DESIGN.md)). The API connects as the
+low-privilege role `eventflow_app` (`ConnectionStrings:DefaultConnection`, pooled endpoint); migrations and seeding
+use the owner role (`ConnectionStrings:MigrationsConnection`, direct endpoint). Both live in user-secrets, never in
+the repository. The API never migrates at startup.
+
+- First-time setup and every later migration: **[docs/NEON_SETUP.md](docs/NEON_SETUP.md)** (PowerShell scripts in
+  `scripts/db/`, which run `psql` from the `postgres:17` Docker image).
+- Seeding: `dotnet run --project src/EventFlow.Api -- seed [--demo]` (demo data only in Development).
+- Tests start their own throwaway PostgreSQL container (Testcontainers), so `dotnet test` needs Docker running but
+  no connection string.
 
 ### Web app: http://localhost:5173
 ```bash
@@ -81,7 +96,7 @@ Or one app at a time:
 
 | App | Command |
 |---|---|
-| backend | `dotnet build -c Release && dotnet test -c Release` |
+| backend | `dotnet build -c Release && dotnet test -c Release` (Docker must be running) |
 | frontend | `npm run lint && npm test && npm run build` |
 | mobile | `flutter analyze && flutter test` |
 | ai-service | `ruff check . && mypy app && pytest` |
