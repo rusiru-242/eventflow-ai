@@ -4,8 +4,8 @@ Status values: Not started · In progress · In review · Done.
 
 | Phase | Title | Status | Notes |
 |---|---|---|---|
-| 01 | Project Initialization & Repository Setup | In review | Local checks pass; awaiting first CI run and Android emulator check. |
-| 02 | Database Architecture & Neon PostgreSQL Integration | Not started | |
+| 01 | Project Initialization & Repository Setup | Done | Local checks, CI and Android emulator verified. |
+| 02 | Database Architecture & Neon PostgreSQL Integration | In progress | |
 | 03 | Authentication & Role-Based Access Control | Not started | |
 | 04 | UI/UX Design System & Frontend Foundation | Not started | |
 | 05 | Event & Registration Management | Not started | |
