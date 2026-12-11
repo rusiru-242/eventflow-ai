@@ -1,9 +1,75 @@
+/*
+ * EventFlow AI design tokens: the single source of truth for colour, type, radius, shadow, z-index and motion.
+ * Colours are OKLCH. Every foreground/background pair below is checked for WCAG 2.1 AA contrast by
+ * src/styles/contrast.test.ts (text ≥ 4.5:1, focus ring ≥ 3:1), in both themes.
+ * Documentation: docs/UI_DESIGN_SYSTEM.md
+ */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
 
 @custom-variant dark (&:is(.dark *));
 
+/* ---------------------------------------------------------------------------------------------------------------
+ * Theme-independent tokens (Tailwind v4 @theme: each one also becomes a utility, e.g. text-display, shadow-card).
+ * ------------------------------------------------------------------------------------------------------------- */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+  /* Type scale: size / line height. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-display: 3rem;
+  --text-display--line-height: 1.1;
+
+  /* Spacing: Tailwind's 4px base unit (p-1 = 4px, p-4 = 16px). */
+  --spacing: 0.25rem;
+
+  /* Elevation. */
+  --shadow-xs: 0 1px 2px 0 oklch(0.2 0.03 265 / 6%);
+  --shadow-card: 0 1px 3px 0 oklch(0.2 0.03 265 / 8%), 0 1px 2px -1px oklch(0.2 0.03 265 / 8%);
+  --shadow-overlay: 0 10px 30px -10px oklch(0.2 0.05 265 / 25%), 0 4px 10px -6px oklch(0.2 0.05 265 / 15%);
+
+  /* Motion. */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout. */
+  --container-content: 80rem;
+  --width-sidebar: 16rem;
+  --width-sidebar-collapsed: 4rem;
+}
+
+/* Z-index layers (use as z-(--z-header)). */
+:root {
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-sidebar: 40;
+  --z-overlay: 50;
+  --z-toast: 60;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Colour roles mapped to Tailwind utilities (bg-primary, text-success-foreground, bg-status-ai, ...).
+ * ------------------------------------------------------------------------------------------------------------- */
 @theme inline {
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -27,6 +93,13 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -43,82 +116,170 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  /* Status badge tones (soft background + strong text). */
+  --color-status-neutral: var(--status-neutral);
+  --color-status-neutral-foreground: var(--status-neutral-foreground);
+  --color-status-info: var(--status-info);
+  --color-status-info-foreground: var(--status-info-foreground);
+  --color-status-progress: var(--status-progress);
+  --color-status-progress-foreground: var(--status-progress-foreground);
+  --color-status-ai: var(--status-ai);
+  --color-status-ai-foreground: var(--status-ai-foreground);
+  --color-status-success: var(--status-success);
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-foreground: var(--status-danger-foreground);
 }
 
-:root {
+/* Light theme (default). Primary = indigo, neutral = slate. `.light` scopes it inside a dark page (/dev/ui). */
+:root,
+.light {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.208 0.042 265.755);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.208 0.042 265.755);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.208 0.042 265.755);
+  --primary: oklch(0.511 0.262 276.966);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.279 0.041 260.031);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.446 0.043 257.281);
+  --accent: oklch(0.962 0.018 272.314);
+  --accent-foreground: oklch(0.398 0.195 277.366);
+  --destructive: oklch(0.505 0.213 27.518);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.448 0.119 151.328);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.769 0.188 70.08);
+  --warning-foreground: oklch(0.279 0.077 45.635);
+  --info: oklch(0.5 0.134 242.749);
+  --info-foreground: oklch(1 0 0);
+  --border: oklch(0.929 0.013 255.508);
+  --input: oklch(0.869 0.022 252.894);
+  --ring: oklch(0.585 0.233 277.117);
+  --chart-1: oklch(0.585 0.233 277.117);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.606 0.25 292.717);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.984 0.003 247.858);
+  --sidebar-foreground: oklch(0.279 0.041 260.031);
+  --sidebar-primary: oklch(0.511 0.262 276.966);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.93 0.034 272.788);
+  --sidebar-accent-foreground: oklch(0.359 0.144 278.697);
+  --sidebar-border: oklch(0.929 0.013 255.508);
+  --sidebar-ring: oklch(0.585 0.233 277.117);
+  --status-neutral: oklch(0.929 0.013 255.508);
+  --status-neutral-foreground: oklch(0.279 0.041 260.031);
+  --status-info: oklch(0.951 0.026 236.824);
+  --status-info-foreground: oklch(0.391 0.09 240.876);
+  --status-progress: oklch(0.93 0.034 272.788);
+  --status-progress-foreground: oklch(0.398 0.195 277.366);
+  --status-ai: oklch(0.943 0.029 294.588);
+  --status-ai-foreground: oklch(0.432 0.232 292.759);
+  --status-success: oklch(0.962 0.044 156.743);
+  --status-success-foreground: oklch(0.393 0.095 152.535);
+  --status-warning: oklch(0.962 0.059 95.617);
+  --status-warning-foreground: oklch(0.414 0.112 45.904);
+  --status-danger: oklch(0.936 0.032 17.717);
+  --status-danger-foreground: oklch(0.444 0.177 26.899);
+  /* AI accent: a subtle violet gradient, used sparingly (AI badges, AI panels). */
+  --ai-gradient: linear-gradient(135deg, oklch(0.943 0.029 294.588), oklch(0.93 0.034 272.788));
+  --brand-gradient: linear-gradient(145deg, oklch(0.398 0.195 277.366), oklch(0.38 0.189 293.745));
 }
 
+/* Dark theme. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.673 0.182 276.935);
+  --primary-foreground: oklch(0.129 0.042 264.695);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.769 0.034 256.8);
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-foreground: oklch(0.87 0.065 274.039);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --destructive-foreground: oklch(0.129 0.042 264.695);
+  --success: oklch(0.792 0.209 151.711);
+  --success-foreground: oklch(0.129 0.042 264.695);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.129 0.042 264.695);
+  --info: oklch(0.746 0.16 232.661);
+  --info-foreground: oklch(0.129 0.042 264.695);
+  --border: oklch(0.279 0.041 260.031);
+  --input: oklch(0.372 0.044 257.287);
+  --ring: oklch(0.673 0.182 276.935);
+  --chart-1: oklch(0.673 0.182 276.935);
+  --chart-2: oklch(0.704 0.14 182.503);
+  --chart-3: oklch(0.828 0.189 84.429);
+  --chart-4: oklch(0.702 0.183 293.541);
+  --chart-5: oklch(0.712 0.194 13.428);
+  --sidebar: oklch(0.17 0.042 265);
+  --sidebar-foreground: oklch(0.929 0.013 255.508);
+  --sidebar-primary: oklch(0.673 0.182 276.935);
+  --sidebar-primary-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(0.279 0.041 260.031);
+  --sidebar-ring: oklch(0.673 0.182 276.935);
+  --status-neutral: oklch(0.279 0.041 260.031);
+  --status-neutral-foreground: oklch(0.929 0.013 255.508);
+  --status-info: oklch(0.293 0.066 243.157);
+  --status-info-foreground: oklch(0.882 0.059 254.128);
+  --status-progress: oklch(0.257 0.09 281.288);
+  --status-progress-foreground: oklch(0.87 0.065 274.039);
+  --status-ai: oklch(0.283 0.141 291.089);
+  --status-ai-foreground: oklch(0.894 0.057 293.283);
+  --status-success: oklch(0.266 0.065 152.934);
+  --status-success-foreground: oklch(0.905 0.093 164.15);
+  --status-warning: oklch(0.279 0.077 45.635);
+  --status-warning-foreground: oklch(0.924 0.12 95.746);
+  --status-danger: oklch(0.258 0.092 26.042);
+  --status-danger-foreground: oklch(0.885 0.062 18.334);
+  --ai-gradient: linear-gradient(135deg, oklch(0.283 0.141 291.089), oklch(0.257 0.09 281.288));
+  --brand-gradient: linear-gradient(145deg, oklch(0.257 0.09 281.288), oklch(0.283 0.141 291.089));
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  code,
+  kbd,
+  samp {
+    @apply font-mono;
+  }
+}
+
+/* Respect the user's motion preference everywhere, including third-party animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
