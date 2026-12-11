@@ -1,23 +1,36 @@
 using System.Net;
 using System.Net.Http.Json;
 using EventFlow.Api.Endpoints;
+using EventFlow.IntegrationTests.Infrastructure;
 using FluentAssertions;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace EventFlow.IntegrationTests;
 
-public class SystemEndpointsTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+/// <summary>The API with no database configured: it must still start and report its state honestly.</summary>
+public class SystemEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
-    public async Task Health_returns_200_with_healthy_status()
+    public async Task Liveness_returns_200_without_a_database()
     {
-        var response = await _client.GetAsync(new Uri("/health", UriKind.Relative));
+        var response = await _client.GetAsync(new Uri("/health/live", UriKind.Relative));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<HealthResponse>();
         body!.Status.Should().Be("Healthy");
+    }
+
+    [Theory]
+    [InlineData("/health/ready")]
+    [InlineData("/health")]
+    public async Task Readiness_and_health_return_503_without_a_database_and_reveal_nothing(string path)
+    {
+        var response = await _client.GetAsync(new Uri(path, UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        var json = await response.Content.ReadAsStringAsync();
+        json.Should().Be("""{"status":"Unhealthy"}""");
     }
 
     [Fact]

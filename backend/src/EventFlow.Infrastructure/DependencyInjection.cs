@@ -1,6 +1,7 @@
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
+using EventFlow.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<AuthorshipInterceptor>();
         services.AddSingleton<UtcDateTimeInterceptor>();
         services.AddScoped<AuditInterceptor>();
+        services.AddScoped<DatabaseSeeder>();
 
         var connectionString = configuration.GetConnectionString(connectionName);
         if (!string.IsNullOrWhiteSpace(connectionString))
@@ -49,10 +51,12 @@ public static class DependencyInjection
                 $"ConnectionStrings:{connectionName} is not configured. See docs/NEON_SETUP.md.");
 
             PersistenceSetup.ConfigureNpgsql(options, dataSource, sp.GetRequiredService<IOptions<PersistenceOptions>>().Value);
+            // Order matters: timestamps and authorship are filled in first, then every DateTime is checked for UTC,
+            // and the audit interceptor sees the final values.
             options.AddInterceptors(
-                sp.GetRequiredService<UtcDateTimeInterceptor>(),
                 sp.GetRequiredService<TimestampsInterceptor>(),
                 sp.GetRequiredService<AuthorshipInterceptor>(),
+                sp.GetRequiredService<UtcDateTimeInterceptor>(),
                 sp.GetRequiredService<AuditInterceptor>());
         });
 

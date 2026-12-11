@@ -1,5 +1,6 @@
 using System.Reflection;
 using Asp.Versioning;
+using EventFlow.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace EventFlow.Api.Endpoints;
@@ -14,13 +15,10 @@ internal static class SystemEndpoints
 
     public static IEndpointRouteBuilder MapSystemEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/health", GetHealthAsync)
-            .WithName("GetHealth")
-            .WithTags("System")
-            .WithSummary("Liveness/health check (no authentication).")
-            .Produces<HealthResponse>(StatusCodes.Status200OK)
-            .Produces<HealthResponse>(StatusCodes.Status503ServiceUnavailable)
-            .AllowAnonymous();
+        MapHealth(app, "/health", "GetHealth", "Overall health, including the database (no authentication).", _ => true);
+        MapHealth(app, "/health/ready", "GetReadiness", "Readiness: can the API serve requests (database reachable)?",
+            check => check.Tags.Contains(DatabaseHealthCheck.Tag));
+        MapHealth(app, "/health/live", "GetLiveness", "Liveness: the process is running. Does not touch the database.", _ => false);
 
         var versionSet = app.NewApiVersionSet()
             .HasApiVersion(new ApiVersion(1, 0))
@@ -41,14 +39,25 @@ internal static class SystemEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetHealthAsync(HealthCheckService healthCheckService, CancellationToken cancellationToken)
+    private static void MapHealth(
+        IEndpointRouteBuilder app, string pattern, string name, string summary, Func<HealthCheckRegistration, bool> predicate)
     {
-        var report = await healthCheckService.CheckHealthAsync(cancellationToken);
-        var body = new HealthResponse(report.Status.ToString());
+        app.MapGet(pattern, async (HealthCheckService healthCheckService, CancellationToken cancellationToken) =>
+            {
+                // Only the overall status is returned: check descriptions and exceptions stay server-side.
+                var report = await healthCheckService.CheckHealthAsync(predicate, cancellationToken);
+                var body = new HealthResponse(report.Status.ToString());
 
-        return report.Status == HealthStatus.Unhealthy
-            ? TypedResults.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable)
-            : TypedResults.Ok(body);
+                return report.Status == HealthStatus.Unhealthy
+                    ? Results.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable)
+                    : Results.Ok(body);
+            })
+            .WithName(name)
+            .WithTags("System")
+            .WithSummary(summary)
+            .Produces<HealthResponse>(StatusCodes.Status200OK)
+            .Produces<HealthResponse>(StatusCodes.Status503ServiceUnavailable)
+            .AllowAnonymous();
     }
 
     private static string ResolveVersion()

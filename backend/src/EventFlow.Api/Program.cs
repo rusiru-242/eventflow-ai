@@ -1,11 +1,19 @@
 using Asp.Versioning;
 using EventFlow.Api.Configuration;
 using EventFlow.Api.Endpoints;
+using EventFlow.Api.Seeding;
 using EventFlow.Application;
 using EventFlow.Infrastructure;
+using EventFlow.Infrastructure.Persistence;
 using Microsoft.OpenApi;
 using Serilog;
 using Serilog.Formatting.Compact;
+
+// `seed` runs the database seeders and exits without starting the web host.
+if (SeedCommand.IsInvoked(args))
+{
+    return await SeedCommand.RunAsync(args);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,7 +42,10 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddConfiguredCors(builder.Configuration);
 builder.Services.AddConfiguredRateLimiting(builder.Configuration);
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name, tags: [DatabaseHealthCheck.Tag]);
+
+// Migrations are never applied at startup, in any environment: see docs/NEON_SETUP.md.
 
 builder.Services
     .AddApiVersioning(options =>
@@ -78,4 +89,5 @@ app.UseRateLimiter();
 
 app.MapSystemEndpoints();
 
-app.Run();
+await app.RunAsync();
+return 0;

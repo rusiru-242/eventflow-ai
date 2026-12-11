@@ -12,6 +12,7 @@ public class ApplicationUser : IdentityUser<Guid>, IHasTimestamps, IHasAuthors, 
     public ApplicationUser()
     {
         Id = Guid.CreateVersion7();
+        LockoutEnabled = true; // also for users created outside UserManager (e.g. seeders)
     }
 
     public DateTime CreatedAt { get; set; }
