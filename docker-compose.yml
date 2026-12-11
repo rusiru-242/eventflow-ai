@@ -23,6 +23,14 @@ services:
       AiService__SharedSecret: ${AiService__SharedSecret:-}
       # Runtime role eventflow_app on the pooled Neon endpoint (from .env). Empty => the API starts and /health/ready is 503.
       ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:-}
+      # JWT settings (from .env). The API refuses to start without a signing key of at least 32 bytes:
+      # generate one locally, e.g. in PowerShell 7: [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+      # or: openssl rand -base64 64
+      Jwt__Issuer: ${Jwt__Issuer:-eventflow-api-docker}
+      Jwt__Audience: ${Jwt__Audience:-eventflow-clients-docker}
+      Jwt__SigningKey: ${Jwt__SigningKey:-}
+      # Base URL of the web app, used in confirmation and password-reset links.
+      App__PublicWebUrl: ${App__PublicWebUrl:-http://localhost:5173}
     depends_on:
       ai-service:
         condition: service_healthy

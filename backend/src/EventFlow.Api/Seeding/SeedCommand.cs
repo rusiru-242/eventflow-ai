@@ -43,6 +43,8 @@ internal static class SeedCommand
         // Like the EF design-time factory, read user-secrets in every environment, then let environment variables win.
         builder.Configuration.AddUserSecrets(typeof(SeedCommand).Assembly, optional: true);
         builder.Configuration.AddEnvironmentVariables();
+        // Seed rows are reference/demo data, not user actions: no generic audit rows for them.
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Persistence:AuditEnabled"] = "false" });
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
 
         builder.Services.AddInfrastructure(builder.Configuration, connectionName);

@@ -1,10 +1,14 @@
 using Asp.Versioning;
+using EventFlow.Api.Auth;
 using EventFlow.Api.Configuration;
 using EventFlow.Api.Endpoints;
 using EventFlow.Api.Seeding;
 using EventFlow.Application;
+using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
+using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Persistence;
+using FluentValidation;
 using Microsoft.OpenApi;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -34,8 +38,15 @@ builder.Services.AddSerilog((services, logger) =>
     }
 });
 
+// The HTTP user is the current user (registered before AddInfrastructure, which only adds a fallback).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddIdentityAndTokens(builder.Configuration, builder.Environment.IsDevelopment());
+builder.Services.AddConfiguredAuthentication(builder.Configuration); // fails fast without valid Jwt settings
+builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
+builder.Services.AddConfiguredForwardedHeaders(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
@@ -67,12 +78,25 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "EventFlow AI API",
         Version = "v1",
-        Description = "EventFlow AI backend API.",
+        Description = "EventFlow AI backend API. Send the access token as `Authorization: Bearer <token>`.",
+    });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token from POST /api/v1/auth/login or /auth/refresh.",
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
     });
 });
 
 var app = builder.Build();
 
+// First, so the client IP and scheme are right for everything below (only trusted proxies are honoured).
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
@@ -86,8 +110,13 @@ if (swaggerEnabled)
 
 app.UseCors(CorsConfiguration.PolicyName);
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapSystemEndpoints();
+app.MapAuthEndpoints();
+app.MapMeEndpoints();
+app.MapAdminEndpoints();
 
 await app.RunAsync();
 return 0;

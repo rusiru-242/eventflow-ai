@@ -178,6 +178,17 @@ Remove-Item Env:ASPNETCORE_ENVIRONMENT
 
 ## Step 9: start the API and check readiness
 
+From Phase 03 on, the API also needs JWT settings. Once per machine, from the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/set-dev-secrets.ps1
+```
+
+It generates a random 64-byte `Jwt:SigningKey` (never printed) and sets `Jwt:Issuer` / `Jwt:Audience` in the same
+EventFlow.Api user-secrets. Running it again keeps the existing key; `-Rotate` replaces it (signed-in users get a
+new access token automatically). The wizard's readiness check starts the API with temporary JWT values of its own,
+so it works with or without these settings; `dotnet run` needs them.
+
 ```powershell
 cd backend
 dotnet run --project src/EventFlow.Api --launch-profile http

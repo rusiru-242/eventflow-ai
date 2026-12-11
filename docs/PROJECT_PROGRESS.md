@@ -6,7 +6,7 @@ Status values: Not started · In progress · In review · Done.
 |---|---|---|---|
 | 01 | Project Initialization & Repository Setup | Done | Local checks, CI and Android emulator verified. |
 | 02 | Database Architecture & Neon PostgreSQL Integration | Done | Applied to Neon dev branch via neon-setup.ps1; all verification checks passed. |
-| 03 | Authentication & Role-Based Access Control | Not started | |
+| 03 | Authentication & Role-Based Access Control | In review | Identity + JWT/refresh rotation, permission policies (§7 matrix tested), admin endpoints, web login. Headless login verified against a local API. |
 | 04 | UI/UX Design System & Frontend Foundation | Not started | |
 | 05 | Event & Registration Management | Not started | |
 | 06 | Venue & Scheduling Management | Not started | |
@@ -27,9 +27,12 @@ Status values: Not started · In progress · In review · Done.
 
 ## Known follow-ups
 
-- Rate limiter needs ForwardedHeaders support when hosted behind a proxy (Phase 19).
+- Configure `ForwardedHeaders:KnownProxies` / `KnownNetworks` for the real proxy, or client IPs (rate limits, audit) are the proxy's (Phase 19).
 - HTTPS redirection and HSTS to be enabled when hosting is decided (Phase 19).
 - Re-check typescript-eslint support for TypeScript 7 before upgrading.
-- Audit interceptor (`Persistence:AuditEnabled`) to be enabled in Phase 03, once a current user exists.
+- Real e-mail delivery for confirmation and password-reset links; outside Development, registration answers 503 until then (Phase 19).
+- Persist and share ASP.NET data-protection keys across API instances (Phase 19).
+- Content security policy for the web app (Phase 04 / 19).
+- Mobile: store the refresh token in secure storage and use the `X-Client: mobile` flow (Phase 12).
 - Expired-hold release job (venue/equipment holds): Phase 06/07.
 - Apply the schema to the Neon production branch in Phase 19 (same wizard, `scripts/db/neon-setup.ps1`; see NEON_SETUP.md).

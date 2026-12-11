@@ -10,7 +10,7 @@ EventFlow AI is an AI-powered event management platform. This monorepo contains:
 | AI service (internal, no database access) | [`ai-service/`](ai-service) | Python 3.12, FastAPI, LangGraph, Pydantic v2 |
 
 Data lives in Neon PostgreSQL, accessed only by the API through EF Core.
-**Current status:** Phase 02 (database) is in review. See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
+**Current status:** Phase 03 (authentication and role-based access control) is in review. See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
 
 ## Prerequisites
 
@@ -31,6 +31,13 @@ the API (database connection strings: see [Database](#database)). The web app re
 ## Running locally
 
 ### API: http://localhost:5000
+The API needs JWT settings before it starts. Once per machine, from the repository root:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/set-dev-secrets.ps1
+```
+It generates a random 64-byte signing key and stores it with `Jwt:Issuer` and `Jwt:Audience` in the API's
+user-secrets. The key is never printed. Re-running it changes nothing; `-Rotate` replaces the key. Without these
+settings the API stops at startup with a message naming the missing setting.
 ```bash
 cd backend
 dotnet run --project src/EventFlow.Api --launch-profile http
@@ -41,6 +48,12 @@ dotnet run --project src/EventFlow.Api --launch-profile http
 - `/swagger`: Swagger UI (Development, or when `Swagger__Enabled=true`)
 
 Without a database connection string the API still starts: `/health/live` is 200 and `/health/ready` is 503.
+
+Sign-in (web app at http://localhost:5173/login, or [`requests/auth.http`](backend/src/EventFlow.Api/requests/auth.http)):
+the seeded demo accounts (`admin@eventflow.test`, `organizer@eventflow.test`, `attendee@eventflow.test`, …) use the
+demo password you chose during the database setup. In Development, the confirmation and reset links for new
+accounts are written to the API log instead of being e-mailed. Authentication and permissions:
+[docs/SECURITY.md](docs/SECURITY.md); endpoints: [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md).
 
 ## Database
 
@@ -82,7 +95,7 @@ uvicorn app.main:app --reload --port 8000
 
 ### Whole stack
 ```bash
-docker compose up --build              # API :5000 + AI service :8000
+docker compose up --build              # API :5000 + AI service :8000 (needs Jwt__SigningKey in .env)
 ./scripts/dev-up.sh                    # same, via the script (Windows: .\scripts\dev-up.ps1)
 ./scripts/dev-up.sh --native           # API + AI service + web without Docker (Windows: -Native)
 ```

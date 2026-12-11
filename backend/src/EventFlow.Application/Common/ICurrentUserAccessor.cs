@@ -1,10 +1,13 @@
 namespace EventFlow.Application.Common;
 
 /// <summary>
-/// Supplies the id of the authenticated user for authorship columns and audit rows.
-/// Returns <c>null</c> for system work. Phase 03 provides an implementation backed by the HTTP user.
+/// The authenticated user of the current request, for authorship columns, audit rows and resource checks.
+/// <see cref="UserId"/> is <c>null</c> for anonymous requests and system work (seeding, background jobs).
 /// </summary>
 public interface ICurrentUserAccessor
 {
     Guid? UserId { get; }
+
+    /// <summary>True if the current user's access token carries the permission code.</summary>
+    bool HasPermission(string permission);
 }

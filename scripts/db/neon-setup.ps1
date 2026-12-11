@@ -138,6 +138,21 @@ function New-StartInfo([string]$FilePath, [string[]]$ArgumentList, [hashtable]$E
     $psi
 }
 
+# Starts a process whose redirected standard input does not begin with a UTF-8 byte-order mark.
+# .NET creates the stdin writer with the console input encoding (PowerShell 7: StandardInputEncoding); when that is
+# UTF-8 with a BOM, the BOM is written before our bytes and `dotnet user-secrets set` rejects the JSON.
+function Start-ProcessWithoutBom([System.Diagnostics.ProcessStartInfo]$StartInfo) {
+    $noBom = New-Object System.Text.UTF8Encoding($false)
+    if ($StartInfo.PSObject.Properties['StandardInputEncoding']) {
+        $StartInfo.StandardInputEncoding = $noBom
+        return [System.Diagnostics.Process]::Start($StartInfo)
+    }
+    $saved = $null
+    try { $saved = [Console]::InputEncoding; [Console]::InputEncoding = $noBom } catch { $saved = $null }
+    try { return [System.Diagnostics.Process]::Start($StartInfo) }
+    finally { if ($saved) { try { [Console]::InputEncoding = $saved } catch { } } }
+}
+
 # Runs a program, optionally writing UTF-8 text (no BOM) to its standard input, and captures its output.
 function Invoke-Captured {
     param(
@@ -148,7 +163,7 @@ function Invoke-Captured {
         [string]$WorkingDirectory = $script:RepoRoot
     )
     $psi = New-StartInfo $FilePath $ArgumentList $Environment $WorkingDirectory
-    $p = [System.Diagnostics.Process]::Start($psi)
+    $p = Start-ProcessWithoutBom $psi
     try {
         $out = $p.StandardOutput.ReadToEndAsync()
         $err = $p.StandardError.ReadToEndAsync()
@@ -617,11 +632,23 @@ function Stop-ApiProcess {
 # Starts the API on a free port (Development), waits up to 60 s for /health/ready, then stops it.
 function Test-ApiReadiness([string]$DefaultCs) {
     $port = Get-FreeTcpPort
+    # The API refuses to start without JWT settings (Phase 03). This check only needs /health/ready, so the child
+    # process gets throwaway values in its environment block; the user's own Jwt:* user-secrets are not needed or read.
+    $keyBytes = New-Object byte[] 64
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($keyBytes) } finally { $rng.Dispose() }
+    $throwawayKey = [Convert]::ToBase64String($keyBytes)
+    [Array]::Clear($keyBytes, 0, $keyBytes.Length)
+    Register-Secret $throwawayKey
     $envVars = @{
         'ASPNETCORE_ENVIRONMENT'                = 'Development'
         'ASPNETCORE_URLS'                       = "http://127.0.0.1:$port"
         'ConnectionStrings__DefaultConnection'  = $DefaultCs
+        'Jwt__Issuer'                           = 'eventflow-readiness-check'
+        'Jwt__Audience'                         = 'eventflow-readiness-check'
+        'Jwt__SigningKey'                       = $throwawayKey
     }
+    $throwawayKey = $null
     $psi = New-StartInfo 'dotnet' @('run', '--project', 'src/EventFlow.Api', '--no-launch-profile') $envVars $BackendDir
     $envVars.Clear()
     $script:ApiProcess = [System.Diagnostics.Process]::Start($psi)
