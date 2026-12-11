@@ -1098,15 +1098,20 @@ read-only (R3). Connection strings and passwords come only from environment vari
 \set ON_ERROR_STOP on
 \getenv app_role_pw EVENTFLOW_APP_DB_PASSWORD
 
-SELECT format('CREATE ROLE eventflow_app LOGIN PASSWORD %L', :'app_role_pw')
- WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'eventflow_app')
-\gexec
-
+-- Must work as a NON-superuser owner (Neon's neondb_owner): never mention SUPERUSER, REPLICATION or BYPASSRLS.
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'eventflow_app') AS app_role_exists
+\gset
+\if :app_role_exists
 -- Re-running the script rotates the password.
 SELECT format('ALTER ROLE eventflow_app WITH LOGIN PASSWORD %L', :'app_role_pw')
 \gexec
+\else
+SELECT format('CREATE ROLE eventflow_app LOGIN NOCREATEDB NOCREATEROLE PASSWORD %L', :'app_role_pw')
+\gexec
+\endif
 
-ALTER ROLE eventflow_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- Fails if eventflow_app has rolsuper, rolcreaterole, rolcreatedb, rolreplication or rolbypassrls.
+DO $$ BEGIN ... RAISE EXCEPTION ... END $$;
 ALTER ROLE eventflow_app SET statement_timeout = '30s';
 ALTER ROLE eventflow_app SET idle_in_transaction_session_timeout = '60s';
 

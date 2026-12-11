@@ -5,7 +5,7 @@ Status values: Not started · In progress · In review · Done.
 | Phase | Title | Status | Notes |
 |---|---|---|---|
 | 01 | Project Initialization & Repository Setup | Done | Local checks, CI and Android emulator verified. |
-| 02 | Database Architecture & Neon PostgreSQL Integration | In review | Awaiting Neon apply by human ([NEON_SETUP.md](NEON_SETUP.md)). Schema, seeders and scripts verified locally against Docker PostgreSQL. |
+| 02 | Database Architecture & Neon PostgreSQL Integration | Done | Applied to Neon dev branch via neon-setup.ps1; all verification checks passed. |
 | 03 | Authentication & Role-Based Access Control | Not started | |
 | 04 | UI/UX Design System & Frontend Foundation | Not started | |
 | 05 | Event & Registration Management | Not started | |
@@ -30,6 +30,6 @@ Status values: Not started · In progress · In review · Done.
 - Rate limiter needs ForwardedHeaders support when hosted behind a proxy (Phase 19).
 - HTTPS redirection and HSTS to be enabled when hosting is decided (Phase 19).
 - Re-check typescript-eslint support for TypeScript 7 before upgrading.
-- Enable the audit interceptor (`Persistence:AuditEnabled`) once a current user exists (Phase 03).
-- Background job that releases expired venue/equipment holds (Phase 06/07).
-- Apply the schema to the Neon production branch when hosting is decided (Phase 19), following NEON_SETUP.md.
+- Audit interceptor (`Persistence:AuditEnabled`) to be enabled in Phase 03, once a current user exists.
+- Expired-hold release job (venue/equipment holds): Phase 06/07.
+- Apply the schema to the Neon production branch in Phase 19 (same wizard, `scripts/db/neon-setup.ps1`; see NEON_SETUP.md).

@@ -53,6 +53,13 @@ docker compose up --build     # api :5000, ai-service :8000
 8. Every phase ends with passing builds/tests and an honest completion report.
 9. Ask before major architectural changes.
 
+## Git workflow
+- Never commit directly to `main`.
+- Each phase starts with `git switch main && git pull && git switch -c phase/NN-short-name`.
+- All work for the phase is committed on that branch and pushed.
+- The human opens a PR, waits for CI to pass, merges with "Create a merge commit" (never squash), then tags `main`
+  with `phase-NN`.
+
 ## Conventions and gotchas
 - `backend/Directory.Build.props` sets `TreatWarningsAsErrors`, so any new warning breaks the build.
 - Pin Microsoft.* / ASP.NET Core NuGet packages to **10.0.x**. The latest NuGet versions target .NET 11.
