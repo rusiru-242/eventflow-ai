@@ -97,6 +97,7 @@ var app = builder.Build();
 
 // First, so the client IP and scheme are right for everything below (only trusted proxies are honoured).
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
