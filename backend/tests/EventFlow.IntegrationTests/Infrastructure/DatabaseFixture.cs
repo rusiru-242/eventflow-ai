@@ -74,6 +74,9 @@ public class DatabaseFixture : IAsyncLifetime
 /// <summary>A fresh database with reference and demo data (seeded as in Development).</summary>
 public sealed class SeededDatabaseFixture : DatabaseFixture
 {
+    /// <summary>Random per fixture (local throwaway database); meets the password policy.</summary>
+    public string DemoPassword { get; } = "Dp1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
@@ -81,7 +84,7 @@ public sealed class SeededDatabaseFixture : DatabaseFixture
         await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(new SeedRequest(
             IncludeDemo: true,
             EnvironmentName: "Development",
-            DemoUserPassword: Convert.ToHexString(RandomNumberGenerator.GetBytes(16))));
+            DemoUserPassword: DemoPassword));
     }
 }
 

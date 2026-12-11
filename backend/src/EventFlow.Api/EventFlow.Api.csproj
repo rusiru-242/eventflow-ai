@@ -20,4 +20,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Validators, policy provider and other internal types are unit-tested. -->
+    <InternalsVisibleTo Include="EventFlow.UnitTests" />
+  </ItemGroup>
+
 </Project>
