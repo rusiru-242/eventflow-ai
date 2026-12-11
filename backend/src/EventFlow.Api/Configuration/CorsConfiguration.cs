@@ -29,11 +29,18 @@ internal static class CorsConfiguration
     {
         var origins = GetAllowedOrigins(configuration);
 
+        if (origins.Any(o => o.Contains('*', StringComparison.Ordinal)))
+        {
+            // Credentials (the refresh cookie) must never be allowed for any origin.
+            throw new InvalidOperationException("Cors:AllowedOrigins must list exact origins; wildcards are not allowed.");
+        }
+
         services.AddCors(options => options.AddPolicy(PolicyName, policy =>
         {
             if (origins.Length > 0)
             {
-                policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+                // Credentials are needed for the HttpOnly refresh cookie; only the configured web origins get them.
+                policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
             }
         }));
 

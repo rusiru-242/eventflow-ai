@@ -1,33 +1,81 @@
+using System.Globalization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace EventFlow.Api.Configuration;
+
+/// <summary>Named rate-limiting policies for the anonymous auth endpoints (per client IP, fixed window).</summary>
+internal static class RateLimitPolicies
+{
+    public const string Login = "auth-login";
+    public const string Register = "auth-register";
+    public const string ForgotPassword = "auth-forgot-password";
+    public const string Refresh = "auth-refresh";
+}
 
 internal static class RateLimitingConfiguration
 {
     /// <summary>
-    /// Registers the built-in rate limiter with a permissive global fixed-window policy per client IP.
-    /// Limits are configurable via <c>RateLimiting:PermitLimit</c> and <c>RateLimiting:WindowSeconds</c>.
-    /// Stricter, endpoint-specific policies (auth, check-in, AI) arrive in later phases.
+    /// A permissive global fixed-window limit per client IP (<c>RateLimiting:PermitLimit</c> per
+    /// <c>RateLimiting:WindowSeconds</c>) plus stricter per-minute limits for the auth endpoints
+    /// (<c>RateLimiting:Auth:*PerMinute</c>). Rejections are 429 ProblemDetails with a Retry-After header.
+    /// The client IP is the forwarded one only when the request came through a trusted proxy (ForwardedHeaders).
     /// </summary>
     public static IServiceCollection AddConfiguredRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         var permitLimit = configuration.GetValue("RateLimiting:PermitLimit", 1000);
         var windowSeconds = configuration.GetValue("RateLimiting:WindowSeconds", 60);
+        var auth = configuration.GetSection("RateLimiting:Auth");
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    factory: _ => new FixedWindowRateLimiterOptions
+                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => Window(permitLimit, TimeSpan.FromSeconds(windowSeconds))));
+
+            AddPerMinute(options, RateLimitPolicies.Login, auth.GetValue("LoginPerMinute", 10));
+            AddPerMinute(options, RateLimitPolicies.Register, auth.GetValue("RegisterPerMinute", 5));
+            AddPerMinute(options, RateLimitPolicies.ForgotPassword, auth.GetValue("ForgotPasswordPerMinute", 3));
+            AddPerMinute(options, RateLimitPolicies.Refresh, auth.GetValue("RefreshPerMinute", 30));
+
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var response = context.HttpContext.Response;
+                var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
+                    ? (int)Math.Ceiling(wait.TotalSeconds)
+                    : 60;
+                response.Headers.RetryAfter = Math.Max(1, retryAfter).ToString(CultureInfo.InvariantCulture);
+                response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+                var problemDetails = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+                await problemDetails.TryWriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = context.HttpContext,
+                    ProblemDetails = new ProblemDetails
                     {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromSeconds(windowSeconds),
-                        QueueLimit = 0,
-                    }));
+                        Status = StatusCodes.Status429TooManyRequests,
+                        Type = DatabaseProblemMapping.TypePrefix + "rate-limited",
+                        Title = "Too many requests. Try again later.",
+                    },
+                });
+            };
         });
 
         return services;
     }
+
+    private static void AddPerMinute(RateLimiterOptions options, string policy, int permits) =>
+        options.AddPolicy(policy, context =>
+            RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => Window(permits, TimeSpan.FromMinutes(1))));
+
+    private static FixedWindowRateLimiterOptions Window(int permits, TimeSpan window) => new()
+    {
+        PermitLimit = permits,
+        Window = window,
+        QueueLimit = 0,
+        AutoReplenishment = true,
+    };
+
+    private static string ClientKey(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 }
