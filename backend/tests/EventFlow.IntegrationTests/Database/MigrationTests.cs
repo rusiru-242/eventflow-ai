@@ -28,8 +28,17 @@ public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyD
             await db.Database.MigrateAsync();
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(2);
 
+            // Down migration 2 only: its raw-SQL objects go, the tables stay; then up again.
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(db.Database.GetMigrations().First());
+            (await fixture.ScalarAsync<long>(CountTables)).Should().Be(53);
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(0);
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype = 'x'")).Should().Be(0);
+            await db.Database.MigrateAsync();
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
+
             // Down to nothing: only the (empty) history table remains, and every raw-SQL object is gone.
-            await db.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase);
+            await migrator.MigrateAsync(Migration.InitialDatabase);
             (await fixture.ScalarAsync<long>(CountTables)).Should().Be(1);
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(0);
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_proc WHERE proname LIKE 'fn\\_%'")).Should().Be(0);

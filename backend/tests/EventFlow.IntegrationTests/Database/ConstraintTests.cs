@@ -26,7 +26,9 @@ public class CheckConstraintTests(SeededDatabaseFixture fixture) : IClassFixture
     public static TheoryData<string, string> Violations => new()
     {
         { "ck_venues_capacity", NewVenue + "'LK', 0, 0, 'LKR', 'UTC')" },
+        { "ck_venues_hourly_rate", NewVenue + "'LK', 10, -1, 'LKR', 'UTC')" },
         { "ck_venues_currency_format", NewVenue + "'LK', 10, 0, 'lkr', 'UTC')" },
+        { "ck_ticket_types_price", "UPDATE ticket_types SET price = -0.01 WHERE name = 'Standard'" },
         { "ck_venues_country_format", NewVenue + "'lk', 10, 0, 'LKR', 'UTC')" },
         { "ck_events_dates_required", NewEvent + "'Approved', 'UTC', 0, 'Private', NULL, NULL" },
         { "ck_events_dates", NewEvent + "'Draft', 'UTC', 0, 'Private', '2031-01-02', '2031-01-01'" },
@@ -156,6 +158,29 @@ public class UniqueConstraintTests(SeededDatabaseFixture fixture) : IClassFixtur
         await ShouldFailWithAsync(() => fixture.ExecuteAsync(string.Format(null, copyUnit, "u.equipment_id")), "23505");
         (await fixture.ExecuteAsync(string.Format(null, copyUnit, "(SELECT id FROM equipment WHERE sku = 'demo-vid-4k-projector')")))
             .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_ticket_can_be_checked_in_only_once()
+    {
+        await ShouldFailWithAsync(
+            () => fixture.ExecuteAsync(
+                "INSERT INTO check_ins (id, ticket_id, checked_in_at, checked_in_by) " +
+                "SELECT gen_random_uuid(), ticket_id, now(), checked_in_by FROM check_ins LIMIT 1"),
+            "23505");
+    }
+
+    [Fact]
+    public async Task Only_one_active_ai_workflow_per_event()
+    {
+        const string queued =
+            "INSERT INTO ai_workflows (id, event_id, event_request_id, status, tokens_used) " +
+            "SELECT gen_random_uuid(), event_id, event_request_id, 'Queued', 0 FROM ai_workflows " +
+            "WHERE event_id = (SELECT id FROM events WHERE slug = 'demo-proposal-ready-design-workshop')";
+
+        (await fixture.ExecuteAsync(queued)).Should().Be(1, "finished workflows do not count as active");
+        await ShouldFailWithAsync(() => fixture.ExecuteAsync(queued + " AND status = 'Queued'"), "23505",
+            "ux_ai_workflows_one_active_per_event");
     }
 
     [Fact]

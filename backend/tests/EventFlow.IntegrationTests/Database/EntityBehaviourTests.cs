@@ -13,26 +13,27 @@ public class ConcurrencyTokenTests(SeededDatabaseFixture fixture) : IClassFixtur
     [Fact]
     public async Task Second_writer_with_a_stale_row_version_gets_a_concurrency_conflict()
     {
+        const string slug = "demo-draft-product-meetup";
         await using var scopeA = fixture.Services.CreateAsyncScope();
         await using var scopeB = fixture.Services.CreateAsyncScope();
         var a = scopeA.ServiceProvider.GetRequiredService<EventFlowDbContext>();
         var b = scopeB.ServiceProvider.GetRequiredService<EventFlowDbContext>();
 
-        var venueA = await a.Venues.SingleAsync(v => v.Slug == "demo-negombo-beach-terrace");
-        var venueB = await b.Venues.SingleAsync(v => v.Slug == "demo-negombo-beach-terrace");
-        var originalVersion = venueA.RowVersion;
+        var eventA = await a.Events.SingleAsync(e => e.Slug == slug);
+        var eventB = await b.Events.SingleAsync(e => e.Slug == slug);
+        var originalVersion = eventA.RowVersion;
         originalVersion.Should().NotBe(0u);
 
-        venueA.Capacity = 160;
+        eventA.Title = "First writer";
         await a.SaveChangesAsync();
-        venueA.RowVersion.Should().NotBe(originalVersion, "xmin changes with every update");
+        eventA.RowVersion.Should().NotBe(originalVersion, "xmin changes with every update");
 
-        venueB.Capacity = 170;
+        eventB.Title = "Second writer";
         var failure = await FluentActions.Awaiting(() => b.SaveChangesAsync()).Should().ThrowAsync<DbUpdateConcurrencyException>();
         fixture.Services.GetRequiredService<IDatabaseErrorClassifier>().Classify(failure.Which)
             .Should().Be(DatabaseErrorKind.ConcurrencyConflict);
 
-        (await fixture.ScalarAsync<int>("SELECT capacity FROM venues WHERE slug = 'demo-negombo-beach-terrace'")).Should().Be(160);
+        (await fixture.ScalarAsync<string>($"SELECT title FROM events WHERE slug = '{slug}'")).Should().Be("First writer");
     }
 }
 
@@ -40,7 +41,7 @@ public class ConcurrencyTokenTests(SeededDatabaseFixture fixture) : IClassFixtur
 public class SoftDeleteTests(SeededDatabaseFixture fixture) : IClassFixture<SeededDatabaseFixture>
 {
     [Fact]
-    public async Task Soft_deleted_venue_is_hidden_by_the_query_filter()
+    public async Task Soft_deleted_venue_is_hidden_by_the_query_filter_and_its_slug_can_be_reused()
     {
         await fixture.WithDbAsync(async db =>
         {
@@ -54,6 +55,16 @@ public class SoftDeleteTests(SeededDatabaseFixture fixture) : IClassFixture<Seed
             (await db.Venues.AnyAsync(v => v.Slug == "demo-jaffna-civic-auditorium")).Should().BeFalse();
             (await db.Venues.IgnoreQueryFilters().AnyAsync(v => v.Slug == "demo-jaffna-civic-auditorium")).Should().BeTrue();
             (await db.Venues.CountAsync()).Should().Be(5);
+
+            // The slug is free again for a live venue.
+            var deleted = await db.Venues.IgnoreQueryFilters().AsNoTracking().SingleAsync(v => v.Slug == "demo-jaffna-civic-auditorium");
+            db.Venues.Add(new Domain.Venues.Venue
+            {
+                Name = "Replacement venue", Slug = deleted.Slug, AddressLine1 = deleted.AddressLine1, City = deleted.City,
+                Country = deleted.Country, Capacity = 100, HourlyRate = 1_000m, Currency = "LKR", TimeZone = deleted.TimeZone,
+            });
+            await db.SaveChangesAsync();
+            (await db.Venues.IgnoreQueryFilters().CountAsync(v => v.Slug == "demo-jaffna-civic-auditorium")).Should().Be(2);
         });
     }
 
