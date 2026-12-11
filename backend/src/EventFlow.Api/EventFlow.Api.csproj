@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <!-- Identifies the local user-secrets store (not a secret). Also used by the EF design-time factory. -->
+    <UserSecretsId>18dac172-d5ce-4b79-b323-f185b2a68002</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\EventFlow.Application\EventFlow.Application.csproj" />
     <ProjectReference Include="..\EventFlow.Infrastructure\EventFlow.Infrastructure.csproj" />
