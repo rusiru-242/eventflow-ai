@@ -173,8 +173,9 @@ signed-in web users get a new access token on their next request.
 
 ## 9. Threat notes and known limits
 
-- **XSS** can read the in-memory access token (15 minutes) but not the HttpOnly refresh cookie. A content security
-  policy arrives with the design system (Phase 04) and the hosting decision (Phase 19).
+- **XSS** can read the in-memory access token (15 minutes) but not the HttpOnly refresh cookie. The production
+  CSP (§10) forbids inline and third-party scripts, which removes the usual injection routes; React escapes
+  rendered text, and API error text (ProblemDetails) is shown as plain text, capped at 300 characters.
 - **Stolen refresh token:** usable until the owner's next refresh. Then the reuse is detected and the whole family
   is revoked.
 - **Revocation delay:** up to 60 s per API instance for access tokens after logout-all, a password change, a role
@@ -185,3 +186,51 @@ signed-in web users get a new access token on their next request.
 - **HTTPS redirection and HSTS** are enabled with hosting (Phase 19). Outside Development the refresh cookie is
   always `Secure`, so it needs HTTPS.
 - **No MFA or e-mail delivery yet:** out of scope for Phase 03.
+
+## 10. Content security policy and security headers
+
+### Web app (`frontend/security-headers.ts`)
+
+Production policy:
+
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
+font-src 'self'; connect-src 'self' <API origin>; object-src 'none'; base-uri 'self'; form-action 'self';
+frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'
+```
+
+- **Scripts:** only files from the app's own origin. No inline scripts, no `eval`, no CDNs. The pre-paint theme
+  script is a file (`public/theme-init.js`), not inline. `assetsInlineLimit: 0` keeps fonts and images as files.
+- **Styles:** `'unsafe-inline'` is allowed for styles only. Radix (scroll lock in dialogs) and sonner (toasts) insert
+  `<style>` elements at run time, and a static host cannot issue per-request nonces. Inline styles cannot run
+  script; the risk left is CSS-based data exfiltration, which `connect-src`/`img-src` limit to our own origins.
+- **connect-src:** the app's origin plus the API origin taken from `VITE_API_BASE_URL` at build time.
+- **frame-ancestors 'none'** (plus `X-Frame-Options: DENY`): the app cannot be framed (clickjacking).
+
+Where it comes from:
+
+| Mode | How the policy is applied |
+|---|---|
+| `npm run build` | A `<meta http-equiv="Content-Security-Policy">` tag in `dist/index.html` (without `frame-ancestors`, which browsers ignore in a meta tag) |
+| `npm run preview` / e2e tests | The full policy and the headers below as HTTP headers |
+| `npm run dev` | Production policy plus two relaxations for hot reload: `script-src 'unsafe-inline'` (React Refresh preamble) and `ws://localhost:<port>` in `connect-src` |
+| Production host (Phase 19) | Must send `productionHeaders()` as HTTP headers: CSP with `frame-ancestors`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` |
+
+The Playwright suite checks that the preview server sends a policy without inline or `eval` scripts and that the
+pages produce no CSP violations.
+
+### API (`backend/src/EventFlow.Api/Configuration/SecurityHeaders.cs`)
+
+Every response, including errors, 401s and rate-limit answers:
+
+| Header | Value |
+|---|---|
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `no-referrer` |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (JSON needs nothing) |
+
+`/swagger` (Development, or `Swagger:Enabled`) gets a policy that allows Swagger UI's own scripts, styles and images
+from the API origin, with `'unsafe-inline'` for Swashbuckle's inline bootstrap. Integration tests check the headers
+on ping, health, 401 and unknown routes, and that Swagger UI still loads and references no external origin.
+

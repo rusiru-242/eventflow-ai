@@ -5,10 +5,18 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/frontend.yml"
+      # Read by frontend tests: role matrix, status enums, Flutter tokens.
+      - "docs/DATABASE_DESIGN.md"
+      - "backend/src/EventFlow.Domain/**"
+      - "mobile/lib/core/theme/**"
   pull_request:
     paths:
       - "frontend/**"
       - ".github/workflows/frontend.yml"
+      # Read by frontend tests: role matrix, status enums, Flutter tokens.
+      - "docs/DATABASE_DESIGN.md"
+      - "backend/src/EventFlow.Domain/**"
+      - "mobile/lib/core/theme/**"
 
 permissions:
   contents: read
@@ -46,3 +54,54 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    # Chromium end-to-end and accessibility (axe) tests. The API is mocked inside the tests (page.route).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VITE_API_BASE_URL: http://localhost:5000
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Node (LTS)
+        uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7

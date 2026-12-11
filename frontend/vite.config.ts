@@ -2,39 +2,74 @@
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { apiOriginFrom, developmentCsp, metaCsp, productionHeaders } from './security-headers.ts'
+
+const DEV_PORT = 5173
+
+/** Adds the production CSP as a <meta> tag to the built index.html. */
+function cspMetaTag(content: string): Plugin {
+  return {
+    name: 'eventflow-csp-meta',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' },
+    ],
+  }
+}
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const apiOrigin = apiOriginFrom(env.VITE_API_BASE_URL)
+
+  return {
+    plugins: [react(), tailwindcss(), cspMetaTag(metaCsp({ apiOrigin }))],
+    resolve: {
+      alias: {
+        '@': path.resolve(import.meta.dirname, './src'),
+      },
     },
-  },
-  build: {
-    rolldownOptions: {
-      output: {
-        // Long-lived vendor chunks: they change less often than app code and keep each chunk small.
-        codeSplitting: {
-          groups: [
-            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
-            { name: 'forms', test: /node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/ },
-            { name: 'vendor', test: /node_modules[\\/]/ },
-          ],
+    build: {
+      // Never inline assets as data: URLs (fonts would then need font-src data:).
+      assetsInlineLimit: 0,
+      rolldownOptions: {
+        output: {
+          // Long-lived vendor chunks: they change less often than app code and keep each chunk small.
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react',
+                test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+              },
+              { name: 'forms', test: /node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/ },
+              { name: 'radix', test: /node_modules[\\/](radix-ui|@radix-ui|@floating-ui)[\\/]/ },
+              { name: 'vendor', test: /node_modules[\\/]/ },
+            ],
+          },
         },
       },
     },
-  },
-  server: {
-    port: 5173,
-    strictPort: true,
-  },
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./src/test/setup.ts'],
-    css: false,
-    env: { VITE_API_BASE_URL: 'http://localhost:5000' },
-  },
+    server: {
+      port: DEV_PORT,
+      strictPort: true,
+      headers: {
+        'Content-Security-Policy': developmentCsp({
+          apiOrigin,
+          devServerOrigin: `http://localhost:${String(DEV_PORT)}`,
+        }),
+      },
+    },
+    preview: {
+      headers: productionHeaders({ apiOrigin }),
+    },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      include: ['src/**/*.test.{ts,tsx}'],
+      setupFiles: ['./src/test/setup.ts'],
+      css: { include: [/src[\\/]index\.css/] },
+      env: { VITE_API_BASE_URL: 'http://localhost:5000' },
+    },
+  }
 })

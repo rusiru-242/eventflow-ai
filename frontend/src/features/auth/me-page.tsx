@@ -1,15 +1,19 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Loader2, LogOut } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { KeyRound, LogOut } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { PageHeader } from '@/components/page-header'
+import { Section } from '@/components/section'
+import { ErrorState, LoadingState } from '@/components/states'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { getMe, logout } from '@/features/auth/api'
+import { logout } from '@/features/auth/api'
+import { useCurrentUser } from '@/features/auth/session'
 
-/** The signed-in user's account: who they are, their roles and what they may do. */
+/** The signed-in user's account: who they are, their roles and what they may do (from GET /api/v1/me). */
 export function MePage() {
   const queryClient = useQueryClient()
   const [signingOut, setSigningOut] = useState(false)
-  const me = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => getMe(signal) })
+  const me = useCurrentUser()
 
   const signOut = async (everywhere: boolean) => {
     setSigningOut(true)
@@ -23,60 +27,70 @@ export function MePage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <Link to="/" className="text-lg font-semibold tracking-tight">
-          EventFlow AI
-        </Link>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={signingOut} onClick={() => void signOut(true)}>
-            Sign out everywhere
-          </Button>
-          <Button size="sm" disabled={signingOut} onClick={() => void signOut(false)}>
-            <LogOut aria-hidden="true" />
-            Sign out
-          </Button>
-        </div>
-      </header>
-
-      <h1 className="text-3xl font-bold tracking-tight">My account</h1>
+    <>
+      <PageHeader
+        title="My account"
+        description="Your details, roles and permissions as the API sees them."
+        actions={
+          <>
+            <Button variant="outline" size="sm" disabled={signingOut} onClick={() => void signOut(true)}>
+              Sign out everywhere
+            </Button>
+            <Button size="sm" disabled={signingOut} onClick={() => void signOut(false)}>
+              <LogOut aria-hidden="true" />
+              Sign out
+            </Button>
+          </>
+        }
+      />
 
       {me.isPending ? (
-        <p role="status" className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="animate-spin" aria-hidden="true" />
-          Loading…
-        </p>
+        <LoadingState label="Loading your account…" />
       ) : me.isError ? (
-        <p role="alert" className="flex items-center gap-2 text-destructive">
-          <AlertCircle aria-hidden="true" />
-          Could not load your account: {me.error.message}
-        </p>
+        <ErrorState error={me.error} onRetry={() => void me.refetch()} retrying={me.isFetching} />
       ) : (
-        <section className="flex flex-col gap-4 rounded-xl border p-6">
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Name</dt>
-            <dd>
-              {me.data.firstName} {me.data.lastName}
-            </dd>
-            <dt className="text-muted-foreground">E-mail</dt>
-            <dd>{me.data.email}</dd>
-            <dt className="text-muted-foreground">Time zone</dt>
-            <dd>{me.data.timeZone}</dd>
-            <dt className="text-muted-foreground">Roles</dt>
-            <dd>{me.data.roles.join(', ') || 'None'}</dd>
-          </dl>
-          <details className="text-sm">
-            <summary className="cursor-pointer text-muted-foreground">
-              Permissions ({me.data.permissions.length})
-            </summary>
-            <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-xs">
-              {me.data.permissions.map((permission) => (
-                <li key={permission}>{permission}</li>
-              ))}
-            </ul>
-          </details>
-        </section>
+        <>
+          <section className="rounded-xl border bg-card p-6 shadow-card">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-[max-content_1fr]">
+              <dt className="text-muted-foreground">Name</dt>
+              <dd className="font-medium">
+                {me.data.firstName} {me.data.lastName}
+              </dd>
+              <dt className="text-muted-foreground">E-mail</dt>
+              <dd>{me.data.email}</dd>
+              <dt className="text-muted-foreground">Time zone</dt>
+              <dd>{me.data.timeZone}</dd>
+              <dt className="text-muted-foreground">Roles</dt>
+              <dd className="flex flex-wrap gap-1.5">
+                {me.data.roles.length > 0
+                  ? me.data.roles.map((role) => (
+                      <Badge key={role} variant="secondary">
+                        {role}
+                      </Badge>
+                    ))
+                  : 'None'}
+              </dd>
+            </dl>
+          </section>
+          <Section
+            title={`Permissions (${String(me.data.permissions.length)})`}
+            description="What your roles allow. The API checks these on every request."
+          >
+            {me.data.permissions.length > 0 ? (
+              <ul className="grid gap-1.5 rounded-xl border bg-card p-4 font-mono text-xs sm:grid-cols-2 lg:grid-cols-3">
+                {me.data.permissions.map((permission) => (
+                  <li key={permission} className="flex items-center gap-2">
+                    <KeyRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    {permission}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No permissions.</p>
+            )}
+          </Section>
+        </>
       )}
-    </main>
+    </>
   )
 }
