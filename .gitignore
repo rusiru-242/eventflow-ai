@@ -88,3 +88,7 @@ Thumbs.db
 # Logs
 logs/
 *.log
+
+# HTTP request collections: private variables (e.g. demoPassword) for Visual Studio / Rider / VS Code REST Client
+http-client.private.env.json
+*.private.env.json

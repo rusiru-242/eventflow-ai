@@ -1,5 +1,187 @@
 # EventFlow AI — Security
 
-Threat model, authentication/authorization, secrets management and service-to-service trust. Phase 01 baseline: no committed secrets, configuration via environment variables/user-secrets, CORS origins from configuration, rate limiter registered.
+Threat model, authentication/authorization, secrets management and service-to-service trust. Phase 01 baseline: no
+committed secrets, configuration via environment variables/user-secrets, CORS origins from configuration. Phase 03
+adds authentication and role-based access control (this document). Phase 18 extends it with a full review.
 
-> To be completed in Phase 03 (Authentication & Role-Based Access Control) and extended in Phase 18 (Testing, Security, Performance & Bug Fixes).
+## 1. Principles
+
+- The ASP.NET Core API is the only component that reads or writes the database, and it enforces every permission.
+  Hiding UI in the web or mobile app is a convenience, never security.
+- AI agents only propose. Executing a proposal needs backend validation and a human approval (later phases).
+- No secret is committed. Secrets come from environment variables or `dotnet user-secrets`.
+- Tokens, password hashes, refresh-token hashes and passwords are never logged or written to `audit_logs`.
+
+## 2. Accounts (ASP.NET Core Identity)
+
+| Setting | Value |
+|---|---|
+| Store | ASP.NET Core Identity (core, EF stores) on `users`, `roles`, `user_roles`, …; uuid keys; the default Identity password hasher (PBKDF2) |
+| Password policy | At least 10 characters (max 128) and at least 3 of: lowercase, uppercase, digits, symbols |
+| E-mail | Unique; must be confirmed before the first sign-in |
+| Lockout | 5 failed sign-ins → locked for 15 minutes (applies to new and existing users) |
+| Self-registration | Always creates an **Attendee** with a `user_profiles` row. Other roles are granted by an administrator. |
+
+Account e-mails (confirmation, password reset, "already registered" notice) go through `IAccountEmailSender`:
+
+- **Development**: the link is written to the API log at Warning level, so you can copy it. No mail is sent.
+- **Any other environment**: no sender is configured yet (Phase 19). Registration answers **503**
+  `email-not-configured`, and forgot-password still answers 202 but logs an error. Nothing fails silently.
+
+No account enumeration: registering an e-mail that already exists answers the same **202** (and the owner gets a
+notice e-mail), forgot-password always answers **202**, and every sign-in failure for an unknown user, a wrong
+password or a locked account answers the same **401** "Invalid email or password." The only distinct answer is
+**403** `email-not-confirmed`, given **only after the correct password** for an unconfirmed account. Unknown users
+cost the same password-hash work as known ones.
+
+## 3. Tokens
+
+### Access token (JWT)
+
+| Property | Value |
+|---|---|
+| Algorithm | HS256 only (other algorithms are rejected) |
+| Lifetime | 15 minutes (`Jwt:AccessTokenMinutes`); clock skew 30 s |
+| Issuer / audience | `Jwt:Issuer`, `Jwt:Audience`: both required and validated |
+| Signing key | `Jwt:SigningKey`, at least 32 bytes. The API refuses to start without it, and the error never contains the key. Local: `scripts/dev/set-dev-secrets.ps1` |
+| Claims | `sub` (user id), `email`, `name`, `role` (one per role), `perm` (one per permission), `sst` (security-stamp hash), `jti` |
+
+`sst` is the first 16 bytes of SHA-256 of the user's security stamp (base64url), never the stamp itself.
+
+### Refresh token
+
+| Property | Value |
+|---|---|
+| Format | 256 random bits, base64url (43 characters) |
+| Storage | Only the SHA-256 hash is stored (`refresh_tokens.token_hash`); the token itself is never stored or logged |
+| Lifetime | 14 days (`Jwt:RefreshTokenDays`) |
+| Rotation | Every refresh revokes the presented token and issues a successor in the same **family** (one family per sign-in) |
+| Reuse detection | Presenting a token that was already rotated or revoked revokes the **whole family** and answers 401. It is audited as `auth.refresh_reuse_detected`. |
+
+Rotation is atomic: the successor is inserted and the old token is revoked with a conditional update (`revoked_at IS
+NULL`) in one transaction. Of two concurrent refreshes with the same token, exactly one wins, and the other counts
+as reuse. The web client therefore shares one refresh between concurrent requests (and between tabs, through the
+Web Locks API).
+
+### Storage per client
+
+| Client | Access token | Refresh token |
+|---|---|---|
+| Web (default) | In memory only (Zustand store). Never in localStorage or sessionStorage | Cookie `ef_refresh`: `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` (except Development over plain http). Never in a response body |
+| Mobile (`X-Client: mobile` header) | App memory | In the JSON body of login/refresh and sent back in the body. The mobile app stores it in secure storage (Phase 12) |
+
+Reloading the web app runs a **silent refresh**: the cookie is exchanged for a new access token. A 401 on any API
+call triggers one shared refresh and one retry. If the refresh fails, the session is cleared and protected pages go to
+sign-in.
+
+### Security stamp: revoking issued access tokens
+
+Access tokens are stateless, so each authenticated request also checks the token's `sst` against the user's current
+security stamp. The check goes through an in-memory cache, so a change takes effect within at most 60 seconds
+(`Jwt:SecurityStampCacheSeconds`). The cache entry is dropped immediately on the instance that made the change.
+A locked or deleted user fails the check.
+
+| Event | Security stamp | Refresh tokens |
+|---|---|---|
+| Logout | unchanged | this family revoked |
+| Logout-all | rotated | all revoked |
+| Password change / reset | rotated | all revoked |
+| Admin changes the user's roles | rotated | all revoked |
+| Admin locks the user | rotated | all revoked |
+| Admin changes a role's permissions | rotated for every member (their tokens carry the old `perm` claims) | kept: members get the new permissions on their next refresh |
+| Automatic lockout after 5 failures | unchanged (protects the account; does not sign out the real owner's sessions) | kept |
+
+## 4. Authorization
+
+- **Fallback policy:** every endpoint requires an authenticated user unless it is explicitly anonymous. The
+  anonymous allow-list, enforced by a test that enumerates every endpoint:
+  - `/health`, `/health/live`, `/health/ready`
+  - `/api/v1/ping`
+  - Swagger
+  - `/api/v1/auth/register`, `/login`, `/refresh`, `/confirm-email`, `/forgot-password`, `/reset-password`
+- **Permissions:** the 41 permission codes (`Permissions` constants, e.g. `events.create`) match the seeded
+  `permissions` table; a unit test checks this. Endpoints use `RequireAuthorization("<permission>")`. Policies are
+  created on demand and check for a `perm` claim with that value.
+- **Role → permission matrix:** as in [DATABASE_DESIGN.md §7](DATABASE_DESIGN.md). An integration test reads the
+  matrix from that document and checks every role against every permission (6 × 41), so the code and the design
+  cannot drift apart.
+- **`_own` permissions:** `IResourceAuthorizer.CanAccess(ownerId, ownPermission, anyPermission)` grants access when
+  the user holds the "any" permission, or the "own" permission and owns the resource. Feature endpoints use it from
+  Phase 05 on.
+- **Administration safety (409 Conflict):**
+  - An administrator cannot remove their own SystemAdministrator role or lock themselves.
+  - No change may leave zero active administrators (confirmed and not locked).
+  - The SystemAdministrator role must keep `users.manage` and `roles.manage`.
+  - System roles cannot be renamed or deleted, and no endpoint does either.
+  - Administrative changes are serialised with a PostgreSQL advisory lock, so two administrators cannot demote each
+    other at the same time.
+
+## 5. Abuse protection
+
+| Endpoint | Limit per client IP |
+|---|---|
+| `POST /api/v1/auth/login` | 10 / minute |
+| `POST /api/v1/auth/register` | 5 / minute |
+| `POST /api/v1/auth/forgot-password` (and `reset-password`) | 3 / minute |
+| `POST /api/v1/auth/refresh` | 30 / minute |
+| Everything else | global limit (`RateLimiting:PermitLimit` per `RateLimiting:WindowSeconds`) |
+
+Over the limit: **429** ProblemDetails (`urn:eventflow:problems:rate-limited`) with a `Retry-After` header. The limits
+are configurable under `RateLimiting:Auth:*`.
+
+**Client IP behind a proxy:** `ForwardedHeaders` is applied first. `X-Forwarded-For` / `-Proto` are trusted only from
+loopback and from `ForwardedHeaders:KnownProxies` / `KnownNetworks`, which are empty by default. Without trusted
+proxies, a client cannot spoof its IP to escape the rate limit. Configure them when hosting is decided (Phase 19).
+
+## 6. CORS and cookies
+
+- Allowed origins come from `Cors:AllowedOrigins` (JSON array or comma-separated `Cors__AllowedOrigins`). Credentials
+  (the refresh cookie) are allowed for these exact origins only; a wildcard is rejected at startup.
+- The web client sends cookies only to `/api/v1/auth/*`. Every other call carries only the Bearer token, and the
+  cookie path limits the cookie to the auth endpoints anyway.
+- `SameSite=Strict` stops cross-site requests from carrying the refresh cookie (CSRF on refresh/logout).
+  `http://localhost:5173` and `http://localhost:5000` count as the same site, so local development works.
+
+## 7. Audit and logging
+
+Explicit audit events (`audit_logs`, with IP and correlation id):
+
+| Area | Events |
+|---|---|
+| Account | `user.registered`, `user.email_confirmed`, `user.password_changed`, `user.password_reset` |
+| Sign-in | `auth.login_succeeded`, `auth.login_failed` (reason: `unknown_user`, `wrong_password`, `locked_out`, `email_not_confirmed`), `auth.locked_out` |
+| Sessions | `auth.refresh_reuse_detected`, `auth.logout`, `auth.logout_all` |
+| Administration | `user.roles_changed`, `user.locked`, `user.unlocked`, `role.permissions_changed` |
+
+The audit interceptor (`Persistence:AuditEnabled=true`) also records entity changes with the acting user. Identity
+tokens (`user_tokens`) and `refresh_tokens` are excluded, so no token or hash reaches `audit_logs`.
+
+Never logged: passwords, access tokens, refresh tokens or their hashes, password hashes, security stamps and the
+signing key. An integration test runs every auth flow and fails if any of these appears in `audit_logs` or in any
+captured log line. The one exception is by design: in **Development only**, the confirmation and reset links (which
+contain a single-use Identity token) are logged in place of sending an e-mail.
+
+## 8. Secrets
+
+| Secret | Where |
+|---|---|
+| `Jwt:SigningKey` (and `Jwt:Issuer`, `Jwt:Audience`) | Local: user-secrets via `scripts/dev/set-dev-secrets.ps1` (64 random bytes; never printed; `-Rotate` replaces it). Docker: `Jwt__SigningKey` in the untracked `.env`. Tests: a random in-memory key per run |
+| Connection strings, demo password | user-secrets ([NEON_SETUP.md](NEON_SETUP.md)) |
+
+Rotating the signing key invalidates every access token immediately. Refresh tokens are not signed with it, so
+signed-in web users get a new access token on their next request.
+
+## 9. Threat notes and known limits
+
+- **XSS** can read the in-memory access token (15 minutes) but not the HttpOnly refresh cookie. A content security
+  policy arrives with the design system (Phase 04) and the hosting decision (Phase 19).
+- **Stolen refresh token:** usable until the owner's next refresh. Then the reuse is detected and the whole family
+  is revoked.
+- **Revocation delay:** up to 60 s per API instance for access tokens after logout-all, a password change, a role
+  change or a lock.
+- **Data-protection keys** (they protect the Identity e-mail-confirmation and reset tokens) use the default key
+  store: the user profile locally, the container file system in Docker. They are not shared between instances, and
+  recreating a container invalidates unused links. Persist and share them when hosting is decided (Phase 19).
+- **HTTPS redirection and HSTS** are enabled with hosting (Phase 19). Outside Development the refresh cookie is
+  always `Secure`, so it needs HTTPS.
+- **No MFA or e-mail delivery yet:** out of scope for Phase 03.

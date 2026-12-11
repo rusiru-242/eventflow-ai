@@ -1,0 +1,159 @@
+### EventFlow AI: authentication and administration requests
+#
+# For Visual Studio, Rider or the VS Code REST Client extension. Start the API first:
+#   dotnet run --project backend/src/EventFlow.Api --launch-profile http
+#
+# Demo accounts (seeded with `seed --demo`, Development only) all share the demo password from
+# user-secrets (Seed:DemoUserPassword). Never type it in this file. Put it in a git-ignored
+# http-client.private.env.json next to this file:
+#   { "dev": { "demoPassword": "<your demo password>", "newUserPassword": "<any new password>" } }
+# and select the "dev" environment. (VS Code REST Client: add it to "rest-client.environmentVariables" in your
+# user settings instead.)
+#
+# Demo e-mails: admin@, organizer@, venues@, resources@, approver@, attendee@ ... eventflow.test
+#
+# These requests use the MOBILE flow (X-Client: mobile), so the refresh token is in the body and can be
+# passed between requests. The web app uses the HttpOnly cookie instead.
+
+@baseUrl = http://localhost:5000
+@api = {{baseUrl}}/api/v1
+
+### Health and ping (anonymous)
+GET {{baseUrl}}/health/ready
+
+###
+GET {{api}}/ping
+
+### Sign in as the demo administrator
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{
+  "email": "admin@eventflow.test",
+  "password": "{{demoPassword}}"
+}
+
+###
+@accessToken = {{login.response.body.$.accessToken}}
+@refreshToken = {{login.response.body.$.refreshToken}}
+
+### Who am I
+GET {{api}}/me
+Authorization: Bearer {{accessToken}}
+
+### Update my profile
+PUT {{api}}/me/profile
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Demo",
+  "lastName": "Administrator",
+  "timeZone": "Asia/Colombo"
+}
+
+### Rotate the refresh token (run once: sending the same token again counts as reuse and ends the session)
+# @name refresh
+POST {{api}}/auth/refresh
+Content-Type: application/json
+X-Client: mobile
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### ---------------------------------------------------------------- Administration (admin only)
+
+### List users (paged, searchable)
+GET {{api}}/users?page=1&pageSize=20&search=eventflow.test
+Authorization: Bearer {{accessToken}}
+
+### List roles
+# @name roles
+GET {{api}}/roles
+Authorization: Bearer {{accessToken}}
+
+### Permissions of the first role in the list
+GET {{api}}/roles/{{roles.response.body.$[0].id}}/permissions
+Authorization: Bearer {{accessToken}}
+
+### All permission codes
+GET {{api}}/permissions
+Authorization: Bearer {{accessToken}}
+
+### Lock / unlock a user: replace the id with one from GET /users (you cannot lock yourself: 409)
+@userId = 00000000-0000-0000-0000-000000000000
+
+POST {{api}}/users/{{userId}}/lock
+Authorization: Bearer {{accessToken}}
+
+###
+POST {{api}}/users/{{userId}}/unlock
+Authorization: Bearer {{accessToken}}
+
+### Replace a user's roles
+PUT {{api}}/users/{{userId}}/roles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "roles": ["EventOrganizer"]
+}
+
+### ---------------------------------------------------------------- Permission check
+
+### Sign in as an attendee: admin endpoints answer 403
+# @name attendeeLogin
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{
+  "email": "attendee@eventflow.test",
+  "password": "{{demoPassword}}"
+}
+
+###
+GET {{api}}/users
+Authorization: Bearer {{attendeeLogin.response.body.$.accessToken}}
+
+### ---------------------------------------------------------------- Account flows (anonymous)
+
+### Register (Development: the confirmation link is written to the API log)
+# newUserPassword (in http-client.private.env.json) must meet the policy: 10+ characters, 3 of 4 character classes.
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "new.user@eventflow.test",
+  "password": "{{newUserPassword}}",
+  "firstName": "New",
+  "lastName": "User",
+  "timeZone": "Asia/Colombo"
+}
+
+### Forgot password: always 202
+POST {{api}}/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "attendee@eventflow.test"
+}
+
+### ---------------------------------------------------------------- Sign out
+
+### End this session
+POST {{api}}/auth/logout
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+X-Client: mobile
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
+
+### End every session of the signed-in user
+POST {{api}}/auth/logout-all
+Authorization: Bearer {{accessToken}}
