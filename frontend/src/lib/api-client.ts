@@ -12,11 +12,13 @@ export class ApiError extends Error {
   readonly fieldErrors: FieldErrors
   /** From the Retry-After header of a 429 response. */
   readonly retryAfterSeconds: number | undefined
+  /** The ProblemDetails `detail`, when the API sent one. */
+  readonly detail: string | undefined
 
   constructor(
     message: string,
     status?: number,
-    details: { problemType?: string; fieldErrors?: FieldErrors; retryAfterSeconds?: number } = {},
+    details: { problemType?: string; fieldErrors?: FieldErrors; retryAfterSeconds?: number; detail?: string } = {},
   ) {
     super(message)
     this.name = 'ApiError'
@@ -24,6 +26,7 @@ export class ApiError extends Error {
     this.problemType = details.problemType
     this.fieldErrors = details.fieldErrors ?? {}
     this.retryAfterSeconds = details.retryAfterSeconds
+    this.detail = details.detail
   }
 
   /** True for the EventFlow problem type with this slug. */
@@ -56,6 +59,7 @@ export interface RequestOptions {
 
 const problemSchema = z.object({
   title: z.string().optional(),
+  detail: z.string().optional(),
   type: z.string().optional(),
   errors: z.record(z.string(), z.array(z.string())).optional(),
 })
@@ -163,5 +167,6 @@ async function readResponse<T>(response: Response): Promise<T> {
     problemType: problem.type,
     fieldErrors: problem.errors,
     retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+    detail: problem.detail,
   })
 }
