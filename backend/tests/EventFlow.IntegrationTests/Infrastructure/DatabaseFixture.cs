@@ -11,7 +11,7 @@ public class DatabaseFixture : IAsyncLifetime
 {
     public string DatabaseName { get; private set; } = string.Empty;
 
-    /// <summary>Owner (superuser in the container) connection string.</summary>
+    /// <summary>Owner connection string: the non-superuser owner role (as neondb_owner on Neon).</summary>
     public string ConnectionString { get; private set; } = string.Empty;
 
     /// <summary>The runtime role eventflow_app, with the privileges from scripts/sql/grant-app-privileges.sql.</summary>

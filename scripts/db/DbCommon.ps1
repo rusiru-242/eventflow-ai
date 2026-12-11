@@ -37,7 +37,9 @@ function Invoke-PsqlFile {
     Assert-OwnerUrl
     Assert-Docker
 
-    $dockerArgs = @('run', '--rm', '-i', '-e', 'EVENTFLOW_MIGRATIONS_URL')
+    # No '-i': psql reads the mounted file, not stdin. Attaching the console's input made Docker echo stray
+    # terminal replies (such as '1q') into the output.
+    $dockerArgs = @('run', '--rm', '-e', 'EVENTFLOW_MIGRATIONS_URL')
     foreach ($name in $PassEnv) { $dockerArgs += @('-e', $name) }
     $dockerArgs += @(
         '-v', "$($script:SqlDir):/sql:ro",
