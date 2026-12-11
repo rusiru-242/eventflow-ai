@@ -8,6 +8,45 @@ strings into files in this repository, into issues or into chat. Secrets go into
 
 Background: [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §6 (roles and grants) and §8 (migrations).
 
+## Quick start (recommended)
+
+One wizard runs every step below for you. You only paste secrets when it asks.
+
+1. Have Docker Desktop running and the .NET 10 SDK installed.
+2. In the Neon console, open **Connect** for the **dev** branch and choose the database **`eventflow`**.
+   Keep the dialog open: you need two URLs from it, the one with **Connection pooling OFF** (the *direct* URL,
+   host without `-pooler`) and the one with **Connection pooling ON** (the *pooled* URL, host with `-pooler`).
+3. Open a **normal PowerShell window** (not Claude Code or any other tool that records its output), go to the
+   repository root and run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/db/neon-setup.ps1
+   ```
+
+4. Paste the two URLs when asked (input is hidden), confirm the host names, and choose a demo user password
+   (12+ characters).
+
+What the wizard does, in 9 steps: checks your tools and builds the API; asks for the URLs and validates them; stores
+`MigrationsConnection`; applies the migrations; creates `eventflow_app` with a random 40-character password;
+grants privileges; stores `DefaultConnection`; stores the demo password and seeds reference and demo data; then
+verifies the schema, the app role, the seed data and the API's `/health/ready`. It ends with
+`Phase 02 Neon setup complete for <host>`.
+
+- **Safe to re-run.** Steps that are already done are detected and repeated safely. Each run generates a **new**
+  `eventflow_app` password and stores the matching `DefaultConnection`, so nothing else needs to change.
+- If a step fails, the wizard stops, says which step failed and why (with passwords masked), and prints the
+  command to resume.
+- `-VerifyOnly` runs only the checks, with the connection strings already in user-secrets.
+  `-SkipDemo` seeds reference data only.
+- The connection strings use `SSL Mode=VerifyFull`. If that fails with a certificate error on your machine, re-run
+  with `-SslMode Require` (still encrypted, but the certificate is not checked).
+- Secrets are never shown, never passed as command-line arguments and never written to the repository or to temp
+  files. They are stored only in the EventFlow.Api user-secrets.
+
+The manual steps below do the same thing by hand.
+
+# Advanced: manual setup
+
 ## Roles and connection strings
 
 | Setting | Role | Neon endpoint | Used by |

@@ -5,7 +5,7 @@ Status values: Not started · In progress · In review · Done.
 | Phase | Title | Status | Notes |
 |---|---|---|---|
 | 01 | Project Initialization & Repository Setup | Done | Local checks, CI and Android emulator verified. |
-| 02 | Database Architecture & Neon PostgreSQL Integration | In review | Awaiting Neon apply by human ([NEON_SETUP.md](NEON_SETUP.md)). Schema, seeders and scripts verified locally against Docker PostgreSQL. |
+| 02 | Database Architecture & Neon PostgreSQL Integration | In review | Neon setup wizard ready; awaiting run by human (`scripts/db/neon-setup.ps1`, see [NEON_SETUP.md](NEON_SETUP.md)). Schema, seeders and scripts verified locally against Docker PostgreSQL. |
 | 03 | Authentication & Role-Based Access Control | Not started | |
 | 04 | UI/UX Design System & Frontend Foundation | Not started | |
 | 05 | Event & Registration Management | Not started | |
