@@ -1,7 +1,9 @@
 using System.Text.Json;
 using EventFlow.Application.Common;
+using EventFlow.Domain.Access;
 using EventFlow.Domain.Common;
 using EventFlow.Domain.Platform;
+using EventFlow.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -10,9 +12,10 @@ using Microsoft.Extensions.Options;
 namespace EventFlow.Infrastructure.Persistence.Interceptors;
 
 /// <summary>
-/// Skeleton audit trail: writes one <c>audit_logs</c> row per added/modified/deleted entity.
-/// DISABLED by default (<c>Persistence:AuditEnabled</c>); Phase 03 enables it once a real current user exists.
-/// Secrets, hashes, tokens and ticket codes are never written.
+/// Generic audit trail: writes one <c>audit_logs</c> row per added/modified/deleted entity, attributed to the current
+/// user. Enabled by <c>Persistence:AuditEnabled</c> (on for the API since Phase 03; off for seeding and tests that
+/// build services directly). Secrets, hashes, tokens and ticket codes are never written. Security records (refresh
+/// tokens, Identity user tokens) are covered by explicit audit events instead (Auth/AuditWriter).
 /// </summary>
 public sealed class AuditInterceptor(
     IOptions<PersistenceOptions> options,
@@ -24,6 +27,8 @@ public sealed class AuditInterceptor(
         "PasswordHash", "SecurityStamp", "ConcurrencyStamp", "TokenHash", "Token", "Code", "Value",
         "RequestHash", "ResponseBody", "Arguments", "Payload", "RowVersion",
     };
+
+    private static readonly HashSet<Type> ExcludedEntities = [typeof(RefreshToken), typeof(ApplicationUserToken)];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -47,7 +52,8 @@ public sealed class AuditInterceptor(
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var entries = context.ChangeTracker.Entries()
-            .Where(e => e.Entity is not AuditLog && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Where(e => e.Entity is not AuditLog && !ExcludedEntities.Contains(e.Metadata.ClrType) &&
+                        e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
 
         foreach (var entry in entries)

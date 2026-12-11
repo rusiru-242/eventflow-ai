@@ -5,7 +5,7 @@ public sealed class PersistenceOptions
 {
     public const string SectionName = "Persistence";
 
-    /// <summary>Writes audit_logs rows from the SaveChanges pipeline. Off until Phase 03.</summary>
+    /// <summary>Writes audit_logs rows from the SaveChanges pipeline. The API turns it on in appsettings.json.</summary>
     public bool AuditEnabled { get; set; }
 
     /// <summary>Per-command timeout in seconds.</summary>
