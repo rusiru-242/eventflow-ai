@@ -10,9 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EventFlow.IntegrationTests.Events;
 
 /// <summary>
-/// Every Phase 05 endpoint, the permissions that let a caller in, and a sweep of all six demo roles against them:
+/// Every feature endpoint (Phases 05–06), the permissions that let a caller in, and a sweep of all six demo roles against them:
 /// a role is refused with 403 exactly when it holds none of the endpoint's permissions (DATABASE_DESIGN.md §7).
-/// Ownership (404 for other people's records) is tested per feature in the other test classes.
+/// Ownership (404 for other people's records) and venue scoping (403) are tested per feature in the other test classes.
 /// </summary>
 public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 {
@@ -59,18 +59,46 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "me/waitlist", [Permissions.Registrations.ManageOwn]),
         ("GET", "tickets/{id:guid}/qr", [Permissions.Registrations.ManageOwn]),
         ("POST", "checkins/scan", [Permissions.Checkin.PerformOwnEvents, Permissions.Checkin.PerformAny]),
+
+        // Phase 06: venues, features, blocks, availability, search and reservations
+        ("GET", "venues/", [Permissions.Venues.Read]),
+        ("GET", "venues/search", [Permissions.Venues.Read]),
+        ("GET", "venues/{id:guid}/availability", [Permissions.Venues.Read]),
+        ("GET", "venues/{id:guid}", [Permissions.Venues.Read]),
+        ("POST", "venues/", [Permissions.Venues.Manage]),
+        ("PUT", "venues/{id:guid}", [Permissions.Venues.Manage]),
+        ("PUT", "venues/{id:guid}/manager", [Permissions.Users.Manage]),
+        ("DELETE", "venues/{id:guid}", [Permissions.Venues.Manage]),
+        ("GET", "venues/{id:guid}/blocks/", [Permissions.Venues.Manage]),
+        ("POST", "venues/{id:guid}/blocks/", [Permissions.Venues.Manage]),
+        ("DELETE", "venues/{id:guid}/blocks/{blockId:guid}", [Permissions.Venues.Manage]),
+        ("GET", "venue-features/", [Permissions.Venues.Read]),
+        ("POST", "venue-features/", [Permissions.Venues.Manage]),
+        ("PUT", "venue-features/{id:guid}", [Permissions.Venues.Manage]),
+        ("DELETE", "venue-features/{id:guid}", [Permissions.Venues.Manage]),
+        ("POST", "events/{eventId:guid}/reservations/", [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny]),
+        ("GET", "events/{eventId:guid}/reservations/",
+            [Permissions.Events.ReadOwn, Permissions.Events.ReadAny, Permissions.Reservations.ReadAny]),
+        ("GET", "reservations/", [Permissions.Reservations.ReadAny]),
+        ("POST", "reservations/{id:guid}/confirm", [Permissions.Reservations.Confirm]),
+        ("POST", "reservations/{id:guid}/release",
+            [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny, Permissions.Reservations.Confirm]),
+        ("POST", "reservations/{id:guid}/extend-hold", [Permissions.Reservations.Confirm]),
     ];
 
-    private static readonly string[] Phase05Prefixes =
-        ["event-categories", "events", "registrations", "waitlist", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins"];
+    private static readonly string[] FeaturePrefixes =
+    [
+        "event-categories", "events", "registrations", "waitlist", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins",
+        "venues", "venue-features", "reservations",
+    ];
 
     [Fact]
-    public void The_catalog_lists_every_phase_05_endpoint_with_its_policy()
+    public void The_catalog_lists_every_feature_endpoint_with_its_policy()
     {
         _ = fixture.Client();
         var endpoints = fixture.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Select(e => (Endpoint: e, Route: (e.RoutePattern.RawText ?? "").Replace("/api/v{version:apiVersion}/", "", StringComparison.Ordinal)))
-            .Where(e => Phase05Prefixes.Any(p => e.Route == p || e.Route.StartsWith(p + "/", StringComparison.Ordinal)))
+            .Where(e => FeaturePrefixes.Any(p => e.Route == p || e.Route.StartsWith(p + "/", StringComparison.Ordinal)))
             .ToList();
 
         var actual = endpoints.SelectMany(e => e.Endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods
@@ -78,7 +106,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
             .ToList();
 
         actual.Select(a => (a.Method, a.Route)).Should().BeEquivalentTo(Catalog.Select(c => (c.Method, c.Route)),
-            "every Phase 05 endpoint must be in the catalog (and so in the role sweep below)");
+            "every feature endpoint must be in the catalog (and so in the role sweep below)");
         foreach (var (method, route, policy) in actual)
         {
             var expected = Catalog.Single(c => c.Method == method && c.Route == route).Permissions;
@@ -107,7 +135,8 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         var (method, route, permissions) = Catalog[index];
         var token = (await fixture.DemoLoginAsync(DemoUserByRole[role])).AccessToken;
         var url = "/api/v1/" + route.Replace("{id:guid}", Id, StringComparison.Ordinal)
-            .Replace("{eventId:guid}", Id, StringComparison.Ordinal).Replace("{slug}", "no-such-event", StringComparison.Ordinal);
+            .Replace("{eventId:guid}", Id, StringComparison.Ordinal).Replace("{blockId:guid}", Id, StringComparison.Ordinal)
+            .Replace("{slug}", "no-such-event", StringComparison.Ordinal);
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(url, UriKind.Relative));
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
