@@ -23,4 +23,9 @@
     <ProjectReference Include="..\..\src\EventFlow.Api\EventFlow.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Peak-demand cases shared by the C# sweep (unit) and the SQL sweep (integration). -->
+    <Compile Include="..\Shared\PeakDemandCases.cs" Link="Shared\PeakDemandCases.cs" />
+  </ItemGroup>
+
 </Project>

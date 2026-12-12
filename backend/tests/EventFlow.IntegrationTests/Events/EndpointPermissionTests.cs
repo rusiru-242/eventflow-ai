@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EventFlow.IntegrationTests.Events;
 
 /// <summary>
-/// Every feature endpoint (Phases 05–06), the permissions that let a caller in, and a sweep of all six demo roles against them:
+/// Every feature endpoint (Phases 05–07), the permissions that let a caller in, and a sweep of all six demo roles against them:
 /// a role is refused with 403 exactly when it holds none of the endpoint's permissions (DATABASE_DESIGN.md §7).
 /// Ownership (404 for other people's records) and venue scoping (403) are tested per feature in the other test classes.
 /// </summary>
@@ -84,12 +84,41 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("POST", "reservations/{id:guid}/release",
             [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny, Permissions.Reservations.Confirm]),
         ("POST", "reservations/{id:guid}/extend-hold", [Permissions.Reservations.Confirm]),
+
+        // Phase 07: equipment catalogue, availability, allocations, movements and shortages
+        ("GET", "equipment-categories/", [Permissions.Equipment.Read]),
+        ("POST", "equipment-categories/", [Permissions.Equipment.Manage]),
+        ("PUT", "equipment-categories/{id:guid}", [Permissions.Equipment.Manage]),
+        ("DELETE", "equipment-categories/{id:guid}", [Permissions.Equipment.Manage]),
+        ("GET", "equipment/", [Permissions.Equipment.Read]),
+        ("GET", "equipment/availability", [Permissions.Equipment.Read]),
+        ("GET", "equipment/{id:guid}", [Permissions.Equipment.Read]),
+        ("GET", "equipment/{id:guid}/availability", [Permissions.Equipment.Read]),
+        ("POST", "equipment/", [Permissions.Equipment.Manage]),
+        ("PUT", "equipment/{id:guid}", [Permissions.Equipment.Manage]),
+        ("DELETE", "equipment/{id:guid}", [Permissions.Equipment.Manage]),
+        ("POST", "equipment/{id:guid}/stock-adjustments", [Permissions.Equipment.Manage]),
+        ("GET", "equipment/{id:guid}/units/", [Permissions.Equipment.Read]),
+        ("POST", "equipment/{id:guid}/units/", [Permissions.Equipment.Manage]),
+        ("PUT", "equipment-units/{id:guid}", [Permissions.Equipment.Manage]),
+        ("POST", "events/{eventId:guid}/allocations/", [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny]),
+        ("GET", "events/{eventId:guid}/allocations/",
+            [Permissions.Events.ReadOwn, Permissions.Events.ReadAny, Permissions.Allocations.ReadAny]),
+        ("GET", "allocations/", [Permissions.Allocations.ReadAny]),
+        ("POST", "allocations/{id:guid}/confirm", [Permissions.Allocations.Confirm]),
+        ("POST", "allocations/{id:guid}/release",
+            [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny, Permissions.Allocations.Confirm]),
+        ("POST", "allocations/{id:guid}/extend-hold", [Permissions.Allocations.Confirm]),
+        ("POST", "allocations/{id:guid}/movements", [Permissions.Movements.Record]),
+        ("GET", "allocations/{id:guid}/movements", [Permissions.Movements.Record, Permissions.Allocations.ReadAny]),
+        ("GET", "resources/shortages", [Permissions.Allocations.ReadAny]),
     ];
 
     private static readonly string[] FeaturePrefixes =
     [
         "event-categories", "events", "registrations", "waitlist", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins",
         "venues", "venue-features", "reservations",
+        "equipment", "equipment-categories", "equipment-units", "allocations", "resources",
     ];
 
     [Fact]

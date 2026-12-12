@@ -40,7 +40,9 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
         builder.UseSetting("Jwt:SigningKey", SigningKey);
         builder.UseSetting("Qr:SigningKey", QrSigningKey);
 
-        // Generous auth limits by default; the rate-limiting tests set the real ones.
+        // Generous limits by default (the concurrency tests send thousands of requests a minute from one client);
+        // the rate-limiting tests set the real auth limits.
+        builder.UseSetting("RateLimiting:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:Auth:LoginPerMinute", "10000");
         builder.UseSetting("RateLimiting:Auth:RegisterPerMinute", "10000");
         builder.UseSetting("RateLimiting:Auth:ForgotPasswordPerMinute", "10000");
