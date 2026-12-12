@@ -257,6 +257,13 @@ public sealed class ApprovalService(
             throw ProblemException.NotFound("The approval request does not exist.");
         }
 
+        // Separation of duties comes first: it binds every caller and every kind of decision.
+        var organizerId = await db.Events.IgnoreQueryFilters().Where(e => e.Id == request.EventId).Select(e => e.OrganizerId).FirstAsync(ct);
+        if (organizerId == me)
+        {
+            throw SelfApproval();
+        }
+
         var comment = string.IsNullOrWhiteSpace(command.Comment) ? null : command.Comment.Trim();
         if (command.Override)
         {
@@ -278,12 +285,6 @@ public sealed class ApprovalService(
         if (command.Decision != ApprovalDecisionType.Approve && comment is null)
         {
             throw ProblemException.Validation("comment", "Rejecting or requesting changes needs a comment.");
-        }
-
-        var organizerId = await db.Events.IgnoreQueryFilters().Where(e => e.Id == request.EventId).Select(e => e.OrganizerId).FirstAsync(ct);
-        if (organizerId == me)
-        {
-            throw SelfApproval();
         }
 
         var roleId = holdsRole ? request.RequiredRoleId : await OverrideRoleIdAsync(me, ct);
