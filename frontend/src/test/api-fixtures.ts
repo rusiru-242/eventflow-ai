@@ -1,4 +1,4 @@
-import type { EventResponse, Registration, TicketType } from '@/lib/api/types'
+import type { EventResponse, Registration, Reservation, TicketType, Venue } from '@/lib/api/types'
 
 /** Response bodies shaped exactly like the generated API types (no data is shown in the UI from these). */
 export function eventFixture(overrides: Partial<EventResponse> = {}): EventResponse {
@@ -61,6 +61,54 @@ export function registrationFixture(overrides: Partial<Registration> = {}): Regi
     cancelledAt: null,
     ticketId: 'k1',
     ticketStatus: 'Valid',
+    ...overrides,
+  }
+}
+
+export function venueFixture(overrides: Partial<Venue> = {}): Venue {
+  return {
+    id: 'v1',
+    name: 'Harbour Hall',
+    slug: 'harbour-hall',
+    description: null,
+    addressLine1: '1 Marine Drive',
+    addressLine2: null,
+    city: 'Colombo',
+    region: null,
+    postalCode: null,
+    country: 'LK',
+    capacity: 300,
+    hourlyRate: '5000.00',
+    dailyRate: '30000.00',
+    currency: 'LKR',
+    timeZone: 'Asia/Colombo',
+    isActive: true,
+    managerId: 'm1',
+    canManage: true,
+    features: [{ id: 'f1', code: 'projector', name: 'Projector', notes: null }],
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    version: '12',
+    ...overrides,
+  }
+}
+
+export function reservationFixture(overrides: Partial<Reservation> = {}): Reservation {
+  return {
+    id: 'res1',
+    eventId: 'e1',
+    venueId: 'v1',
+    venueName: 'Harbour Hall',
+    from: '2027-03-01T12:00:00Z',
+    to: '2027-03-01T18:00:00Z',
+    status: 'Held',
+    holdExpiresAt: '2026-12-15T00:00:00Z',
+    price: '30000.00',
+    currency: 'LKR',
+    confirmedAt: null,
+    confirmedBy: null,
+    createdAt: '2026-12-12T00:00:00Z',
+    updatedAt: '2026-12-12T00:00:00Z',
     ...overrides,
   }
 }
