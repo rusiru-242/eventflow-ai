@@ -29,6 +29,7 @@ services:
       Jwt__Issuer: ${Jwt__Issuer:-eventflow-api-docker}
       Jwt__Audience: ${Jwt__Audience:-eventflow-clients-docker}
       Jwt__SigningKey: ${Jwt__SigningKey:-}
+      Qr__SigningKey: ${Qr__SigningKey:-}
       # Base URL of the web app, used in confirmation and password-reset links.
       App__PublicWebUrl: ${App__PublicWebUrl:-http://localhost:5173}
     depends_on:

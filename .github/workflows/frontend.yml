@@ -9,6 +9,8 @@ on:
       - "docs/DATABASE_DESIGN.md"
       - "backend/src/EventFlow.Domain/**"
       - "mobile/lib/core/theme/**"
+      # Source of the generated API types (npm run gen:api).
+      - "backend/src/EventFlow.Api/openapi/**"
   pull_request:
     paths:
       - "frontend/**"
@@ -17,6 +19,8 @@ on:
       - "docs/DATABASE_DESIGN.md"
       - "backend/src/EventFlow.Domain/**"
       - "mobile/lib/core/theme/**"
+      # Source of the generated API types (npm run gen:api).
+      - "backend/src/EventFlow.Api/openapi/**"
 
 permissions:
   contents: read
@@ -45,6 +49,10 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Generated API types are up to date
+        # Regenerates src/lib/api/schema.d.ts from backend/src/EventFlow.Api/openapi/v1.json and fails on any diff.
+        run: npm run check:api
 
       - name: Lint
         run: npm run lint

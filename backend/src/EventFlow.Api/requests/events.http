@@ -1,0 +1,189 @@
+### EventFlow AI: events, ticket types, registrations, tickets and check-in
+#
+# Same setup as auth.http: start the API, seed the demo data (`seed --demo`, Development only) and put the demo
+# password in a git-ignored http-client.private.env.json ({ "dev": { "demoPassword": "..." } }).
+# Times are UTC with a Z. Money is a string. Registration and waitlist POSTs need an Idempotency-Key.
+#
+# Only Draft→Cancelled, Scheduled→Published/Cancelled and Published→Cancelled/Completed are available through the
+# API in Phase 05. The seeded demo data contains Scheduled events: the "Publish" request below uses one of them.
+
+@baseUrl = http://localhost:5000
+@api = {{baseUrl}}/api/v1
+
+### Sign in as the demo organizer
+# @name organizer
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "organizer@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@organizerToken = {{organizer.response.body.$.accessToken}}
+
+### Sign in as the demo attendee
+# @name attendee
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "attendee@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@attendeeToken = {{attendee.response.body.$.accessToken}}
+
+### ---------------------------------------------------------------- Categories and public events (anonymous)
+
+### Active categories
+# @name categories
+GET {{api}}/event-categories
+
+### Published public events, next first (filters: q, category, from, to; sort=startsAt[:desc])
+GET {{api}}/events/public?pageSize=10&from=2026-01-01T00:00:00Z
+
+### ---------------------------------------------------------------- Organizer: events
+
+### Create a draft
+# @name created
+POST {{api}}/events
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Harbour Jazz Night",
+  "description": "An evening of jazz by the harbour.",
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "timeZone": "Asia/Colombo",
+  "expectedAttendance": 120,
+  "visibility": "Public",
+  "startsAt": "2027-03-01T13:30:00Z",
+  "endsAt": "2027-03-01T17:30:00Z"
+}
+
+###
+@eventId = {{created.response.body.$.id}}
+@eventVersion = {{created.response.body.$.version}}
+
+### Read it (the ETag header is the version for If-Match)
+GET {{api}}/events/{{eventId}}
+Authorization: Bearer {{organizerToken}}
+
+### Edit it (all fields while Draft; If-Match is required: 428 without, 412 when stale)
+PUT {{api}}/events/{{eventId}}
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+If-Match: "{{eventVersion}}"
+
+{
+  "title": "Harbour Jazz Night 2027",
+  "description": "An evening of jazz by the harbour.",
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "timeZone": "Asia/Colombo",
+  "expectedAttendance": 150,
+  "visibility": "Public",
+  "startsAt": "2027-03-01T13:30:00Z",
+  "endsAt": "2027-03-01T17:30:00Z"
+}
+
+### Add a ticket type (currency defaults to the platform currency, LKR)
+POST {{api}}/events/{{eventId}}/ticket-types
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "name": "General", "price": "1500.00", "capacity": 100 }
+
+### History
+GET {{api}}/events/{{eventId}}/history
+Authorization: Bearer {{organizerToken}}
+
+### Cancel the draft (or DELETE it: drafts can be soft-deleted)
+POST {{api}}/events/{{eventId}}/transitions
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "to": "Cancelled", "reason": "Trying the API" }
+
+### My events, newest change first (filters: status; sort=updatedAt|createdAt|startsAt|title[:asc|desc])
+# @name scheduled
+GET {{api}}/events/mine?status=Scheduled
+Authorization: Bearer {{organizerToken}}
+
+###
+@scheduledId = {{scheduled.response.body.$.items[0].id}}
+
+### Give the scheduled event a ticket type, then publish it
+# @name ticketType
+POST {{api}}/events/{{scheduledId}}/ticket-types
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "name": "Standard", "price": "2500.00", "capacity": 2 }
+
+###
+@ticketTypeId = {{ticketType.response.body.$.id}}
+
+###
+POST {{api}}/events/{{scheduledId}}/transitions
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "to": "Published" }
+
+### ---------------------------------------------------------------- Attendee: registrations and tickets
+
+### Register (send again with the same key: the first response is replayed with Idempotent-Replayed: true)
+# @name registration
+POST {{api}}/events/{{scheduledId}}/registrations
+Authorization: Bearer {{attendeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{ "ticketTypeId": "{{ticketTypeId}}" }
+
+###
+@registrationId = {{registration.response.body.$.id}}
+@ticketId = {{registration.response.body.$.ticketId}}
+
+### My registrations, tickets and waitlist entries
+GET {{api}}/me/registrations
+Authorization: Bearer {{attendeeToken}}
+
+###
+GET {{api}}/me/tickets
+Authorization: Bearer {{attendeeToken}}
+
+###
+GET {{api}}/me/waitlist
+Authorization: Bearer {{attendeeToken}}
+
+### The QR payload of my ticket (draw it as a QR code; the code itself is never returned)
+# @name qr
+GET {{api}}/tickets/{{ticketId}}/qr
+Authorization: Bearer {{attendeeToken}}
+
+### ---------------------------------------------------------------- Organizer: attendees and check-in
+
+### Attendees (q searches name and e-mail; status=Registered|Cancelled)
+GET {{api}}/events/{{scheduledId}}/attendees?q=attendee
+Authorization: Bearer {{organizerToken}}
+
+### Scan the ticket (409 check-in-window-closed unless the event starts within 2 hours)
+POST {{api}}/checkins/scan
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "eventId": "{{scheduledId}}", "payload": "{{qr.response.body.$.payload}}", "deviceInfo": "REST client" }
+
+### ---------------------------------------------------------------- Cancelling
+
+### Cancel my registration (until the event starts; the seat goes to the next person waiting)
+DELETE {{api}}/registrations/{{registrationId}}
+Authorization: Bearer {{attendeeToken}}
+
+### Join the waitlist of a sold-out ticket type (409 waitlist-not-available while seats are left)
+POST {{api}}/events/{{scheduledId}}/waitlist
+Authorization: Bearer {{attendeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{ "ticketTypeId": "{{ticketTypeId}}" }

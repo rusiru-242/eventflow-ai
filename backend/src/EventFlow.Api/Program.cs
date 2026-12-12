@@ -45,6 +45,8 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddIdentityAndTokens(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddConfiguredAuthentication(builder.Configuration); // fails fast without valid Jwt settings
+builder.Services.AddEventManagement(builder.Configuration);          // fails at startup without a valid Qr:SigningKey
+builder.Services.AddConfiguredJson();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
 builder.Services.AddConfiguredForwardedHeaders(builder.Configuration);
 
@@ -80,6 +82,10 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1",
         Description = "EventFlow AI backend API. Send the access token as `Authorization: Bearer <token>`.",
     });
+    options.OperationFilter<RequiredHeadersOperationFilter>();
+    // Non-nullable C# properties are required and non-null in the schema, so generated client types are exact.
+    options.SupportNonNullableReferenceTypes();
+    options.NonNullableReferenceTypesAsRequired();
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Type = SecuritySchemeType.Http,
@@ -118,6 +124,8 @@ app.MapSystemEndpoints();
 app.MapAuthEndpoints();
 app.MapMeEndpoints();
 app.MapAdminEndpoints();
+app.MapEventEndpoints();
+app.MapAttendanceEndpoints();
 
 await app.RunAsync();
 return 0;

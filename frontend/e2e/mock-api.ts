@@ -12,6 +12,9 @@ interface MockOptions {
 /**
  * Answers the EventFlow API from the test, like the real one would for a user holding `role`. Anything the
  * app calls that is not listed here gets a 404 ProblemDetails, so a test never reaches a real server.
+ *
+ * Phase 05 added the event, registration, ticket and check-in endpoints. No page calls them yet, so none are
+ * mocked; when a page starts to, add its routes here with bodies typed from `src/lib/api/types.ts`.
  */
 export async function mockApi(page: Page, { role, signedIn = false }: MockOptions) {
   const state: { signedIn: boolean; token: string | null; issued: number } = { signedIn, token: null, issued: 0 }

@@ -99,6 +99,8 @@ A locked or deleted user fails the check.
   - `/api/v1/ping`
   - Swagger
   - `/api/v1/auth/register`, `/login`, `/refresh`, `/confirm-email`, `/forgot-password`, `/reset-password`
+  - `GET /api/v1/event-categories`, `GET /api/v1/events/public`, `GET /api/v1/events/public/{slug}` (published
+    events only; no organizer ids or sales figures)
 - **Permissions:** the 41 permission codes (`Permissions` constants, e.g. `events.create`) match the seeded
   `permissions` table; a unit test checks this. Endpoints use `RequireAuthorization("<permission>")`. Policies are
   created on demand and check for a `perm` claim with that value.
@@ -106,8 +108,11 @@ A locked or deleted user fails the check.
   matrix from that document and checks every role against every permission (6 × 41), so the code and the design
   cannot drift apart.
 - **`_own` permissions:** `IResourceAuthorizer.CanAccess(ownerId, ownPermission, anyPermission)` grants access when
-  the user holds the "any" permission, or the "own" permission and owns the resource. Feature endpoints use it from
-  Phase 05 on.
+  the user holds the "any" permission, or the "own" permission and owns the resource. Endpoints that accept either
+  use an any-of policy (`"events.read_own|events.read_any"`): the policy answers **403** to users with neither, and
+  the service answers **404** for records the caller may not see, exactly like records that do not exist. Ticket,
+  registration and waitlist ids are only ever resolved for their owner. A test lists every Phase 05 endpoint with
+  its policy and sweeps all six roles against it.
 - **Administration safety (409 Conflict):**
   - An administrator cannot remove their own SystemAdministrator role or lock themselves.
   - No change may leave zero active administrators (confirmed and not locked).
@@ -135,8 +140,13 @@ proxies, a client cannot spoof its IP to escape the rate limit. Configure them w
 
 ## 6. CORS and cookies
 
-- Allowed origins come from `Cors:AllowedOrigins` (JSON array or comma-separated `Cors__AllowedOrigins`). Credentials
-  (the refresh cookie) are allowed for these exact origins only; a wildcard is rejected at startup.
+- Allowed origins come from `Cors:AllowedOrigins`. Credentials (the refresh cookie) are allowed for these exact
+  origins only; a wildcard is rejected at startup. An array in an appsettings file wins over a comma-separated
+  `Cors__AllowedOrigins` variable: `appsettings.Development.json` lists two origins, so in Development override them
+  with indexed variables (`Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`). `appsettings.json` has an empty
+  array, so Docker and Production can use the comma-separated form.
+- Exposed response headers: `ETag`, `Location`, `Idempotent-Replayed`. Request headers `If-Match` and
+  `Idempotency-Key` are allowed.
 - The web client sends cookies only to `/api/v1/auth/*`. Every other call carries only the Bearer token, and the
   cookie path limits the cookie to the auth endpoints anyway.
 - `SameSite=Strict` stops cross-site requests from carrying the refresh cookie (CSRF on refresh/logout).
@@ -152,24 +162,31 @@ Explicit audit events (`audit_logs`, with IP and correlation id):
 | Sign-in | `auth.login_succeeded`, `auth.login_failed` (reason: `unknown_user`, `wrong_password`, `locked_out`, `email_not_confirmed`), `auth.locked_out` |
 | Sessions | `auth.refresh_reuse_detected`, `auth.logout`, `auth.logout_all` |
 | Administration | `user.roles_changed`, `user.locked`, `user.unlocked`, `role.permissions_changed` |
+| Events | `event.status_changed` (from, to, actor, reason), `event.cancelled` (counts of cancelled registrations and tickets, cleared waitlist) |
+| Attendance | `registration.created`, `registration.cancelled`, `registration.promoted`, `waitlist.joined`, `waitlist.left` |
+| Check-in | `checkin.scan` for **every** scan, with the event and an outcome category only: `accepted`, `invalid`, `wrong_event`, `not_valid`, `window_closed`, `duplicate` |
 
 The audit interceptor (`Persistence:AuditEnabled=true`) also records entity changes with the acting user. Identity
 tokens (`user_tokens`) and `refresh_tokens` are excluded, so no token or hash reaches `audit_logs`.
 
-Never logged: passwords, access tokens, refresh tokens or their hashes, password hashes, security stamps and the
-signing key. An integration test runs every auth flow and fails if any of these appears in `audit_logs` or in any
+Never logged: passwords, access tokens, refresh tokens or their hashes, password hashes, security stamps, the
+signing keys, ticket codes and QR payloads. The audit interceptor leaves out `tickets.code` and the idempotency
+request hash and stored response. An integration test runs every auth flow and fails if any of these appears in `audit_logs` or in any
 captured log line. The one exception is by design: in **Development only**, the confirmation and reset links (which
-contain a single-use Identity token) are logged in place of sending an e-mail.
+contain a single-use Identity token) are logged in place of sending an e-mail. A Phase 05 test does the same for
+ticket codes, QR payloads, their MACs and the QR key (logs, `audit_logs` and `outbox_messages`).
 
 ## 8. Secrets
 
 | Secret | Where |
 |---|---|
 | `Jwt:SigningKey` (and `Jwt:Issuer`, `Jwt:Audience`) | Local: user-secrets via `scripts/dev/set-dev-secrets.ps1` (64 random bytes; never printed; `-Rotate` replaces it). Docker: `Jwt__SigningKey` in the untracked `.env`. Tests: a random in-memory key per run |
+| `Qr:SigningKey` | Same as the JWT key: user-secrets via `set-dev-secrets.ps1` (64 random bytes; `-Rotate -Only Qr` replaces it); Docker: `Qr__SigningKey`; tests: random per run. At least 32 bytes, or the API refuses to start |
 | Connection strings, demo password | user-secrets ([NEON_SETUP.md](NEON_SETUP.md)) |
 
 Rotating the signing key invalidates every access token immediately. Refresh tokens are not signed with it, so
-signed-in web users get a new access token on their next request.
+signed-in web users get a new access token on their next request. Rotating the QR key invalidates every QR code
+shown so far; attendees fetch a new one (`GET /tickets/{id}/qr`) and nothing is stored that needs re-signing.
 
 ## 9. Threat notes and known limits
 
@@ -234,3 +251,42 @@ Every response, including errors, 401s and rate-limit answers:
 from the API origin, with `'unsafe-inline'` for Swashbuckle's inline bootstrap. Integration tests check the headers
 on ping, health, 401 and unknown routes, and that Swagger UI still loads and references no external origin.
 
+
+## 11. Tickets, QR codes and check-in
+
+- **Ticket codes** are 16 random bytes (128 bits, `RandomNumberGenerator`) as 22 base64url characters, unique in
+  `tickets`. The code never leaves the API: no endpoint returns it, it is not audited and not logged.
+- **QR payload:** `1.<ticketId>.<eventId>.<mac>`, each part base64url, where
+  `mac = HMAC-SHA256(Qr:SigningKey, "1|<ticketId>|<eventId>|<code>")`. The code is part of the signed message but
+  not of the payload, so forging a payload needs both the key and the code. The version prefix allows a future
+  format. The API returns only the payload (`Cache-Control: no-store`); the device draws the QR code, and no image
+  is stored. Only the ticket owner can fetch it (others get 404, organizers included).
+- **Scan** (`POST /checkins/scan`, organizer of the event with `checkin.perform_own_events`, or
+  `checkin.perform_any`): the payload is parsed without trusting it (fixed lengths, at most 128 characters), the
+  ticket is loaded, and the MAC is recomputed with the stored code and compared with
+  `CryptographicOperations.FixedTimeEquals`. Unknown tickets, bad MACs and a payload whose event does not match the
+  ticket's all answer the same `invalid-ticket`. Then: the right event (`wrong-event`), the check-in window, a
+  Registered registration and a Valid ticket. The ticket flips to Used with a conditional `UPDATE … WHERE
+  status = 'Valid'` and the `check_ins` row is inserted in the same transaction (`ux_check_ins_ticket_id` is the
+  backstop), so 20 parallel scans admit exactly one person; the others get `duplicate-check-in` with the time of the
+  first. The response holds only the display name and ticket type.
+- **Every scan is audited** (outcome category only; failed scans are recorded after the rollback). The payload is
+  never stored. The one exception: a scan for an event the caller cannot access stops at 404 before any ticket is
+  looked at, like every other ownership check.
+- **Known limit:** `checkin.perform_any` lets a VenueManager scan at every event until Phase 06 links events to
+  venues (TODO in `CheckInService`, test `VenueManagerCanScanAnyEventForNow`).
+- A screenshot of a QR code works until the ticket is used: the first scan wins, as at any door. Rotating the key
+  or (in a later phase) re-issuing the code invalidates old QR codes.
+
+## 12. Idempotency and concurrency
+
+- `POST …/registrations` and `POST …/waitlist` require an `Idempotency-Key`. The key is stored per user in
+  `idempotency_keys` with a SHA-256 hash of method, path and the bound request body, for 24 hours. A replay returns
+  the stored status and body with `Idempotent-Replayed: true`; a different body is 422; a running request is 409;
+  a 5xx or an unexpected exception releases the key. Keys of one user never collide with another user's.
+- Edits use optimistic concurrency: the row's `xmin` is the ETag and `If-Match` is required (428/412), and the
+  database re-checks it on save, so a change between read and write is never lost.
+- Seat counts, waitlist positions and check-ins are protected by row locks and conditional updates, with database
+  constraints as the backstop (see [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md#registrations-seats-and-check-in)).
+- Malformed input never reaches a handler: bodies that cannot be bound (bad JSON, non-UTC times, unknown enum names,
+  numbers for money) answer 400 `bad-request`.

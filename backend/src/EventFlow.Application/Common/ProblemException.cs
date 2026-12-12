@@ -1,0 +1,100 @@
+namespace EventFlow.Application.Common;
+
+/// <summary>
+/// A business rule rejected the request. The API turns it into ProblemDetails with
+/// <c>type = urn:eventflow:problems:{Slug}</c>; <see cref="Extensions"/> become extra members (never secrets).
+/// Throwing inside a transaction rolls it back.
+/// </summary>
+public sealed class ProblemException : Exception
+{
+    public ProblemException(int status, string slug, string title, IReadOnlyDictionary<string, object?>? extensions = null)
+        : base(title)
+    {
+        Status = status;
+        Slug = slug;
+        Extensions = extensions ?? new Dictionary<string, object?>();
+    }
+
+    public ProblemException()
+        : this(500, ProblemTypes.Internal, "An unexpected error occurred.")
+    {
+    }
+
+    public ProblemException(string message)
+        : this(500, ProblemTypes.Internal, message)
+    {
+    }
+
+    public ProblemException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+        Status = 500;
+        Slug = ProblemTypes.Internal;
+        Extensions = new Dictionary<string, object?>();
+    }
+
+    public int Status { get; }
+
+    public string Slug { get; }
+
+    public IReadOnlyDictionary<string, object?> Extensions { get; }
+
+    public static ProblemException NotFound(string title) => new(404, ProblemTypes.NotFound, title);
+
+    public static ProblemException Forbidden(string title) => new(403, ProblemTypes.Forbidden, title);
+
+    public static ProblemException Conflict(string slug, string title, IReadOnlyDictionary<string, object?>? extensions = null) =>
+        new(409, slug, title, extensions);
+
+    public static ProblemException Unprocessable(string slug, string title) => new(422, slug, title);
+
+    public static ProblemException Validation(string field, string message) =>
+        new(400, ProblemTypes.Validation, "One or more fields are invalid.",
+            new Dictionary<string, object?> { ["errors"] = new Dictionary<string, string[]> { [field] = [message] } });
+}
+
+/// <summary>Problem type slugs (the part after <c>urn:eventflow:problems:</c>). Listed in docs/API_DOCUMENTATION.md.</summary>
+public static class ProblemTypes
+{
+    public const string Internal = "internal";
+    public const string NotFound = "not-found";
+    public const string Validation = "validation";
+    public const string BadRequest = "bad-request";
+    public const string Forbidden = "forbidden";
+
+    // Optimistic concurrency (ETag / If-Match)
+    public const string PreconditionFailed = "precondition-failed";
+    public const string PreconditionRequired = "precondition-required";
+
+    // Idempotency-Key
+    public const string IdempotencyKeyRequired = "idempotency-key-required";
+    public const string IdempotencyKeyMismatch = "idempotency-key-mismatch";
+    public const string IdempotencyInFlight = "idempotency-in-flight";
+
+    // Events
+    public const string InvalidTransition = "invalid-transition";
+    public const string TransitionNotAvailable = "transition-not-available";
+    public const string TransitionGuardFailed = "transition-guard-failed";
+    public const string NotEditable = "not-editable";
+    public const string CurrencyNotAllowed = "currency-not-allowed";
+    public const string CapacityBelowSold = "capacity-below-sold";
+    public const string TicketTypeInUse = "ticket-type-in-use";
+    public const string DuplicateName = "duplicate-name";
+
+    // Registrations and waitlist
+    public const string SoldOut = "sold-out";
+    public const string SalesClosed = "sales-closed";
+    public const string AlreadyRegistered = "already-registered";
+    public const string AlreadyWaitlisted = "already-waitlisted";
+    public const string WaitlistNotAvailable = "waitlist-not-available";
+    public const string OwnEvent = "own-event";
+    public const string RegistrationClosed = "registration-closed";
+    public const string NotCancellable = "not-cancellable";
+
+    // Tickets and check-in
+    public const string InvalidTicket = "invalid-ticket";
+    public const string WrongEvent = "wrong-event";
+    public const string TicketNotValid = "ticket-not-valid";
+    public const string CheckInWindowClosed = "check-in-window-closed";
+    public const string DuplicateCheckIn = "duplicate-check-in";
+}

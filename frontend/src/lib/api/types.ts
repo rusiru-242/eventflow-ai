@@ -1,0 +1,73 @@
+/**
+ * Named aliases for the API's schemas. The types come from `schema.d.ts`, generated from the committed OpenAPI
+ * document (`npm run gen:api`); CI fails when it is out of date, so these always match the backend.
+ */
+import type { components } from '@/lib/api/schema'
+
+type Schemas = components['schemas']
+
+export type EventStatus = Schemas['EventStatus']
+export type EventVisibility = Schemas['EventVisibility']
+export type EventCategory = Schemas['EventCategoryResponse']
+export type EventResponse = Schemas['EventResponse']
+export type EventSummary = Schemas['EventSummary']
+export type EventHistoryEntry = Schemas['EventHistoryEntry']
+export type EventInput = Schemas['EventInput']
+export type TransitionRequest = Schemas['TransitionRequest']
+export type TicketType = Schemas['TicketTypeResponse']
+export type TicketTypeInput = Schemas['TicketTypeInput']
+export type PublicEventSummary = Schemas['PublicEventSummary']
+export type PublicEvent = Schemas['PublicEventResponse']
+
+export type RegistrationStatus = Schemas['RegistrationStatus']
+export type TicketStatus = Schemas['TicketStatus']
+export type Registration = Schemas['RegistrationResponse']
+export type Ticket = Schemas['TicketResponse']
+export type WaitlistEntry = Schemas['WaitlistResponse']
+export type Attendee = Schemas['AttendeeResponse']
+export type TicketQr = Schemas['TicketQrResponse']
+export type CheckInRequest = Schemas['CheckInRequest']
+export type CheckInResult = Schemas['CheckInResponse']
+
+export type EventSummaryPage = Schemas['EventSummaryPagedResponse']
+export type PublicEventSummaryPage = Schemas['PublicEventSummaryPagedResponse']
+export type RegistrationPage = Schemas['RegistrationResponsePagedResponse']
+export type TicketPage = Schemas['TicketResponsePagedResponse']
+export type WaitlistPage = Schemas['WaitlistResponsePagedResponse']
+export type AttendeePage = Schemas['AttendeeResponsePagedResponse']
+
+/** Query parameters shared by every paged list. */
+export interface PageParams {
+  page?: number
+  pageSize?: number
+}
+
+/** Builds a query string, leaving out empty values. */
+export function toQuery(params: Record<string, string | number | boolean | null | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+/** The `If-Match` header for a record version (the API's ETag is the quoted version). */
+export function ifMatch(version: string): Record<string, string> {
+  return { 'If-Match': `"${version}"` }
+}
+
+const idempotencyKeys = new WeakMap<object, string>()
+
+/**
+ * One `Idempotency-Key` per mutation call. TanStack Query passes the same variables object to every retry of a
+ * call, so retries reuse the key (and get the stored response) while a new call gets a new key.
+ */
+export function idempotencyKeyFor(variables: object): Record<string, string> {
+  let key = idempotencyKeys.get(variables)
+  if (key === undefined) {
+    key = crypto.randomUUID()
+    idempotencyKeys.set(variables, key)
+  }
+  return { 'Idempotency-Key': key }
+}

@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Stores the JWT settings the EventFlow API needs for local development in its user-secrets.
+    Stores the signing keys and JWT settings the EventFlow API needs for local development in its user-secrets.
 
 .DESCRIPTION
-    The API refuses to start without Jwt:Issuer, Jwt:Audience and a Jwt:SigningKey of at least 32 bytes.
-    This script:
-      - generates a random 64-byte signing key (base64) and stores it as Jwt:SigningKey, unless one is
-        already stored (use -Rotate to replace it);
+    The API refuses to start without Jwt:Issuer, Jwt:Audience, a Jwt:SigningKey of at least 32 bytes and a
+    Qr:SigningKey (ticket QR codes) of at least 32 bytes. This script:
+      - generates a random 64-byte key (base64) for Jwt:SigningKey and for Qr:SigningKey, unless one is
+        already stored (use -Rotate to replace them, -Only to pick one);
       - sets Jwt:Issuer and Jwt:Audience to local-development values if they are missing.
 
     The key is created in memory, sent to `dotnet user-secrets` as JSON on standard input (never as a
@@ -18,12 +18,19 @@
         pwsh scripts/dev/set-dev-secrets.ps1 -Rotate
 
 .PARAMETER Rotate
-    Replace an existing signing key. Every access token issued with the old key stops working; signed-in
-    users get a new one from the refresh cookie on their next request (refresh tokens are not signed with it).
+    Replace the existing signing keys (both, or the one named by -Only).
+    Jwt: every access token issued with the old key stops working; signed-in users get a new one from the
+    refresh cookie on their next request (refresh tokens are not signed with it).
+    Qr: every ticket QR code shown so far stops scanning; attendees fetch a new one from GET /tickets/{id}/qr.
+
+.PARAMETER Only
+    With -Rotate: rotate only the Jwt or only the Qr key. Missing keys are always created.
 #>
 [CmdletBinding()]
 param(
     [switch]$Rotate,
+
+    [ValidateSet('All', 'Jwt', 'Qr')][string]$Only = 'All',
 
     # Test-only: use a throwaway user-secrets id instead of the EventFlow.Api one.
     [Parameter(DontShow)][string]$TestUserSecretsId
@@ -148,28 +155,36 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 
 $target = if ($TestUserSecretsId) { "user-secrets id $TestUserSecretsId (test)" } else { 'EventFlow.Api user-secrets' }
-Write-Host "EventFlow AI: JWT settings for local development ($target)" -ForegroundColor Cyan
+Write-Host "EventFlow AI: signing keys and JWT settings for local development ($target)" -ForegroundColor Cyan
 
-$stored = Get-StoredValues @('Jwt:SigningKey', 'Jwt:Issuer', 'Jwt:Audience')
+$stored = Get-StoredValues @('Jwt:SigningKey', 'Jwt:Issuer', 'Jwt:Audience', 'Qr:SigningKey')
 $updates = [ordered]@{}
 $messages = New-Object System.Collections.Generic.List[string]
 
-$existingKeyBytes = Get-KeyByteCount $stored['Jwt:SigningKey']
-if ($existingKeyBytes -eq 0) {
-    $updates['Jwt:SigningKey'] = New-SigningKey
-    $messages.Add("Jwt:SigningKey  created ($KeyBytes random bytes, base64; not shown)")
+$keyNotes = @{
+    'Jwt' = 'Access tokens signed with the old key no longer work.'
+    'Qr'  = 'Ticket QR codes issued with the old key no longer scan.'
 }
-elseif ($Rotate) {
-    $updates['Jwt:SigningKey'] = New-SigningKey
-    $messages.Add("Jwt:SigningKey  rotated ($KeyBytes random bytes, base64; not shown). Access tokens signed with the old key no longer work.")
-}
-elseif ($existingKeyBytes -lt $MinKeyBytes) {
-    Write-Host "  ! Jwt:SigningKey is stored but shorter than $MinKeyBytes bytes; the API will refuse it." -ForegroundColor Yellow
-    Write-Host '    Run again with -Rotate to replace it.' -ForegroundColor Yellow
-    $messages.Add('Jwt:SigningKey  kept (too short: use -Rotate)')
-}
-else {
-    $messages.Add('Jwt:SigningKey  already set; kept (use -Rotate to replace it)')
+foreach ($kind in @('Jwt', 'Qr')) {
+    $name = "${kind}:SigningKey"
+    $existingKeyBytes = Get-KeyByteCount $stored[$name]
+    $rotateThis = $Rotate -and ($Only -eq 'All' -or $Only -eq $kind)
+    if ($existingKeyBytes -eq 0) {
+        $updates[$name] = New-SigningKey
+        $messages.Add("$name  created ($KeyBytes random bytes, base64; not shown)")
+    }
+    elseif ($rotateThis) {
+        $updates[$name] = New-SigningKey
+        $messages.Add("$name  rotated ($KeyBytes random bytes, base64; not shown). $($keyNotes[$kind])")
+    }
+    elseif ($existingKeyBytes -lt $MinKeyBytes) {
+        Write-Host "  ! $name is stored but shorter than $MinKeyBytes bytes; the API will refuse it." -ForegroundColor Yellow
+        Write-Host "    Run again with -Rotate -Only $kind to replace it." -ForegroundColor Yellow
+        $messages.Add("$name  kept (too short: use -Rotate -Only $kind)")
+    }
+    else {
+        $messages.Add("$name  already set; kept (use -Rotate -Only $kind to replace it)")
+    }
 }
 
 foreach ($pair in @(@('Jwt:Issuer', $DevIssuer), @('Jwt:Audience', $DevAudience))) {

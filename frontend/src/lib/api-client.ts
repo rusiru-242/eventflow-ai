@@ -55,6 +55,14 @@ export interface RequestOptions {
    * is returned to the caller instead of starting a refresh.
    */
   anonymous?: boolean
+  /** Extra request headers, such as `Idempotency-Key` or `If-Match`. */
+  headers?: Record<string, string>
+}
+
+/** A response body with the response headers (for `ETag`, `Location`, `Idempotent-Replayed`). */
+export interface ApiResponse<T> {
+  data: T
+  headers: Headers
 }
 
 const problemSchema = z.object({
@@ -73,6 +81,14 @@ const problemSchema = z.object({
  *   request once. If the refresh is rejected the session is cleared, which sends protected pages to sign-in.
  */
 export async function apiRequest<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await apiRequestWithHeaders<T>(path, options)).data
+}
+
+/** Like {@link apiRequest}, but also returns the response headers. */
+export async function apiRequestWithHeaders<T = unknown>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiResponse<T>> {
   const tokenUsed = useAuthStore.getState().accessToken
   let response = await send(path, options)
 
@@ -86,7 +102,7 @@ export async function apiRequest<T = unknown>(path: string, options: RequestOpti
     }
   }
 
-  return readResponse<T>(response)
+  return { data: await readResponse<T>(response), headers: response.headers }
 }
 
 /** GET convenience wrapper used by the system feature. */
@@ -131,7 +147,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     throw new ApiError('VITE_API_BASE_URL is not configured.')
   }
 
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
   const accessToken = useAuthStore.getState().accessToken

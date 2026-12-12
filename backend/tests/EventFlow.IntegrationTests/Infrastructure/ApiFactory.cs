@@ -9,7 +9,7 @@ namespace EventFlow.IntegrationTests.Infrastructure;
 /// <summary>
 /// Hosts the API in the "Testing" environment, so user-secrets (loaded only in Development) can never point a
 /// test at a real database or a real signing key. Every connection string is set explicitly: empty, or a local
-/// Testcontainers database. The JWT signing key is generated in memory for each factory.
+/// Testcontainers database. The JWT and QR signing keys are generated in memory for each factory.
 /// </summary>
 public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationFactory<Program>
 {
@@ -19,6 +19,9 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
 
     /// <summary>Random per factory; never leaves the test process.</summary>
     public string SigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+    /// <summary>The ticket QR signing key: random per factory, like <see cref="SigningKey"/>.</summary>
+    public string QrSigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
 
     /// <summary>Extra settings (applied last, so they win).</summary>
     public Dictionary<string, string?> Settings { get; } = new(StringComparer.Ordinal);
@@ -35,6 +38,7 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
         builder.UseSetting("Jwt:Issuer", Issuer);
         builder.UseSetting("Jwt:Audience", Audience);
         builder.UseSetting("Jwt:SigningKey", SigningKey);
+        builder.UseSetting("Qr:SigningKey", QrSigningKey);
 
         // Generous auth limits by default; the rate-limiting tests set the real ones.
         builder.UseSetting("RateLimiting:Auth:LoginPerMinute", "10000");
