@@ -23,6 +23,9 @@ public class AnonymousEndpointTests : IClassFixture<ApiFactory>
         "/api/v{version:apiVersion}/auth/confirm-email",
         "/api/v{version:apiVersion}/auth/forgot-password",
         "/api/v{version:apiVersion}/auth/reset-password",
+        "/api/v{version:apiVersion}/event-categories/",
+        "/api/v{version:apiVersion}/events/public/",
+        "/api/v{version:apiVersion}/events/public/{slug}",
     ];
 
     private readonly ApiFactory _factory;
@@ -69,6 +72,16 @@ public class AnonymousEndpointTests : IClassFixture<ApiFactory>
     [InlineData("GET", "/api/v1/roles")]
     [InlineData("GET", "/api/v1/permissions")]
     [InlineData("POST", "/api/v1/users/00000000-0000-0000-0000-000000000001/lock")]
+    [InlineData("POST", "/api/v1/event-categories")]
+    [InlineData("POST", "/api/v1/events")]
+    [InlineData("GET", "/api/v1/events/mine")]
+    [InlineData("GET", "/api/v1/events/00000000-0000-0000-0000-000000000001")]
+    [InlineData("POST", "/api/v1/events/00000000-0000-0000-0000-000000000001/transitions")]
+    [InlineData("POST", "/api/v1/events/00000000-0000-0000-0000-000000000001/registrations")]
+    [InlineData("GET", "/api/v1/events/00000000-0000-0000-0000-000000000001/attendees")]
+    [InlineData("GET", "/api/v1/me/tickets")]
+    [InlineData("GET", "/api/v1/tickets/00000000-0000-0000-0000-000000000001/qr")]
+    [InlineData("POST", "/api/v1/checkins/scan")]
     public async Task Protected_endpoints_answer_401_without_a_token(string method, string url)
     {
         using var client = _factory.CreateClient();

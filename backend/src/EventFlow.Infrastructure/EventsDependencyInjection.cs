@@ -1,0 +1,40 @@
+using EventFlow.Infrastructure.Attendance;
+using EventFlow.Infrastructure.Common;
+using EventFlow.Infrastructure.Events;
+using EventFlow.Infrastructure.Platform;
+using EventFlow.Infrastructure.Tickets;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EventFlow.Infrastructure;
+
+public static class EventsDependencyInjection
+{
+    /// <summary>
+    /// Events, ticket types, registrations, tickets, check-in and idempotency. Needs <c>AddIdentityAndTokens</c>
+    /// (for <see cref="Auth.AuditWriter"/> and the current user). The QR key is validated at startup.
+    /// </summary>
+    public static IServiceCollection AddEventManagement(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<QrOptions>().Bind(configuration.GetSection(QrOptions.SectionName))
+            .Validate(o => QrOptions.Validate(o) is null, QrOptions.Validate(new QrOptions())!)
+            .ValidateOnStart();
+        services.AddOptions<CheckInOptions>().Bind(configuration.GetSection(CheckInOptions.SectionName))
+            .Validate(o => o.OpensMinutesBeforeStart >= 0 && o.ClosesMinutesAfterEnd >= 0,
+                "CheckIn window minutes must not be negative.")
+            .ValidateOnStart();
+
+        services.AddScoped<PlatformSettings>();
+        services.AddScoped<EventAccess>();
+        services.AddScoped<EventStatusChanger>();
+        services.AddScoped<EventService>();
+        services.AddScoped<EventCategoryService>();
+        services.AddScoped<TicketTypeService>();
+        services.AddScoped<RegistrationService>();
+        services.AddSingleton<QrTicketSigner>();
+        services.AddScoped<TicketQrService>();
+        services.AddScoped<CheckInService>();
+        services.AddScoped<IdempotencyStore>();
+        return services;
+    }
+}
