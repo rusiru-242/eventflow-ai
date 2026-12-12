@@ -23,6 +23,7 @@ public static class JobsDependencyInjection
             o.Interval = TimeSpan.FromHours(1);
             o.BatchSize = 1000;
         });
+        services.AddSingleton<IHostedService, JobSummaryService>();
         return services;
     }
 

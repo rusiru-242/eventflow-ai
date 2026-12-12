@@ -227,6 +227,9 @@ worker:
   `MaxBatchesPerRun`, so one run never holds locks for long.
 - **Failure**: an exception is logged and the next tick runs again; the hosted service never stops the API.
 - **Configuration**: `Jobs:<Name>:Enabled`, `Interval`, `InitialDelay` (default 15 s), `BatchSize`,
-  `MaxBatchesPerRun`, validated at start-up. Integration tests disable the jobs and run them explicitly.
+  `MaxBatchesPerRun`, validated at start-up. `appsettings.json` enables every job; `appsettings.Development.json`
+  disables them all (a local API would otherwise keep the Neon dev database awake), and an environment variable such
+  as `Jobs__ReleaseExpiredVenueHolds__Enabled=true` turns one on. At start-up the API logs
+  `Recurring jobs enabled: <names>` (or `none`). Integration tests disable the jobs and run them explicitly.
 - Each run logs the job name, batches, rows processed and elapsed time, never row contents.
 
