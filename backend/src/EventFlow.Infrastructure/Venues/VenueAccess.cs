@@ -18,6 +18,13 @@ public sealed class VenueAccess(EventFlowDbContext db, ICurrentUserAccessor curr
 
     public bool IsSystemAdministrator => currentUser.IsInRole(ReferenceData.Roles.SystemAdministrator);
 
+    /// <summary>
+    /// The manager of a venue the caller creates: a venue manager who is not a system administrator owns it; anyone
+    /// else (administrators) creates it unassigned and assigns a manager with <c>PUT /venues/{id}/manager</c>.
+    /// </summary>
+    public Guid? ManagerForNewVenue =>
+        currentUser.IsInRole(ReferenceData.Roles.VenueManager) && !IsSystemAdministrator ? UserId : null;
+
     public bool Has(string permission) => currentUser.HasPermission(permission);
 
     public bool CanManage(Venue venue) => CanManage(venue.ManagerId);

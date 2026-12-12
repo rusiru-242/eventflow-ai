@@ -919,7 +919,7 @@ export interface paths {
         /** Venues. city (case-insensitive), minCapacity, features=CODE,CODE (venues having all of them), active; sort=name|city|capacity|createdAt[:asc|desc] (default name). */
         get: operations["ListVenues"];
         put?: never;
-        /** Creates a venue (no manager assigned). The slug is made from the name and is unique among live venues. Rates must be in the platform currency (422 currency-not-allowed). */
+        /** Creates a venue. A venue manager who is not a system administrator becomes its manager; otherwise it starts unassigned. The slug is made from the name and is unique among live venues. Rates must be in the platform currency (422 currency-not-allowed). */
         post: operations["CreateVenue"];
         delete?: never;
         options?: never;

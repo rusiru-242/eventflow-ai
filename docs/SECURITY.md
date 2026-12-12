@@ -301,7 +301,7 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   unassigned venues; a system administrator changes every venue. The same scope applies to blocks, deleting a venue,
   and (with `reservations.confirm`) confirming, extending and releasing reservations. Outside the scope the API
   answers **403**: venues are not secret, so a 404 would hide nothing. Only `users.manage` assigns managers, and
-  only to users with the VenueManager role. Venues created by a venue manager start unassigned.
+  only to users with the VenueManager role. A venue manager who creates a venue becomes its manager; venues an administrator creates start unassigned.
 - **Reservations** follow the event's ownership: the organizer (`events.update_own`) holds and releases; others get
   404 for reservations of events they cannot see. `GET /reservations` needs `reservations.read_any`; a venue manager
   who is not an administrator sees only the venues they manage.

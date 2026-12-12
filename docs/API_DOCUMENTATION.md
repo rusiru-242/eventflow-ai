@@ -263,7 +263,7 @@ does not exist or was soft-deleted is 404. `VenueResponse.canManage` tells the U
 |---|---|---|---|---|
 | `GET /api/v1/venues` | `venues.read` | `city`, `minCapacity`, `features=CODE,CODE` (all required), `active`, `sort=name\|city\|capacity\|createdAt[:asc\|desc]` (default `name`), paging | **200** page of `VenueSummary` | 400 |
 | `GET /api/v1/venues/{id}` | `venues.read` | | **200** `VenueResponse` + `ETag` | 404 |
-| `POST /api/v1/venues` | `venues.manage` | `VenueInput` | **201** `VenueResponse` (no manager) | 400; 422 `currency-not-allowed` |
+| `POST /api/v1/venues` | `venues.manage` | `VenueInput` | **201** `VenueResponse` (a venue manager who is not an administrator becomes its manager; otherwise unassigned) | 400; 422 `currency-not-allowed` |
 | `PUT /api/v1/venues/{id}` | `venues.manage` (scoped) | `VenueInput` + `If-Match` | **200** `VenueResponse` | 400; 403; 404; 412; 428; 422 `currency-not-allowed` |
 | `PUT /api/v1/venues/{id}/manager` | `users.manage` | `{ managerId }` (`null` unassigns), optional `If-Match` | **200** `VenueResponse` | 404; 412; 422 `not-a-venue-manager` |
 | `DELETE /api/v1/venues/{id}` | `venues.manage` (scoped) | optional `If-Match` | **204** (soft delete; the slug becomes free) | 403; 404; 409 `venue-in-use` |

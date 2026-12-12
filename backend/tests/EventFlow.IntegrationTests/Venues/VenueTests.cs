@@ -34,22 +34,22 @@ public class VenueTests(AuthFixture fixture) : IClassFixture<AuthFixture>
     }
 
     [Fact]
-    public async Task A_venue_manager_manages_unassigned_venues_and_their_own()
+    public async Task A_venue_manager_owns_the_venues_they_create_and_manages_unassigned_ones()
     {
         var (manager, managerId) = await kit.NewVenueManagerAsync();
-        var created = await AuthApi.PostAsync(kit.Client, "/api/v1/venues", VenueKit.VenueBody(name: "Unassigned Hall"), manager);
+        var created = await AuthApi.PostAsync(kit.Client, "/api/v1/venues", VenueKit.VenueBody(name: "Managers Hall"), manager);
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var venue = await EventKit.JsonAsync(created);
-        venue["managerId"].Should().BeNull();
+        venue["managerId"]!.GetValue<Guid>().Should().Be(managerId, "a venue manager owns the venues they create");
         venue["canManage"]!.GetValue<bool>().Should().BeTrue();
-        venue["slug"]!.GetValue<string>().Should().StartWith("unassigned-hall");
+        venue["slug"]!.GetValue<string>().Should().StartWith("managers-hall");
         venue["hourlyRate"]!.GetValue<string>().Should().Be("1000.00");
         venue["currency"]!.GetValue<string>().Should().Be("LKR");
         created.Headers.ETag!.Tag.Should().Be($"\"{venue["version"]!.GetValue<string>()}\"");
 
         var id = venue["id"]!.GetValue<Guid>();
         var features = await kit.FeatureIdsAsync();
-        var body = VenueKit.VenueBody(name: "Unassigned Hall", capacity: 250, dailyRate: "7000.50", features: [features["WIFI"], features["STAGE"]]);
+        var body = VenueKit.VenueBody(name: "Managers Hall", capacity: 250, dailyRate: "7000.50", features: [features["WIFI"], features["STAGE"]]);
         var updated = await kit.Events.SendWithIfMatchAsync(HttpMethod.Put, $"/api/v1/venues/{id}", body, manager, created.Headers.ETag.Tag);
         updated.StatusCode.Should().Be(HttpStatusCode.OK, await updated.Content.ReadAsStringAsync());
         var json = await EventKit.JsonAsync(updated);
@@ -65,9 +65,16 @@ public class VenueTests(AuthFixture fixture) : IClassFixture<AuthFixture>
             await kit.Events.SendWithIfMatchAsync(HttpMethod.Put, $"/api/v1/venues/{id}", body, manager, null),
             (HttpStatusCode)428, ProblemTypes.PreconditionRequired);
 
-        // Assigned to this manager it stays manageable; blocks work.
-        (await kit.AssignManagerAsync(id, managerId)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await kit.BlockAsync(id, VenueKit.Slot(3), VenueKit.Slot(3, 2), manager)).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // An administrator's venue starts unassigned, and every venue manager may manage it until one is assigned.
+        var unassigned = await kit.CreateVenueAsync();
+        unassigned["managerId"].Should().BeNull();
+        var unassignedId = unassigned["id"]!.GetValue<Guid>();
+        (await kit.BlockAsync(unassignedId, VenueKit.Slot(3), VenueKit.Slot(3, 2), manager)).StatusCode.Should().Be(HttpStatusCode.Created);
+        var (other, _) = await kit.NewVenueManagerAsync();
+        (await kit.BlockAsync(id, VenueKit.Slot(4), VenueKit.Slot(4, 2), other)).StatusCode.Should().Be(HttpStatusCode.Forbidden,
+            "the venue belongs to the manager who created it");
     }
 
     [Fact]
