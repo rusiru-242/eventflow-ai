@@ -25,6 +25,28 @@ internal sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> op
                     .Build()));
         }
 
+        // "a|b": any one of the listed permissions (used where an own-scope and an any-scope permission both apply).
+        if (policyName.Contains(PermissionPolicies.Separator, StringComparison.Ordinal))
+        {
+            var codes = policyName.Split(PermissionPolicies.Separator);
+            if (codes.All(Permissions.IsKnown))
+            {
+                return Task.FromResult<AuthorizationPolicy?>(_policies.GetOrAdd(policyName, _ =>
+                    new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
+                        .RequireAuthenticatedUser()
+                        .RequireAssertion(context => codes.Any(code => context.User.HasClaim(AuthClaims.Permission, code)))
+                        .Build()));
+            }
+        }
+
         return base.GetPolicyAsync(policyName);
     }
+}
+
+/// <summary>Policy names for endpoints that accept any one of several permissions.</summary>
+internal static class PermissionPolicies
+{
+    public const char Separator = '|';
+
+    public static string AnyOf(params string[] permissions) => string.Join(Separator, permissions);
 }

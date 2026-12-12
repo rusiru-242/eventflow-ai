@@ -16,6 +16,14 @@ internal sealed partial class GlobalExceptionHandler(
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        switch (exception)
+        {
+            case ProblemException domain:
+                return await WriteAsync(httpContext, exception, ProblemResults.Details(domain));
+            case BadHttpRequestException badRequest:
+                return await WriteAsync(httpContext, exception, ProblemResults.BadRequest(badRequest));
+        }
+
         var kind = databaseErrorClassifier.Classify(exception);
         var problem = DatabaseProblemMapping.For(kind);
 
@@ -48,6 +56,17 @@ internal sealed partial class GlobalExceptionHandler(
                 Title = problem.Title,
                 Type = problem.Type,
             },
+        });
+    }
+
+    private async ValueTask<bool> WriteAsync(HttpContext httpContext, Exception exception, ProblemDetails details)
+    {
+        httpContext.Response.StatusCode = details.Status ?? StatusCodes.Status500InternalServerError;
+        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = details,
         });
     }
 
