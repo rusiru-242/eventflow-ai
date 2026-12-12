@@ -17,6 +17,7 @@ public class EventStateMachineTests
         {
             (EventStatus.Draft, EventStatus.Submitted, owner),
             (EventStatus.Draft, EventStatus.Cancelled, owner),
+            (EventStatus.Draft, EventStatus.UnderReview, owner),
             (EventStatus.Submitted, EventStatus.Planning, TransitionActor.System),
             (EventStatus.Planning, EventStatus.ProposalReady, TransitionActor.System),
             (EventStatus.Planning, EventStatus.PlanningFailed, TransitionActor.System),
@@ -28,7 +29,8 @@ public class EventStateMachineTests
             (EventStatus.UnderReview, EventStatus.Rejected, TransitionActor.System),
             (EventStatus.ChangesRequested, EventStatus.Submitted, owner),
             (EventStatus.ChangesRequested, EventStatus.Draft, owner),
-            (EventStatus.Approved, EventStatus.Scheduled, TransitionActor.System),
+            (EventStatus.ChangesRequested, EventStatus.UnderReview, owner),
+            (EventStatus.Approved, EventStatus.Scheduled, owner | TransitionActor.System),
             (EventStatus.Scheduled, EventStatus.Published, owner),
             (EventStatus.Scheduled, EventStatus.Cancelled, owner),
             (EventStatus.Published, EventStatus.Completed, owner | TransitionActor.System),
@@ -68,6 +70,23 @@ public class EventStateMachineTests
         EventStateMachine.MayTrigger(EventStatus.UnderReview, EventStatus.Approved, TransitionActor.System).Should().BeTrue();
         EventStateMachine.MayTrigger(EventStatus.Scheduled, EventStatus.Published, TransitionActor.Admin).Should().BeTrue();
         EventStateMachine.MayTrigger(EventStatus.Scheduled, EventStatus.Published, TransitionActor.System).Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_manual_approval_path_is_owner_driven_and_decisions_stay_with_the_system()
+    {
+        EventStateMachine.MayTrigger(EventStatus.Draft, EventStatus.UnderReview, TransitionActor.Organizer).Should().BeTrue();
+        EventStateMachine.MayTrigger(EventStatus.ChangesRequested, EventStatus.UnderReview, TransitionActor.Admin).Should().BeTrue();
+        EventStateMachine.MayTrigger(EventStatus.Approved, EventStatus.Scheduled, TransitionActor.Organizer).Should().BeTrue();
+        foreach (var outcome in new[] { EventStatus.Approved, EventStatus.Rejected, EventStatus.ChangesRequested })
+        {
+            EventStateMachine.MayTrigger(EventStatus.UnderReview, outcome, TransitionActor.Organizer | TransitionActor.Admin)
+                .Should().BeFalse("only an approval decision closes a review");
+        }
+
+        EventStateMachine.CanTransition(EventStatus.Draft, EventStatus.Approved).Should().BeFalse();
+        EventStateMachine.CanTransition(EventStatus.UnderReview, EventStatus.Scheduled).Should().BeFalse();
+        EventStateMachine.CanTransition(EventStatus.Rejected, EventStatus.UnderReview).Should().BeFalse();
     }
 
     [Fact]
