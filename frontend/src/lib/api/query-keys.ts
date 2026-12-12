@@ -1,4 +1,4 @@
-import type { BookingStatus, EventStatus, PageParams, RegistrationStatus } from '@/lib/api/types'
+import type { ApprovalRequestStatus, BookingStatus, EventStatus, PageParams, RegistrationStatus } from '@/lib/api/types'
 
 export interface MyEventsParams extends PageParams {
   status?: EventStatus
@@ -61,6 +61,12 @@ export interface AllocationsParams extends PageParams {
   status?: BookingStatus
 }
 
+export interface ApprovalsParams extends PageParams {
+  status?: ApprovalRequestStatus
+  /** True (the default): only requests the caller may decide. False needs approvals.override and shows all. */
+  mine?: boolean
+}
+
 /** One line of a batch availability check: an item and the quantity wanted. */
 export interface AvailabilityItem {
   equipmentId: string
@@ -93,6 +99,16 @@ export interface AvailabilityItem {
  *                                  → events.allocations, allocations.all, equipment.availabilityAll, shortages
  * - movement recorded              → allocations.movements, equipment.detail of the item, equipment.units,
  *                                    equipment.availabilityAll (a loss or damage changes capacity), shortages
+ * - budget created / limit changed / item added, changed or removed / suggestions accepted
+ *                                  → budgets.detail (set when the answer is the budget), budgets.evaluation,
+ *                                    budgets.suggestions
+ * - expense recorded               → budgets.detail, budgets.expenses
+ * - budget rule created / changed  → budgetRules, budgets.all (every evaluation can change)
+ * - approval policy created / changed → approvalPolicies
+ * - submitted for approval         → events.detail, events.history, events.mine, approvals.all, budgets.detail,
+ *                                    events.reservations, events.allocations (holds were extended)
+ * - decision recorded              → approvals.all, events.detail, events.history, events.mine
+ * - event scheduled                → events.detail, events.history, events.mine, publicEvents.all, budgets.detail
  */
 export const queryKeys = {
   categories: ['event-categories'] as const,
@@ -158,6 +174,21 @@ export const queryKeys = {
   },
   shortages: (from: string, to: string) => ['resources', 'shortages', from, to] as const,
   shortagesAll: ['resources', 'shortages'] as const,
+  budgets: {
+    all: ['budgets'] as const,
+    detail: (eventId: string) => ['budgets', 'detail', eventId] as const,
+    evaluation: (eventId: string) => ['budgets', 'evaluation', eventId] as const,
+    suggestions: (eventId: string) => ['budgets', 'suggestions', eventId] as const,
+    expensesAll: (eventId: string) => ['budgets', 'expenses', eventId] as const,
+    expenses: (eventId: string, params: PageParams = {}) => ['budgets', 'expenses', eventId, params] as const,
+  },
+  budgetRules: ['budget-rules'] as const,
+  approvalPolicies: ['approval-policies'] as const,
+  approvals: {
+    all: ['approvals'] as const,
+    list: (params: ApprovalsParams = {}) => ['approvals', 'list', params] as const,
+    detail: (id: string) => ['approvals', 'detail', id] as const,
+  },
   tickets: {
     qr: (ticketId: string) => ['tickets', 'qr', ticketId] as const,
   },
