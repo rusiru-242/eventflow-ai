@@ -4,6 +4,21 @@ Components, boundaries, data flow and deployment topology. The foundational stru
 
 > Updated every phase as the architecture evolves (see [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md)).
 
+## Backend architecture (API)
+
+The API is a modular monolith in four projects (ADR 0001). Where each kind of code lives is recorded in
+[ADR 0003](adr/0003-application-services-in-infrastructure.md):
+
+| Project | Holds | Example |
+|---|---|---|
+| `EventFlow.Domain` | Entities and pure rules, unit-tested without a database | `EventStateMachine`, `EventEditRules`, `SlugGenerator`, `VenuePricing` |
+| `EventFlow.Application` | Shared contracts without persistence details | `Permissions`, `ProblemException`, `PageRequest`, `ICurrentUserAccessor` |
+| `EventFlow.Infrastructure` | Feature services, access helpers, status changers, background jobs, EF Core | `EventService`, `EventAccess`, `EventStatusChanger`, `VenueAccess`, `ReservationService` |
+| `EventFlow.Api` | Thin endpoints (bind, validate, call one service, map to HTTP), filters, auth policies | `EventEndpoints`, `IdempotencyFilter`, `EntityTags` |
+
+Feature services use `EventFlowDbContext` directly because their guarantees (conditional updates, row and advisory
+locks, exclusion constraints) are database behaviour; they are tested against PostgreSQL with Testcontainers.
+
 ## Frontend architecture (web)
 
 The web app (`frontend/`) is a single-page React app that talks only to the EventFlow API. It never sees a

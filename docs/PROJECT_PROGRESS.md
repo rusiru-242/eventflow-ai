@@ -38,8 +38,8 @@ Status values: Not started · In progress · In review · Done.
 - Mobile: store the refresh token in secure storage and use the `X-Client: mobile` flow (Phase 12).
 - Expired-hold release job (venue/equipment holds): Phase 06/07.
 - Restrict `checkin.perform_any` for VenueManagers to events at their venues; change `VenueManagerCanScanAnyEventForNow` (Phase 06).
-- Outbox dispatcher for `event.cancelled`, `registration.cancelled` and `registration.promoted` (notifications; not yet scheduled to a phase).
-- Purge expired `idempotency_keys` rows (expired keys are only replaced when reused) (Phase 18/19).
+- Outbox dispatcher that delivers the queued notifications (`event.cancelled`, `registration.cancelled`, `registration.promoted`, and the `reservation.*` messages from Phase 06) (Phase 09).
+- Purge expired `idempotency_keys` rows: done in Phase 06 (`CleanupIdempotencyKeys` job).
 - `openapi-typescript` declares a TypeScript 5 peer; an npm override points it at TypeScript 6. Re-check on upgrades.
-- This Windows working copy has `core.autocrlf=true`, so Prettier reports CRLF files locally (CI is LF and passes); consider a `.gitattributes` with `eol=lf`.
+- Line endings: done in Phase 06 (`.gitattributes` with `eol=lf`, Prettier `endOfLine: lf`).
 - Apply the schema to the Neon production branch in Phase 19 (same wizard, `scripts/db/neon-setup.ps1`; see NEON_SETUP.md).
