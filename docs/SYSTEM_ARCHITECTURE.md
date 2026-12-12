@@ -169,3 +169,64 @@ the **ticket-type row**.
 
 Outbox messages (`event.cancelled`, `registration.cancelled`, `registration.promoted`) are written in the same
 transaction as the change; the dispatcher that sends the notifications comes in a later phase.
+
+## Venues and reservations
+
+A reservation holds a venue for one event over a half-open window `[from, to)`. The database is the final judge of
+overlaps: the exclusion constraint on active reservations and the triggers that compare reservations with blocks
+(DATABASE_DESIGN.md §4.2) reject a clash even if two API instances race. The service checks first so it can
+answer with a useful problem, and translates a constraint error into `venue-conflict`, `venue-blocked` or
+`venue-block-conflict` with the conflicting window.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Held: POST /events/{id}/reservations
+    Held --> Confirmed: confirm (venue manager, before holdExpiresAt)
+    Held --> Held: extend-hold (up to MaxHoldDuration)
+    Held --> Released: release (organizer or venue manager)
+    Held --> Released: hold expired (job, or the next booking of the venue)
+    Confirmed --> Released: release
+    Held --> Cancelled: event cancelled
+    Confirmed --> Cancelled: event cancelled
+    Held --> Released: event deleted
+    Confirmed --> Released: event deleted
+    Released --> [*]
+    Cancelled --> [*]
+```
+
+- **Busy** means a block, a Confirmed reservation, or a Held reservation whose `hold_expires_at` is in the future.
+  An expired hold stops blocking the venue at once, before any job has run.
+- **Lock order**: the event row (`FOR UPDATE`), then the venue advisory locks
+  (`pg_advisory_xact_lock(hashtextextended('eventflow:venue:' || id, 0))`, the key the triggers also take) in
+  ascending venue-id order, then reservation rows. Booking, confirming, releasing, blocking, the expiry job and the
+  event status changer all follow it, so they cannot deadlock each other. These transactions run at READ COMMITTED
+  so a statement sees rows committed by the transaction that held the lock before it.
+- A booking first releases the expired holds of the target venue and of the event's other venues, in the same
+  transaction, so a slot whose hold has just expired can be taken without waiting for the job.
+- `ReservationLedger` is the one place that ends reservations in bulk (expiry, event cancel/delete). Every change
+  writes an audit row and an outbox message (`reservation.held`, `.confirmed`, `.released`, `.expired`,
+  `.cancelled`) in the same transaction.
+- Pricing (`VenuePricing`) is a pure domain function: hours are rounded up; days are the calendar days touched in
+  the venue's time zone; the daily price wins only if strictly cheaper. The price is stored on the reservation when
+  it is held.
+
+## Background jobs
+
+Recurring work runs inside the API process as hosted services (`RecurringJobService<TJob>`), not in a separate
+worker:
+
+| Job | Default interval | Does |
+|---|---|---|
+| `ReleaseExpiredVenueHolds` | 1 minute | Marks Held reservations past `hold_expires_at` as Released (reason `hold_expired`), with audit and outbox `reservation.expired` |
+| `CleanupIdempotencyKeys` | 1 hour | Deletes `idempotency_keys` rows past their 24-hour expiry |
+
+- **One runner at a time**: each run takes `pg_try_advisory_xact_lock` on a key derived from the job name (first 8
+  bytes of SHA-256 of `eventflow:job:<name>`). If another instance holds it, the run is skipped; the lock ends with
+  the transaction, so a crashed instance never leaves it behind.
+- **Batches**: a run processes `BatchSize` rows per transaction and continues while there is more, up to
+  `MaxBatchesPerRun`, so one run never holds locks for long.
+- **Failure**: an exception is logged and the next tick runs again; the hosted service never stops the API.
+- **Configuration**: `Jobs:<Name>:Enabled`, `Interval`, `InitialDelay` (default 15 s), `BatchSize`,
+  `MaxBatchesPerRun`, validated at start-up. Integration tests disable the jobs and run them explicitly.
+- Each run logs the job name, batches, rows processed and elapsed time, never row contents.
+

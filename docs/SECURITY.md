@@ -111,8 +111,8 @@ A locked or deleted user fails the check.
   the user holds the "any" permission, or the "own" permission and owns the resource. Endpoints that accept either
   use an any-of policy (`"events.read_own|events.read_any"`): the policy answers **403** to users with neither, and
   the service answers **404** for records the caller may not see, exactly like records that do not exist. Ticket,
-  registration and waitlist ids are only ever resolved for their owner. A test lists every Phase 05 endpoint with
-  its policy and sweeps all six roles against it.
+  registration and waitlist ids are only ever resolved for their owner. A test lists every event, registration,
+  venue and reservation endpoint with its policy and sweeps all six roles against it.
 - **Administration safety (409 Conflict):**
   - An administrator cannot remove their own SystemAdministrator role or lock themselves.
   - No change may leave zero active administrators (confirmed and not locked).
@@ -273,8 +273,9 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - **Every scan is audited** (outcome category only; failed scans are recorded after the rollback). The payload is
   never stored. The one exception: a scan for an event the caller cannot access stops at 404 before any ticket is
   looked at, like every other ownership check.
-- **Known limit:** `checkin.perform_any` lets a VenueManager scan at every event until Phase 06 links events to
-  venues (TODO in `CheckInService`, test `VenueManagerCanScanAnyEventForNow`).
+- **Venue-scoped scanning:** with `checkin.perform_any`, a system administrator may scan at any event, but a venue
+  manager only at events with a Confirmed reservation at a venue they manage; any other event answers 404, the
+  same as an event that does not exist. The organizer keeps `checkin.perform_own_events` for their own events.
 - A screenshot of a QR code works until the ticket is used: the first scan wins, as at any door. Rotating the key
   or (in a later phase) re-issuing the code invalidates old QR codes.
 
@@ -290,3 +291,25 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   constraints as the backstop (see [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md#registrations-seats-and-check-in)).
 - Malformed input never reaches a handler: bodies that cannot be bound (bad JSON, non-UTC times, unknown enum names,
   numbers for money) answer 400 `bad-request`.
+- Venue bookings: overlaps are rejected by an exclusion constraint and triggers under a per-venue advisory lock, so
+  parallel holds of one slot produce exactly one reservation (tested with 20 parallel requests, repeatedly).
+  Reservation POSTs require an `Idempotency-Key`.
+
+## 13. Venues, reservations and background jobs
+
+- **Venue scoping** (`VenueAccess`): `venues.manage` lets a venue manager change the venues assigned to them and
+  unassigned venues; a system administrator changes every venue. The same scope applies to blocks, deleting a venue,
+  and (with `reservations.confirm`) confirming, extending and releasing reservations. Outside the scope the API
+  answers **403**: venues are not secret, so a 404 would hide nothing. Only `users.manage` assigns managers, and
+  only to users with the VenueManager role. Venues created by a venue manager start unassigned.
+- **Reservations** follow the event's ownership: the organizer (`events.update_own`) holds and releases; others get
+  404 for reservations of events they cannot see. `GET /reservations` needs `reservations.read_any`; a venue manager
+  who is not an administrator sees only the venues they manage.
+- **Availability privacy:** anyone with `venues.read` can see *when* a venue is busy, which booking needs. Only a
+  caller who can manage the venue sees why: block reasons, event titles, reservation ids and organizer names. Search
+  results carry no booking details at all. A conflict problem from a booking names the clashing window only; the
+  event title appears only in `venue-block-conflict`, which a venue manager receives.
+- **Background jobs** run as the system: the expiry job records audit rows with no actor (`actor_user_id` null) and
+  reason `hold_expired`. Jobs log counts and timings, never personal data or row contents. They can be switched off
+  per instance with `Jobs__<Name>__Enabled=false`.
+

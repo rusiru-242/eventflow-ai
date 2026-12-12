@@ -77,6 +77,11 @@ docker compose up --build     # api :5000, ai-service :8000
 - Event status changes only through `EventStatusChanger` (one transaction: event + history + audit). Explicit
   transactions run inside `db.InTransactionAsync` (the retrying execution strategy needs it). Lock order: event row,
   then ticket-type row.
+- Venue writes lock in this order: event row, then venue advisory locks (`RawSql.LockVenueAsync`, ascending id),
+  then reservation rows. Venue scoping goes through `VenueAccess` (403 outside the caller's venues); bulk reservation
+  changes go through `ReservationLedger` (audit + outbox).
+- Recurring work is an `IRecurringJob` registered with `AddRecurringJob` (`Jobs:<Name>:*` settings, advisory-lock
+  leader election). The integration test host disables every job; tests call `JobRunner.RunOnceAsync`.
 - After an API contract change: `UPDATE_OPENAPI=1 dotnet test --filter OpenApiDocumentTests` (backend), then
   `npm run gen:api` (frontend), and commit both `openapi/v1.json` and `src/lib/api/schema.d.ts`; CI checks both.
 - Add new feature endpoints to `EndpointPermissionTests` (`Catalog` and the route prefixes) so the role sweep covers them.
