@@ -38,7 +38,7 @@ Status values: Not started · In progress · In review · Done.
 - Mobile: store the refresh token in secure storage and use the `X-Client: mobile` flow (Phase 12).
 - Expired venue holds: done in Phase 06 (`ReleaseExpiredVenueHolds` job). Equipment holds reuse the job framework and `ReservationLedger` pattern (Phase 07).
 - Venue-scoped check-in for VenueManagers: done in Phase 06 (Confirmed reservation at a managed venue).
-- Outbox dispatcher that delivers the queued notifications (`event.cancelled`, `registration.cancelled`, `registration.promoted`, and the `reservation.*` messages from Phase 06) (Phase 09).
+- Outbox dispatcher and the basics of notifications: Phase 09 (Public Website & Attendee Portal), which includes the notifications module. Until then the outbox only queues messages: `event.cancelled`, `registration.cancelled`, `registration.promoted`, `reservation.*` (Phase 06) and `allocation.*` (Phase 07).
 - Purge expired `idempotency_keys` rows: done in Phase 06 (`CleanupIdempotencyKeys` job).
 - `openapi-typescript` declares a TypeScript 5 peer; an npm override points it at TypeScript 6. Re-check on upgrades.
 - Line endings: done in Phase 06 (`.gitattributes` with `eol=lf`, Prettier `endOfLine: lf`).
