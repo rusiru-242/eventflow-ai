@@ -56,7 +56,7 @@ public sealed class EventKit(AuthFixture fixture)
     /// <summary>Creates a Draft event through the API. Times default to a 4-hour slot starting in <paramref name="startsIn"/>.</summary>
     public async Task<JsonNode> CreateEventAsync(
         string? token = null, TimeSpan? startsIn = null, TimeSpan? duration = null, string visibility = "Public",
-        string? title = null, bool withDates = true)
+        string? title = null, bool withDates = true, int expectedAttendance = 50)
     {
         var start = DateTime.UtcNow + (startsIn ?? TimeSpan.FromDays(10));
         var body = new
@@ -65,7 +65,7 @@ public sealed class EventKit(AuthFixture fixture)
             description = "Integration test event",
             categoryId = await CategoryIdAsync(),
             timeZone = "Asia/Colombo",
-            expectedAttendance = 50,
+            expectedAttendance,
             visibility,
             startsAt = withDates ? Iso(start) : null,
             endsAt = withDates ? Iso(start + (duration ?? TimeSpan.FromHours(4))) : null,

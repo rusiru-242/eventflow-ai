@@ -1,0 +1,178 @@
+### EventFlow AI: venues, features, blocks, availability, search and reservations
+#
+# Same setup as auth.http: start the API, seed the demo data (`seed --demo`, Development only) and put the demo
+# password in a git-ignored http-client.private.env.json ({ "dev": { "demoPassword": "..." } }).
+# Times are UTC with a Z; windows are [from, to). Money is a string. Reservation POSTs need an Idempotency-Key.
+# The demo venues are managed by venues@eventflow.test; the Kandy venue has a future maintenance block.
+
+@baseUrl = http://localhost:5000
+@api = {{baseUrl}}/api/v1
+
+### Sign in as the demo organizer
+# @name organizer
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "organizer@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@organizerToken = {{organizer.response.body.$.accessToken}}
+
+### Sign in as the demo venue manager
+# @name manager
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "venues@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@managerToken = {{manager.response.body.$.accessToken}}
+
+### ---------------------------------------------------------------- Venues and features
+
+### Features (with the number of venues that have each)
+GET {{api}}/venue-features
+Authorization: Bearer {{organizerToken}}
+
+### Venues in Colombo with a projector, biggest first
+GET {{api}}/venues?city=Colombo&features=PROJECTOR&sort=capacity:desc
+Authorization: Bearer {{organizerToken}}
+
+### Free venues for a window, with a price estimate each (at most 31 days)
+# @name search
+GET {{api}}/venues/search?from=2027-03-01T12:00:00Z&to=2027-03-01T18:00:00Z&minCapacity=100&features=PA_SYSTEM
+Authorization: Bearer {{organizerToken}}
+
+###
+@venueId = {{search.response.body.$.items[0].venue.id}}
+
+### Read a venue (canManage says whether the caller may edit it; the ETag is the version for If-Match)
+# @name venue
+GET {{api}}/venues/{{venueId}}
+Authorization: Bearer {{managerToken}}
+
+###
+@venueVersion = {{venue.response.body.$.version}}
+
+### Availability: an organizer sees only when the venue is busy (detailed=false)
+GET {{api}}/venues/{{venueId}}/availability?from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z
+Authorization: Bearer {{organizerToken}}
+
+### The same as the venue's manager: block reasons, events and organizers (detailed=true)
+GET {{api}}/venues/{{venueId}}/availability?from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z
+Authorization: Bearer {{managerToken}}
+
+### ---------------------------------------------------------------- Organizer: hold a venue
+
+### Event categories (anonymous)
+# @name categories
+GET {{api}}/event-categories
+
+### A draft event for the window (event cancel/delete ends its reservations)
+# @name created
+POST {{api}}/events
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Harbour Jazz Night",
+  "description": "An evening of jazz by the harbour.",
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "timeZone": "Asia/Colombo",
+  "expectedAttendance": 100,
+  "visibility": "Public",
+  "startsAt": "2027-03-01T13:30:00Z",
+  "endsAt": "2027-03-01T17:30:00Z"
+}
+
+###
+@eventId = {{created.response.body.$.id}}
+
+### Hold the venue (72 hours). Send again with the same key: the first response is replayed.
+# @name held
+POST {{api}}/events/{{eventId}}/reservations
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+Idempotency-Key: 6f1d4a52-1c0e-4c39-9d0b-2a8f0d3e7b11
+
+{ "venueId": "{{venueId}}", "from": "2027-03-01T12:00:00Z", "to": "2027-03-01T18:00:00Z" }
+
+###
+@reservationId = {{held.response.body.$.id}}
+
+### The event's reservations
+GET {{api}}/events/{{eventId}}/reservations
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Venue manager: confirm, extend, block
+
+### The calendar of the manager's venues
+GET {{api}}/reservations?from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z
+Authorization: Bearer {{managerToken}}
+
+### Extend the hold (up to 14 days after it was created: 422 hold-extension-limit beyond)
+POST {{api}}/reservations/{{reservationId}}/extend-hold
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "holdExpiresAt": "2027-01-01T00:00:00Z" }
+
+### Confirm the hold (409 hold-expired once holdExpiresAt has passed)
+POST {{api}}/reservations/{{reservationId}}/confirm
+Authorization: Bearer {{managerToken}}
+
+### A block over the reservation fails with 409 venue-block-conflict and names the window
+POST {{api}}/venues/{{venueId}}/blocks
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "from": "2027-03-01T00:00:00Z", "to": "2027-03-02T00:00:00Z", "reason": "Floor repairs" }
+
+### A block on a free day
+# @name block
+POST {{api}}/venues/{{venueId}}/blocks
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "from": "2027-03-10T00:00:00Z", "to": "2027-03-11T00:00:00Z", "reason": "Floor repairs" }
+
+###
+@blockId = {{block.response.body.$.id}}
+
+### Blocks of the venue
+GET {{api}}/venues/{{venueId}}/blocks?from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z
+Authorization: Bearer {{managerToken}}
+
+### Remove the block
+DELETE {{api}}/venues/{{venueId}}/blocks/{{blockId}}
+Authorization: Bearer {{managerToken}}
+
+### Edit the venue (If-Match is required: 428 without, 412 when stale). PUT replaces every field: anything left
+# out (description, region, features…) is cleared, so send the whole venue in real use.
+PUT {{api}}/venues/{{venueId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+If-Match: "{{venueVersion}}"
+
+{
+  "name": "{{venue.response.body.$.name}}",
+  "addressLine1": "{{venue.response.body.$.addressLine1}}",
+  "city": "{{venue.response.body.$.city}}",
+  "country": "LK",
+  "capacity": {{venue.response.body.$.capacity}},
+  "hourlyRate": "{{venue.response.body.$.hourlyRate}}",
+  "dailyRate": "{{venue.response.body.$.dailyRate}}",
+  "timeZone": "Asia/Colombo",
+  "features": []
+}
+
+### ---------------------------------------------------------------- Release
+
+### Release the reservation (the organizer or the venue's manager; the reason is optional)
+POST {{api}}/reservations/{{reservationId}}/release
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "reason": "Moved to another venue" }

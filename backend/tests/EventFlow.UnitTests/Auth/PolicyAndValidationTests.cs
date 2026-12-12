@@ -62,6 +62,8 @@ public class PolicyAndValidationTests
         public Guid? UserId => id;
 
         public bool HasPermission(string permission) => permissions.Contains(permission);
+
+        public bool IsInRole(string role) => false;
     }
 
     [Fact]

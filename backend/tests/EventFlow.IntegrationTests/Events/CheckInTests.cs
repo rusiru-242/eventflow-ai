@@ -133,10 +133,42 @@ public class CheckInTests(AuthFixture fixture) : IClassFixture<AuthFixture>
     /// TODO(Phase 06): restrict to events at venues the manager runs; this test must change then.
     /// </summary>
     [Fact]
-    public async Task VenueManagerCanScanAnyEventForNow()
+    public async Task A_venue_manager_scans_only_at_events_with_a_confirmed_reservation_at_their_venue()
     {
+        var venues = new Venues.VenueKit(fixture);
+        var (managerA, managerAId) = await venues.NewVenueManagerAsync();
+        var (managerB, managerBId) = await venues.NewVenueManagerAsync();
+        var venueA = (await venues.CreateVenueAsync(managerId: managerAId))["id"]!.GetValue<Guid>();
+        await venues.CreateVenueAsync(managerId: managerBId);
+
+        // Confirmed at A's venue: A may scan, B may not (404, like an unknown event), the admin always may.
+        var confirmed = await ScopedTicketAsync(venues, venueA, confirm: true);
+        (await ScanAsync(confirmed.EventId, await PayloadAsync(confirmed.TicketId, confirmed.User.Token), managerB))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var scan = await ScanAsync(confirmed.EventId, await PayloadAsync(confirmed.TicketId, confirmed.User.Token), managerA);
+        scan.StatusCode.Should().Be(HttpStatusCode.OK, await scan.Content.ReadAsStringAsync());
+
+        // Only held (not confirmed) at another of A's venues: A may not scan.
+        var venueA2 = (await venues.CreateVenueAsync(managerId: managerAId))["id"]!.GetValue<Guid>();
+        var held = await ScopedTicketAsync(venues, venueA2, confirm: false);
+        (await ScanAsync(held.EventId, await PayloadAsync(held.TicketId, held.User.Token), managerA))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // No reservation at all: venue managers get 404, the admin and the organizer scan.
         var (eventId, ticketId, user) = await TicketAsync(startsIn: TimeSpan.FromHours(1));
-        var scan = await ScanAsync(eventId, await PayloadAsync(ticketId, user.Token), await kit.TokenAsync(EventKit.VenueManager));
+        var payload = await PayloadAsync(ticketId, user.Token);
+        (await ScanAsync(eventId, payload, await kit.TokenAsync(EventKit.VenueManager))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ScanAsync(eventId, payload, await kit.TokenAsync(EventKit.Admin))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_venue_manager_scans_at_unassigned_venues_they_may_manage()
+    {
+        var venues = new Venues.VenueKit(fixture);
+        var (manager, _) = await venues.NewVenueManagerAsync();
+        var unassigned = (await venues.CreateVenueAsync())["id"]!.GetValue<Guid>();
+        var ticket = await ScopedTicketAsync(venues, unassigned, confirm: true);
+        var scan = await ScanAsync(ticket.EventId, await PayloadAsync(ticket.TicketId, ticket.User.Token), manager);
         scan.StatusCode.Should().Be(HttpStatusCode.OK, await scan.Content.ReadAsStringAsync());
     }
 
@@ -174,6 +206,27 @@ public class CheckInTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         var user = await kit.NewUserAsync();
         var registration = await EventKit.JsonAsync(await kit.RegisterAsync(eventId, ticketTypeId, user.Token));
         return (eventId, registration["ticketId"]!.GetValue<Guid>(), user);
+    }
+
+    /// <summary>A published event starting in an hour, held (and optionally confirmed) at <paramref name="venueId"/>, with one ticket.</summary>
+    private async Task<(Guid EventId, Guid TicketId, (string Email, string Token, Guid Id) User)> ScopedTicketAsync(
+        Venues.VenueKit venues, Guid venueId, bool confirm)
+    {
+        var ev = await venues.DraftEventAsync(startsIn: TimeSpan.FromHours(1));
+        var ticketType = await kit.AddTicketTypeAsync(ev.Id);
+        var hold = await venues.HoldAsync(ev.Id, venueId, ev.StartsAt.AddMinutes(-30), ev.EndsAt.AddMinutes(30));
+        hold.StatusCode.Should().Be(HttpStatusCode.Created, await hold.Content.ReadAsStringAsync());
+        if (confirm)
+        {
+            var confirmed = await venues.ConfirmAsync((await EventKit.JsonAsync(hold))["id"]!.GetValue<Guid>());
+            confirmed.StatusCode.Should().Be(HttpStatusCode.OK, await confirmed.Content.ReadAsStringAsync());
+        }
+
+        await kit.MoveInternallyAsync(ev.Id, EventFlow.Domain.Events.EventStatus.Scheduled);
+        (await kit.TransitionAsync(ev.Id, "Published", await kit.TokenAsync(EventKit.Organizer))).EnsureSuccessStatusCode();
+        var user = await kit.NewUserAsync();
+        var registration = await EventKit.JsonAsync(await kit.RegisterAsync(ev.Id, ticketType["id"]!.GetValue<Guid>(), user.Token));
+        return (ev.Id, registration["ticketId"]!.GetValue<Guid>(), user);
     }
 
     private async Task<string> PayloadAsync(Guid ticketId, string token)

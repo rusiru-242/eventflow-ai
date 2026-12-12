@@ -3,13 +3,15 @@ using EventFlow.Application.Common;
 using EventFlow.Domain.Events;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Venues;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventFlow.Infrastructure.Events;
 
 /// <summary>Events: create, read, edit, soft delete, history, the exposed status transitions and the public listing.</summary>
 public sealed class EventService(
-    EventFlowDbContext db, EventAccess access, EventStatusChanger statusChanger, TimeProvider timeProvider)
+    EventFlowDbContext db, EventAccess access, EventStatusChanger statusChanger, ReservationLedger reservations,
+    TimeProvider timeProvider)
 {
     public static readonly string[] MineSortFields = ["updatedAt", "createdAt", "startsAt", "title"];
     public static readonly string[] PublicSortFields = ["startsAt"];
@@ -156,30 +158,42 @@ public sealed class EventService(
         return ToResponse(ev, category);
     }
 
-    /// <summary>Soft-deletes a Draft event. Other events are cancelled instead, so their history stays visible.</summary>
+    /// <summary>
+    /// Soft-deletes a Draft event and releases its venue reservation. Other events are cancelled instead, so their
+    /// history stays visible.
+    /// </summary>
     public async Task DeleteAsync(Guid id, uint? version, CancellationToken ct)
     {
-        var ev = await access.ForUpdateAsync(id, ct);
-        if (version is { } v && ev.RowVersion != v)
+        await access.ForUpdateAsync(id, ct);
+        await db.InTransactionAsync(async c =>
         {
-            throw PreconditionFailed();
-        }
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM events WHERE id = {id} AND deleted_at IS NULL FOR UPDATE", c);
+            var ev = await access.ForUpdateAsync(id, c);
+            if (version is { } v && ev.RowVersion != v)
+            {
+                throw PreconditionFailed();
+            }
 
-        if (ev.Status != EventStatus.Draft)
-        {
-            throw ProblemException.Conflict(ProblemTypes.NotEditable,
-                $"Only Draft events can be deleted; this event is {ev.Status}. Cancel it instead.");
-        }
+            if (ev.Status != EventStatus.Draft)
+            {
+                throw ProblemException.Conflict(ProblemTypes.NotEditable,
+                    $"Only Draft events can be deleted; this event is {ev.Status}. Cancel it instead.");
+            }
 
-        ev.DeletedAt = timeProvider.GetUtcNow().UtcDateTime;
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw PreconditionFailed();
-        }
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            ev.DeletedAt = now;
+            await reservations.EndForEventAsync(id, Domain.Common.BookingStatus.Released, "event_deleted", now, access.UserId, c);
+            try
+            {
+                await db.SaveChangesAsync(c);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw PreconditionFailed();
+            }
+
+            return true;
+        }, ct);
     }
 
     public async Task<IReadOnlyList<EventHistoryEntry>> HistoryAsync(Guid id, CancellationToken ct)

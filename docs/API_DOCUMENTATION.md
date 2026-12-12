@@ -57,11 +57,27 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `ticket-not-valid` | 409 | The ticket or its registration was cancelled |
 | `check-in-window-closed` | 409 | Outside the check-in window, or the event is not Published |
 | `duplicate-check-in` | 409 | Already checked in (`checkedInAt` is the first check-in) |
+| `duplicate-code` | 409 | Venue feature code already used |
+| `feature-in-use` | 409 | Deleting a venue feature that venues still list (only a system administrator may) |
+| `venue-in-use` | 409 | Deleting a venue with a confirmed reservation or an unexpired hold that ends in the future |
+| `block-overlap` | 409 | The block overlaps another block of the venue |
+| `venue-block-conflict` | 409 | The block overlaps an active reservation; `conflict: { from, to, eventTitle }` (the caller manages the venue) |
+| `venue-conflict` | 409 | The venue is reserved for part of the window; `conflict: { from, to }` |
+| `venue-blocked` | 409 | The venue is blocked for part of the window; `conflict: { from, to }` |
+| `venue-inactive` | 409 | The venue is inactive (a soft-deleted venue is 404) |
+| `capacity-too-small` | 409 | The venue's capacity is below the event's expected attendance (`capacity`, `expectedAttendance`) |
+| `event-not-reservable` | 409 | The event is not Draft, ChangesRequested, UnderReview or Approved (`eventStatus`) |
+| `reservation-exists` | 409 | The event already has an active (Held or Confirmed) reservation; release it first (`reservationId`) |
+| `hold-expired` | 409 | Confirming or extending a hold whose `holdExpiresAt` has passed |
+| `invalid-state` | 409 | The reservation is not in a status that allows this (e.g. releasing a released one) |
 | `idempotency-in-flight` | 409 | See Idempotency |
 | `precondition-failed` / `precondition-required` | 412 / 428 | See Concurrency |
 | `idempotency-key-mismatch` | 422 | See Idempotency |
 | `currency-not-allowed` | 422 | A ticket price in another currency than the platform's (`currency`) |
 | `invalid-ticket` / `wrong-event` | 422 | The QR payload is forged, malformed or unknown / belongs to another event |
+| `not-a-venue-manager` | 422 | Assigning a venue to a user without the VenueManager role |
+| `window-does-not-cover-event` | 422 | The reservation window does not include the event's dates (`eventStartsAt`, `eventEndsAt`) |
+| `hold-extension-limit` | 422 | The new expiry is past `Venues:MaxHoldDuration` (14 days) after the hold was created (`maxHoldExpiresAt`) |
 
 ## Anonymous endpoints (the complete list)
 
@@ -232,5 +248,127 @@ registration and ticket in the same transaction; their entry gets `promotedAt` a
 | `POST /api/v1/checkins/scan` | `checkin.perform_own_events` (organizer) or `checkin.perform_any` | `{ eventId, payload, deviceInfo? }` | **200** `{ ticketId, displayName, ticketTypeName, checkedInAt }` | 404 (event); 409 `ticket-not-valid`, `check-in-window-closed`, `duplicate-check-in`; 422 `invalid-ticket`, `wrong-event` |
 
 The check-in window opens `CheckIn:OpensMinutesBeforeStart` (default 120) minutes before the start and closes
-`CheckIn:ClosesMinutesAfterEnd` (default 0) minutes after the end. `checkin.perform_any` (VenueManager,
-SystemAdministrator) currently covers every event; Phase 06 narrows it to the manager's venues.
+`CheckIn:ClosesMinutesAfterEnd` (default 0) minutes after the end. With `checkin.perform_any`, a system
+administrator can scan at every event; a venue manager only at events with a **Confirmed** reservation at a venue
+they manage (other events answer 404).
+
+## Venues: `/api/v1/venues`
+
+Venue managers manage the venues assigned to them and unassigned venues; system administrators manage every venue.
+Venues outside a manager's scope can still be read, but changing them answers **403** (`forbidden`). A venue that
+does not exist or was soft-deleted is 404. `VenueResponse.canManage` tells the UI whether to offer edit actions
+(the API enforces it either way).
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/venues` | `venues.read` | `city`, `minCapacity`, `features=CODE,CODE` (all required), `active`, `sort=name\|city\|capacity\|createdAt[:asc\|desc]` (default `name`), paging | **200** page of `VenueSummary` | 400 |
+| `GET /api/v1/venues/{id}` | `venues.read` | | **200** `VenueResponse` + `ETag` | 404 |
+| `POST /api/v1/venues` | `venues.manage` | `VenueInput` | **201** `VenueResponse` (no manager) | 400; 422 `currency-not-allowed` |
+| `PUT /api/v1/venues/{id}` | `venues.manage` (scoped) | `VenueInput` + `If-Match` | **200** `VenueResponse` | 400; 403; 404; 412; 428; 422 `currency-not-allowed` |
+| `PUT /api/v1/venues/{id}/manager` | `users.manage` | `{ managerId }` (`null` unassigns), optional `If-Match` | **200** `VenueResponse` | 404; 412; 422 `not-a-venue-manager` |
+| `DELETE /api/v1/venues/{id}` | `venues.manage` (scoped) | optional `If-Match` | **204** (soft delete; the slug becomes free) | 403; 404; 409 `venue-in-use` |
+
+`VenueInput`: `{ name, description?, addressLine1, addressLine2?, city, region?, postalCode?, country (ISO 3166
+alpha-2), capacity, hourlyRate, dailyRate?, currency? (platform currency), timeZone (IANA), isActive?,
+features?: [{ featureId, notes? }] }`. `VenueResponse` adds `id`, `slug`, `managerId`, `canManage`,
+`features: [{ id, code, name, notes }]`, `createdAt`, `updatedAt`, `version`.
+
+### Venue features: `/api/v1/venue-features`
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/venue-features` | `venues.read` | | **200** `[{ id, code, name, venueCount }]` | |
+| `POST /api/v1/venue-features` | `venues.manage` | `{ code, name }` (code: `A-Z`, `0-9`, `_`) | **201** | 400; 409 `duplicate-code` |
+| `PUT /api/v1/venue-features/{id}` | `venues.manage` | `{ code, name }` | **200** | 400; 404; 409 `duplicate-code` |
+| `DELETE /api/v1/venue-features/{id}` | `venues.manage` | | **204** | 404; 409 `feature-in-use` (a system administrator may delete it anyway; the links go with it) |
+
+### Blocks: `/api/v1/venues/{id}/blocks`
+
+All block endpoints are venue-scoped (`venues.manage`; 403 outside the caller's venues).
+
+| Method & path | Body / query | Success | Errors |
+|---|---|---|---|
+| `GET …/blocks` | `from`, `to` (default: the next 92 days) | **200** `[{ id, venueId, from, to, reason, createdAt }]` | 400; 403; 404 |
+| `POST …/blocks` | `{ from, to, reason }` (at most 366 days) | **201** block | 400; 403; 404; 409 `block-overlap`, `venue-block-conflict` |
+| `DELETE …/blocks/{blockId}` | | **204** (audited) | 403; 404 |
+
+### Availability and search
+
+| Method & path | Permission | Query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/venues/{id}/availability` | `venues.read` | `from`, `to` (required, at most 92 days) | **200** `AvailabilityResponse` | 400; 404 |
+| `GET /api/v1/venues/search` | `venues.read` | `from`, `to` (required, at most 31 days), `minCapacity`, `features=CODE,CODE`, `city`, `sort=capacity\|name\|hourlyRate[:asc\|desc]` (default `capacity`), paging | **200** page of `{ venue: VenueSummary, price: PriceEstimate }` | 400 |
+
+A venue is **busy** in a window when a block, a Confirmed reservation or a Held reservation whose `holdExpiresAt`
+is still in the future overlaps it. Windows are half-open `[from, to)`, so back-to-back bookings do not clash.
+Search returns only active venues that are free for the whole window.
+
+`AvailabilityResponse`: `{ venueId, from, to, detailed, busy: [{ kind: Blocked|Reserved, from, to, reason,
+reservationId, reservationStatus, eventId, eventTitle, organizerName }] }`. Only callers who can manage the venue
+get `detailed: true` with the block reason and the event details; everyone else gets `kind`, `from` and `to`, and
+the other fields are `null`.
+
+`PriceEstimate`: `{ amount, currency, hours, days, basis: Hourly|Daily }`. `hours` is the elapsed time rounded up
+to whole hours; `days` counts the calendar days the window touches in the venue's time zone. The daily price
+(`dailyRate × days`) is used only when the venue has a daily rate and it is strictly cheaper than `hourlyRate ×
+hours`. The price of a reservation is fixed when it is held.
+
+```http
+GET /api/v1/venues/search?from=2027-03-01T08:00:00Z&to=2027-03-01T14:00:00Z&minCapacity=200&features=PROJECTOR,STAGE
+```
+
+```json
+{
+  "items": [
+    {
+      "venue": { "id": "…", "name": "Jaffna Civic Auditorium (demo)", "slug": "demo-jaffna-civic-auditorium",
+                 "city": "Jaffna", "country": "LK", "capacity": 800, "hourlyRate": "60000.00",
+                 "dailyRate": "400000.00", "currency": "LKR", "timeZone": "Asia/Colombo", "isActive": true,
+                 "managerId": "…", "featureCodes": ["AIR_CONDITIONING", "PA_SYSTEM", "PROJECTOR", "STAGE", "WHEELCHAIR_ACCESS"] },
+      "price": { "amount": "360000.00", "currency": "LKR", "hours": 6, "days": 1, "basis": "Hourly" }
+    }
+  ],
+  "page": 1, "pageSize": 20, "totalCount": 1, "totalPages": 1
+}
+```
+
+## Reservations
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `POST /api/v1/events/{eventId}/reservations` | `events.update_own` (organizer) or `events.update_any` | `{ venueId, from, to }` + `Idempotency-Key` | **201** `ReservationResponse` (status `Held`) | 400; 404; 409 `venue-conflict`, `venue-blocked`, `capacity-too-small`, `venue-inactive`, `reservation-exists`, `event-not-reservable`; 422 `window-does-not-cover-event` |
+| `GET /api/v1/events/{eventId}/reservations` | `events.read_own` (organizer), `events.read_any` or `reservations.read_any` | | **200** `[ReservationResponse]`, newest first (a venue manager sees those at their venues) | 404 |
+| `GET /api/v1/reservations` | `reservations.read_any` | `venueId`, `from`+`to` (both or neither, at most 92 days, overlapping), `status`, paging | **200** page of `ReservationCalendarItem`, ordered by time; venue managers see only venues they manage | 400 |
+| `POST /api/v1/reservations/{id}/confirm` | `reservations.confirm` (scoped) | | **200** status `Confirmed` | 403; 404; 409 `hold-expired`, `invalid-state` |
+| `POST /api/v1/reservations/{id}/release` | `events.update_own` (organizer), `events.update_any` or `reservations.confirm` (scoped) | optional `{ reason }` (≤ 1000) | **200** status `Released` | 403; 404; 409 `invalid-state` |
+| `POST /api/v1/reservations/{id}/extend-hold` | `reservations.confirm` (scoped) | `{ holdExpiresAt }` | **200** with the new `holdExpiresAt` | 400; 403; 404; 409 `hold-expired`, `invalid-state`; 422 `hold-extension-limit` |
+
+`ReservationResponse`: `{ id, eventId, venueId, venueName, from, to, status: Held|Confirmed|Released|Cancelled,
+holdExpiresAt, price, currency, confirmedAt, confirmedBy, createdAt, updatedAt }`. `ReservationCalendarItem` adds
+`eventTitle`, `organizerId` and `organizerName`.
+
+Rules:
+
+- An event can be reserved while it is Draft, ChangesRequested, UnderReview or Approved. The window must include
+  the event's dates, may be at most 31 days, and the venue must be active with a capacity of at least the event's
+  expected attendance. An event has at most one active (Held or Confirmed) reservation: to move it, release the
+  current one and hold another venue.
+- A hold lasts `Venues:HoldDuration` (default 72 hours). The venue's manager can extend it up to
+  `Venues:MaxHoldDuration` (default 14 days) after it was created, and confirm it before it expires.
+- An expired hold no longer blocks the venue. The `ReleaseExpiredVenueHolds` job marks it Released (reason
+  `hold_expired`) within about a minute; a booking that needs the slot releases it on the spot.
+- Cancelling or deleting the event ends its reservations (Cancelled, or Released with reason `event_deleted`).
+- The organizer of another event gets 404 for a reservation; a venue manager of another venue gets 403.
+- Every change writes an audit row and an outbox message (`reservation.held`, `.confirmed`, `.released`,
+  `.expired`, `.cancelled`); a later phase delivers the notifications.
+
+A clash names the conflicting window, so the UI can show it:
+
+```json
+{
+  "type": "urn:eventflow:problems:venue-conflict",
+  "title": "The venue is already reserved for an overlapping period.",
+  "status": 409,
+  "conflict": { "from": "2027-03-01T10:00:00Z", "to": "2027-03-01T16:00:00Z" }
+}
+```

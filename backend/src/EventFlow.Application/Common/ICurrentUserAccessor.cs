@@ -10,4 +10,10 @@ public interface ICurrentUserAccessor
 
     /// <summary>True if the current user's access token carries the permission code.</summary>
     bool HasPermission(string permission);
+
+    /// <summary>
+    /// True if the current user's access token carries the role. Use permissions for access decisions; roles only
+    /// where a rule names a role (SystemAdministrator's unscoped venue access, DATABASE_DESIGN.md Q8).
+    /// </summary>
+    bool IsInRole(string role);
 }

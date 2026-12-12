@@ -8,4 +8,6 @@ public sealed class NullCurrentUserAccessor : ICurrentUserAccessor
     public Guid? UserId => null;
 
     public bool HasPermission(string permission) => false;
+
+    public bool IsInRole(string role) => false;
 }

@@ -36,6 +36,28 @@ export type TicketPage = Schemas['TicketResponsePagedResponse']
 export type WaitlistPage = Schemas['WaitlistResponsePagedResponse']
 export type AttendeePage = Schemas['AttendeeResponsePagedResponse']
 
+export type BookingStatus = Schemas['BookingStatus']
+export type BusyKind = Schemas['BusyKind']
+export type PricingBasis = Schemas['PricingBasis']
+export type Venue = Schemas['VenueResponse']
+export type VenueSummary = Schemas['VenueSummary']
+export type VenueInput = Schemas['VenueInput']
+export type VenueFeature = Schemas['VenueFeatureResponse']
+export type VenueFeatureInput = Schemas['VenueFeatureInput']
+export type VenueBlock = Schemas['VenueBlockResponse']
+export type VenueBlockInput = Schemas['VenueBlockInput']
+export type VenueSearchResult = Schemas['VenueSearchResult']
+export type PriceEstimate = Schemas['PriceEstimate']
+export type Availability = Schemas['AvailabilityResponse']
+export type BusyInterval = Schemas['BusyInterval']
+export type Reservation = Schemas['ReservationResponse']
+export type ReservationRequest = Schemas['ReservationRequest']
+export type ReservationCalendarItem = Schemas['ReservationCalendarItem']
+
+export type VenueSummaryPage = Schemas['VenueSummaryPagedResponse']
+export type VenueSearchPage = Schemas['VenueSearchResultPagedResponse']
+export type ReservationCalendarPage = Schemas['ReservationCalendarItemPagedResponse']
+
 /** Query parameters shared by every paged list. */
 export interface PageParams {
   page?: number

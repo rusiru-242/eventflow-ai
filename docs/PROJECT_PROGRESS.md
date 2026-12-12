@@ -8,8 +8,8 @@ Status values: Not started · In progress · In review · Done.
 | 02 | Database Architecture & Neon PostgreSQL Integration | Done | Applied to Neon dev branch via neon-setup.ps1; all verification checks passed. |
 | 03 | Authentication & Role-Based Access Control | Done | Identity + JWT/refresh rotation, permission policies (§7 matrix tested), admin endpoints, web login. Headless login verified against a local API. |
 | 04 | UI/UX Design System & Frontend Foundation | Done | Tokens (light/dark, AA contrast tested), shadcn + composites, public/portal layouts, data-driven nav and guards for 6 roles, lazy routes, CSP and API security headers, Playwright + axe in CI, Flutter theme aligned. See [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md). |
-| 05 | Event & Registration Management | In review | Shared API conventions (UTC, string money, paging, sort, ProblemDetails types, ETag/If-Match, Idempotency-Key), event state machine and status changer, events/categories/ticket types/public listing, registrations with atomic seat claims, waitlist with promotion, signed QR tickets and check-in, generated web API types and hooks. See [ADR 0002](adr/0002-api-conventions-and-attendance-consistency.md). |
-| 06 | Venue & Scheduling Management | Not started | |
+| 05 | Event & Registration Management | Done | Shared API conventions (UTC, string money, paging, sort, ProblemDetails types, ETag/If-Match, Idempotency-Key), event state machine and status changer, events/categories/ticket types/public listing, registrations with atomic seat claims, waitlist with promotion, signed QR tickets and check-in, generated web API types and hooks. See [ADR 0002](adr/0002-api-conventions-and-attendance-consistency.md). |
+| 06 | Venue & Scheduling Management | In review | Venues with manager scoping (`VenueAccess`), features and blocks, availability (private details only for managers) and search with price estimates, reservations (hold/confirm/extend/release, conflict windows from the DB constraints, event cancel/delete cascade), background job framework with advisory-lock leader election (expired holds, idempotency cleanup), venue-scoped check-in, web API types and hooks. No migration. See [ADR 0003](adr/0003-application-services-in-infrastructure.md). |
 | 07 | Equipment & Resource Management | Not started | |
 | 08 | Budget & Approval Management | Not started | |
 | 09 | Public Website & Attendee Portal | Not started | |
@@ -36,10 +36,12 @@ Status values: Not started · In progress · In review · Done.
 - Portal pages are all placeholders: the first phase that builds one adds a component field to `PortalPage` (Phase 09/10 use the Phase 05 hooks).
 - Bundle Inter in the Flutter app (it uses the platform font for now) (Phase 12).
 - Mobile: store the refresh token in secure storage and use the `X-Client: mobile` flow (Phase 12).
-- Expired-hold release job (venue/equipment holds): Phase 06/07.
-- Restrict `checkin.perform_any` for VenueManagers to events at their venues; change `VenueManagerCanScanAnyEventForNow` (Phase 06).
-- Outbox dispatcher for `event.cancelled`, `registration.cancelled` and `registration.promoted` (notifications; not yet scheduled to a phase).
-- Purge expired `idempotency_keys` rows (expired keys are only replaced when reused) (Phase 18/19).
+- Expired venue holds: done in Phase 06 (`ReleaseExpiredVenueHolds` job). Equipment holds reuse the job framework and `ReservationLedger` pattern (Phase 07).
+- Venue-scoped check-in for VenueManagers: done in Phase 06 (Confirmed reservation at a managed venue).
+- Outbox dispatcher that delivers the queued notifications (`event.cancelled`, `registration.cancelled`, `registration.promoted`, and the `reservation.*` messages from Phase 06) (Phase 09).
+- Purge expired `idempotency_keys` rows: done in Phase 06 (`CleanupIdempotencyKeys` job).
 - `openapi-typescript` declares a TypeScript 5 peer; an npm override points it at TypeScript 6. Re-check on upgrades.
-- This Windows working copy has `core.autocrlf=true`, so Prettier reports CRLF files locally (CI is LF and passes); consider a `.gitattributes` with `eol=lf`.
+- Line endings: done in Phase 06 (`.gitattributes` with `eol=lf`, Prettier `endOfLine: lf`).
 - Apply the schema to the Neon production branch in Phase 19 (same wizard, `scripts/db/neon-setup.ps1`; see NEON_SETUP.md).
+- Background jobs run in every API instance (only one runs each job at a time). If the API is scaled out a lot, move them to a dedicated worker (Phase 19).
+- Web UI for venues, the reservation calendar and blocks (hooks exist): Phase 10/11.

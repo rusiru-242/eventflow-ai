@@ -1,4 +1,4 @@
-import type { EventStatus, PageParams, RegistrationStatus } from '@/lib/api/types'
+import type { BookingStatus, EventStatus, PageParams, RegistrationStatus } from '@/lib/api/types'
 
 export interface MyEventsParams extends PageParams {
   status?: EventStatus
@@ -18,6 +18,32 @@ export interface AttendeesParams extends PageParams {
   status?: RegistrationStatus
 }
 
+export interface VenuesParams extends PageParams {
+  city?: string
+  minCapacity?: number
+  /** Feature codes; a venue must have all of them. */
+  features?: string[]
+  active?: boolean
+  sort?: string
+}
+
+export interface VenueSearchParams extends PageParams {
+  /** UTC window the venue must be free for (at most 31 days). */
+  from: string
+  to: string
+  minCapacity?: number
+  features?: string[]
+  city?: string
+  sort?: string
+}
+
+export interface ReservationsParams extends PageParams {
+  venueId?: string
+  from?: string
+  to?: string
+  status?: BookingStatus
+}
+
 /**
  * Every query key of the event, registration, ticket and check-in hooks. Keys are hierarchical, so a mutation
  * can invalidate a whole branch (`queryKeys.me.all` covers the caller's registrations, tickets and waitlist).
@@ -31,6 +57,11 @@ export interface AttendeesParams extends PageParams {
  * - registered / cancelled         → me.all, publicEvents.all (seats left), events.attendees of that event
  * - waitlist joined / left         → me.waitlist, publicEvents.all
  * - ticket checked in              → events.attendees of that event
+ * - venue created / updated / deleted / manager → venues.all (set detail), venues.search
+ * - feature changed                → venueFeatures, venues.all
+ * - block added / removed          → venues.blocks, venues.availability, venues.search of that venue
+ * - reservation held / confirmed / released / extended
+ *                                  → events.reservations, reservations.all, venues.availability, venues.search
  */
 export const queryKeys = {
   categories: ['event-categories'] as const,
@@ -55,6 +86,24 @@ export const queryKeys = {
     tickets: (params: PageParams = {}) => ['my-attendance', 'tickets', params] as const,
     waitlistAll: ['my-attendance', 'waitlist'] as const,
     waitlist: (params: PageParams = {}) => ['my-attendance', 'waitlist', params] as const,
+  },
+  venueFeatures: ['venue-features'] as const,
+  venues: {
+    all: ['venues'] as const,
+    listAll: ['venues', 'list'] as const,
+    list: (params: VenuesParams = {}) => ['venues', 'list', params] as const,
+    detail: (id: string) => ['venues', 'detail', id] as const,
+    searchAll: ['venues', 'search'] as const,
+    search: (params: VenueSearchParams) => ['venues', 'search', params] as const,
+    availabilityAll: (id: string) => ['venues', 'availability', id] as const,
+    availability: (id: string, from: string, to: string) => ['venues', 'availability', id, from, to] as const,
+    blocksAll: (id: string) => ['venues', 'blocks', id] as const,
+    blocks: (id: string, from?: string, to?: string) => ['venues', 'blocks', id, from ?? null, to ?? null] as const,
+  },
+  reservations: {
+    all: ['reservations'] as const,
+    list: (params: ReservationsParams = {}) => ['reservations', 'list', params] as const,
+    forEvent: (eventId: string) => ['events', 'reservations', eventId] as const,
   },
   tickets: {
     qr: (ticketId: string) => ['tickets', 'qr', ticketId] as const,

@@ -7,6 +7,7 @@ using EventFlow.Application;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Auth;
+using EventFlow.Infrastructure.Jobs;
 using EventFlow.Infrastructure.Persistence;
 using FluentValidation;
 using Microsoft.OpenApi;
@@ -21,7 +22,9 @@ if (SeedCommand.IsInvoked(args))
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Logging: human-readable console in Development, structured JSON everywhere else.
+// Logging: human-readable console in Development, structured JSON everywhere else. Each host owns its logger
+// (preserveStaticLogger): nothing uses the static Log.Logger, and several hosts in one process (integration tests)
+// must not write through, or dispose, each other's logger.
 builder.Services.AddSerilog((services, logger) =>
 {
     logger.ReadFrom.Configuration(builder.Configuration)
@@ -36,7 +39,7 @@ builder.Services.AddSerilog((services, logger) =>
     {
         logger.WriteTo.Console(new RenderedCompactJsonFormatter());
     }
-});
+}, preserveStaticLogger: true);
 
 // The HTTP user is the current user (registered before AddInfrastructure, which only adds a fallback).
 builder.Services.AddHttpContextAccessor();
@@ -46,6 +49,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddIdentityAndTokens(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddConfiguredAuthentication(builder.Configuration); // fails fast without valid Jwt settings
 builder.Services.AddEventManagement(builder.Configuration);          // fails at startup without a valid Qr:SigningKey
+builder.Services.AddVenueManagement(builder.Configuration);
+builder.Services.AddBackgroundJobs(builder.Configuration);           // recurring jobs (Jobs:<Name>:Enabled)
 builder.Services.AddConfiguredJson();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
 builder.Services.AddConfiguredForwardedHeaders(builder.Configuration);
@@ -126,6 +131,8 @@ app.MapMeEndpoints();
 app.MapAdminEndpoints();
 app.MapEventEndpoints();
 app.MapAttendanceEndpoints();
+app.MapVenueEndpoints();
+app.MapReservationEndpoints();
 
 await app.RunAsync();
 return 0;

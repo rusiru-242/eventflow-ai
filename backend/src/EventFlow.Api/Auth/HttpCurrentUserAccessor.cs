@@ -23,4 +23,10 @@ internal sealed class HttpCurrentUserAccessor(IHttpContextAccessor httpContextAc
         var user = httpContextAccessor.HttpContext?.User;
         return user?.Identity?.IsAuthenticated == true && user.HasClaim(AuthClaims.Permission, permission);
     }
+
+    public bool IsInRole(string role)
+    {
+        var user = httpContextAccessor.HttpContext?.User;
+        return user?.Identity?.IsAuthenticated == true && user.HasClaim(AuthClaims.Role, role);
+    }
 }
