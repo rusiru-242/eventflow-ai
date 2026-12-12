@@ -50,6 +50,7 @@ builder.Services.AddIdentityAndTokens(builder.Configuration, builder.Environment
 builder.Services.AddConfiguredAuthentication(builder.Configuration); // fails fast without valid Jwt settings
 builder.Services.AddEventManagement(builder.Configuration);          // fails at startup without a valid Qr:SigningKey
 builder.Services.AddVenueManagement(builder.Configuration);
+builder.Services.AddResourceManagement(builder.Configuration);
 builder.Services.AddBackgroundJobs(builder.Configuration);           // recurring jobs (Jobs:<Name>:Enabled)
 builder.Services.AddConfiguredJson();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
@@ -133,6 +134,7 @@ app.MapEventEndpoints();
 app.MapAttendanceEndpoints();
 app.MapVenueEndpoints();
 app.MapReservationEndpoints();
+app.MapResourceEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -15,6 +15,10 @@ public static class OutboxTypes
     public const string ReservationReleased = "reservation.released";
     public const string ReservationExpired = "reservation.expired";
     public const string ReservationCancelled = "reservation.cancelled";
+    public const string AllocationHeld = "allocation.held";
+    public const string AllocationConfirmed = "allocation.confirmed";
+    public const string AllocationReleased = "allocation.released";
+    public const string AllocationExpired = "allocation.expired";
 }
 
 internal static class Outbox
