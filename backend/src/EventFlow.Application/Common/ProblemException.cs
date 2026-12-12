@@ -97,4 +97,24 @@ public static class ProblemTypes
     public const string TicketNotValid = "ticket-not-valid";
     public const string CheckInWindowClosed = "check-in-window-closed";
     public const string DuplicateCheckIn = "duplicate-check-in";
+
+    // Venues, features and blocks
+    public const string DuplicateCode = "duplicate-code";
+    public const string FeatureInUse = "feature-in-use";
+    public const string VenueInUse = "venue-in-use";
+    public const string NotAVenueManager = "not-a-venue-manager";
+    public const string BlockOverlap = "block-overlap";
+    public const string VenueBlockConflict = "venue-block-conflict";
+
+    // Reservations
+    public const string VenueConflict = "venue-conflict";
+    public const string VenueBlocked = "venue-blocked";
+    public const string VenueInactive = "venue-inactive";
+    public const string CapacityTooSmall = "capacity-too-small";
+    public const string EventNotReservable = "event-not-reservable";
+    public const string WindowDoesNotCoverEvent = "window-does-not-cover-event";
+    public const string ReservationExists = "reservation-exists";
+    public const string HoldExpired = "hold-expired";
+    public const string InvalidState = "invalid-state";
+    public const string HoldExtensionLimit = "hold-extension-limit";
 }
