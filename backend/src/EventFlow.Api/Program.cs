@@ -51,6 +51,7 @@ builder.Services.AddConfiguredAuthentication(builder.Configuration); // fails fa
 builder.Services.AddEventManagement(builder.Configuration);          // fails at startup without a valid Qr:SigningKey
 builder.Services.AddVenueManagement(builder.Configuration);
 builder.Services.AddResourceManagement(builder.Configuration);
+builder.Services.AddBudgetsAndApprovals(builder.Configuration);
 builder.Services.AddBackgroundJobs(builder.Configuration);           // recurring jobs (Jobs:<Name>:Enabled)
 builder.Services.AddConfiguredJson();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
@@ -135,6 +136,8 @@ app.MapAttendanceEndpoints();
 app.MapVenueEndpoints();
 app.MapReservationEndpoints();
 app.MapResourceEndpoints();
+app.MapBudgetEndpoints();
+app.MapApprovalEndpoints();
 
 await app.RunAsync();
 return 0;

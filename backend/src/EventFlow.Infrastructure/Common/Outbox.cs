@@ -4,7 +4,7 @@ using EventFlow.Infrastructure.Persistence;
 
 namespace EventFlow.Infrastructure.Common;
 
-/// <summary>Outbox message types (Phases 05–06), delivered by the notification dispatcher (Phase 09).</summary>
+/// <summary>Outbox message types (Phases 05–08), delivered by the notification dispatcher (Phase 09).</summary>
 public static class OutboxTypes
 {
     public const string EventCancelled = "event.cancelled";
@@ -19,6 +19,10 @@ public static class OutboxTypes
     public const string AllocationConfirmed = "allocation.confirmed";
     public const string AllocationReleased = "allocation.released";
     public const string AllocationExpired = "allocation.expired";
+    public const string ApprovalRequested = "approval.requested";
+    public const string ApprovalDecided = "approval.decided";
+    public const string ApprovalReminder = "approval.reminder";
+    public const string EventScheduled = "event.scheduled";
 }
 
 internal static class Outbox

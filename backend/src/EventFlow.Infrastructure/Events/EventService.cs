@@ -28,6 +28,8 @@ public sealed class EventService(
             (EventStatus.Published, EventStatus.Completed),
         };
 
+    private static readonly HashSet<EventStatus> ApprovalPathStarts = [EventStatus.Draft, EventStatus.ChangesRequested];
+
     private const int SlugAttempts = 20;
 
     public async Task<EventResponse> CreateAsync(CreateEventCommand command, CancellationToken ct)
@@ -217,8 +219,19 @@ public sealed class EventService(
         var ev = await access.ForReadAsync(id, ct);
         if (!ExposedTransitions.Contains((ev.Status, to)) && EventStateMachine.CanTransition(ev.Status, to))
         {
+            var route = to switch
+            {
+                EventStatus.UnderReview when ApprovalPathStarts.Contains(ev.Status) => "POST /api/v1/events/{id}/submit-for-approval",
+                EventStatus.Scheduled when ev.Status == EventStatus.Approved => "POST /api/v1/events/{id}/schedule",
+                EventStatus.Approved or EventStatus.Rejected or EventStatus.ChangesRequested when ev.Status == EventStatus.UnderReview
+                    => "a decision on the approval request (POST /api/v1/approvals/{id}/decisions)",
+                _ => null,
+            };
             throw ProblemException.Conflict(ProblemTypes.TransitionNotAvailable,
-                $"The transition from {ev.Status} to {to} is not available through the API yet.");
+                route is null
+                    ? $"The transition from {ev.Status} to {to} is not available through the API yet."
+                    : $"The transition from {ev.Status} to {to} goes through {route}.",
+                new Dictionary<string, object?> { ["use"] = route });
         }
 
         if (EventStateMachine.CanTransition(ev.Status, to) && !MayRun(ev.OrganizerId, to))

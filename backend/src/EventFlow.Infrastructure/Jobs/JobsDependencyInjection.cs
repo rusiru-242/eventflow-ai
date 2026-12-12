@@ -9,7 +9,7 @@ public static class JobsDependencyInjection
 {
     /// <summary>Every recurring job by name (the integration-test host disables all of them by default).</summary>
     public static IReadOnlyList<string> JobNames { get; } =
-        [ReleaseExpiredVenueHoldsJob.JobName, ReleaseExpiredAllocationHoldsJob.JobName, CleanupIdempotencyKeysJob.JobName];
+        [ReleaseExpiredVenueHoldsJob.JobName, ReleaseExpiredAllocationHoldsJob.JobName, CleanupIdempotencyKeysJob.JobName, ApprovalReminderJob.JobName];
 
     /// <summary>The recurring jobs of the API. Each can be turned off with <c>Jobs:&lt;Name&gt;:Enabled=false</c>.</summary>
     public static IServiceCollection AddBackgroundJobs(this IServiceCollection services, IConfiguration configuration)
@@ -28,6 +28,11 @@ public static class JobsDependencyInjection
         {
             o.Interval = TimeSpan.FromHours(1);
             o.BatchSize = 1000;
+        });
+        services.AddRecurringJob<ApprovalReminderJob>(configuration, ApprovalReminderJob.JobName, o =>
+        {
+            o.Interval = TimeSpan.FromMinutes(15);
+            o.BatchSize = 200;
         });
         services.AddSingleton<IHostedService, JobSummaryService>();
         return services;

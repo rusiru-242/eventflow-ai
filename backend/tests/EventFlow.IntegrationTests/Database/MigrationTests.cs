@@ -26,9 +26,9 @@ public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyD
 
             // No-op
             await db.Database.MigrateAsync();
-            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(2);
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(3);
 
-            // Down migration 2 only: its raw-SQL objects go, the tables stay; then up again.
+            // Down to migration 1 (reverts 3, then 2): the raw-SQL objects go, the tables stay; then up again.
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(db.Database.GetMigrations().First());
             (await fixture.ScalarAsync<long>(CountTables)).Should().Be(53);
@@ -84,7 +84,7 @@ public class MigrationScriptTests(EmptyDatabaseFixture fixture) : IClassFixture<
         await fixture.ExecuteAsync(script);
         await fixture.ExecuteAsync(script);
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(2);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(3);
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
     }
 }

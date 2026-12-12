@@ -26,8 +26,15 @@ internal sealed class BudgetItemConfiguration : IEntityTypeConfiguration<BudgetI
             t.HasCheckConstraint("ck_budget_items_amount", "amount >= 0");
             t.HasCheckConstraint("ck_budget_items_amount_consistent", "amount = round(quantity * unit_cost, 2)");
             t.HasCheckConstraint("ck_budget_items_ai_source", "source <> 'AIProposal' OR proposal_item_id IS NOT NULL");
+            t.HasCheckConstraint("ck_budget_items_removed", "(removed_at IS NULL) = (removed_by IS NULL)");
         });
         b.Property(x => x.Description).HasMaxLength(500);
+        b.Property(x => x.SourceRef).HasMaxLength(100);
+        b.RefersToUser(x => x.RemovedBy);
+        b.HasIndex(x => x.RemovedBy);
+        b.HasIndex(x => new { x.BudgetId, x.SourceRef }).IsUnique()
+            .HasFilter("source_ref IS NOT NULL AND removed_at IS NULL")
+            .HasDatabaseName("ux_budget_items_budget_id_source_ref");
         b.Property(x => x.Quantity).HasPrecision(12, 2).HasDbDefault(1m);
         b.Property(x => x.Source).HasDbDefault(BudgetItemSource.Manual);
         b.RefersTo<BudgetItem, EventBudget>(x => x.BudgetId);

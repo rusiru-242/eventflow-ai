@@ -1443,6 +1443,14 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(1m)
                         .HasColumnName("quantity");
 
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("RemovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1455,6 +1463,11 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Manual")
                         .HasColumnName("source");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source_ref");
 
                     b.Property<decimal>("UnitCost")
                         .HasPrecision(14, 2)
@@ -1476,8 +1489,16 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProposalItemId")
                         .HasDatabaseName("ix_budget_items_proposal_item_id");
 
+                    b.HasIndex("RemovedBy")
+                        .HasDatabaseName("ix_budget_items_removed_by");
+
                     b.HasIndex("BudgetId", "Category")
                         .HasDatabaseName("ix_budget_items_budget_id_category");
+
+                    b.HasIndex("BudgetId", "SourceRef")
+                        .IsUnique()
+                        .HasDatabaseName("ux_budget_items_budget_id_source_ref")
+                        .HasFilter("source_ref IS NOT NULL AND removed_at IS NULL");
 
                     b.ToTable("budget_items", null, t =>
                         {
@@ -1490,6 +1511,8 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_budget_items_category_enum", "category IN ('Venue', 'Equipment', 'Catering', 'Staffing', 'Marketing', 'Other')");
 
                             t.HasCheckConstraint("ck_budget_items_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_budget_items_removed", "(removed_at IS NULL) = (removed_by IS NULL)");
 
                             t.HasCheckConstraint("ck_budget_items_source_enum", "source IN ('Manual', 'AIProposal')");
 
@@ -4241,6 +4264,12 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProposalItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_budget_items_ai_proposal_items_proposal_item_id");
+
+                    b.HasOne("EventFlow.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RemovedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_budget_items_users_removed_by");
 
                     b.HasOne("EventFlow.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()

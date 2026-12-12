@@ -136,4 +136,19 @@ public static class ProblemTypes
     public const string UnitNotAvailable = "unit-not-available";
     public const string UnitNotCheckedOut = "unit-not-checked-out";
     public const string MovementExceedsAllocation = "movement-exceeds-allocation";
+
+    // Budgets and budget rules
+    public const string BudgetExists = "budget-exists";
+    public const string BudgetLocked = "budget-locked";
+    public const string ExpensesNotAllowed = "expenses-not-allowed";
+    public const string InvalidRuleParameters = "invalid-rule-parameters";
+
+    // Approvals and scheduling
+    public const string InvalidCondition = "invalid-condition";
+    public const string NoApprovalPolicy = "no-approval-policy";
+    public const string NotReadyForApproval = "not-ready-for-approval";
+    public const string NotReadyToSchedule = "not-ready-to-schedule";
+    public const string ApprovalClosed = "approval-closed";
+    public const string AlreadyDecided = "already-decided";
+    public const string SelfApproval = "self-approval";
 }
