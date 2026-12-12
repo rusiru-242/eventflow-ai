@@ -142,6 +142,9 @@ public class JobTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         fixture.Logs.Lines.Should().Contain(l => l.Contains("Job \"ReleaseExpiredVenueHolds\" processed", StringComparison.Ordinal)
                                                  || l.Contains("Job ReleaseExpiredVenueHolds processed", StringComparison.Ordinal));
         fixture.Logs.Lines.Should().Contain(l => l.Contains("CleanupIdempotencyKeys", StringComparison.Ordinal) && l.Contains("disabled", StringComparison.Ordinal));
+        fixture.Logs.Lines.Should().Contain(l => l.Contains("Recurring jobs enabled", StringComparison.Ordinal)
+                                                 && l.Contains(ReleaseExpiredVenueHoldsJob.JobName, StringComparison.Ordinal)
+                                                 && !l.Contains("CleanupIdempotencyKeys", StringComparison.Ordinal));
     }
 
     [Fact]

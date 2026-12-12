@@ -3,6 +3,7 @@ using EventFlow.Application.Common;
 using EventFlow.Domain.Events;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Resources;
 using EventFlow.Infrastructure.Venues;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +11,7 @@ namespace EventFlow.Infrastructure.Events;
 
 /// <summary>Events: create, read, edit, soft delete, history, the exposed status transitions and the public listing.</summary>
 public sealed class EventService(
-    EventFlowDbContext db, EventAccess access, EventStatusChanger statusChanger, ReservationLedger reservations,
+    EventFlowDbContext db, EventAccess access, EventStatusChanger statusChanger, ReservationLedger reservations, AllocationLedger allocations,
     TimeProvider timeProvider)
 {
     public static readonly string[] MineSortFields = ["updatedAt", "createdAt", "startsAt", "title"];
@@ -167,7 +168,7 @@ public sealed class EventService(
         await access.ForUpdateAsync(id, ct);
         await db.InTransactionAsync(async c =>
         {
-            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM events WHERE id = {id} AND deleted_at IS NULL FOR UPDATE", c);
+            await LockOrder.LockEventAsync(db, id, c);
             var ev = await access.ForUpdateAsync(id, c);
             if (version is { } v && ev.RowVersion != v)
             {
@@ -183,6 +184,7 @@ public sealed class EventService(
             var now = timeProvider.GetUtcNow().UtcDateTime;
             ev.DeletedAt = now;
             await reservations.EndForEventAsync(id, Domain.Common.BookingStatus.Released, "event_deleted", now, access.UserId, c);
+            await allocations.EndForEventAsync(id, "event_deleted", now, access.UserId, c);
             try
             {
                 await db.SaveChangesAsync(c);

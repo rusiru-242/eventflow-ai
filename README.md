@@ -49,6 +49,14 @@ dotnet run --project src/EventFlow.Api --launch-profile http
 
 Without a database connection string the API still starts: `/health/live` is 200 and `/health/ready` is 503.
 
+Background jobs (expired-hold release, idempotency cleanup) are **off in Development**, so a local API does not
+keep the Neon dev database awake. The start-up log says which jobs run (`Recurring jobs enabled: none`). To run one
+locally, override its setting for that run, e.g. in PowerShell:
+```powershell
+$env:Jobs__ReleaseExpiredVenueHolds__Enabled = "true"
+dotnet run --project src/EventFlow.Api --launch-profile http
+```
+
 Sign-in (web app at http://localhost:5173/login, or [`requests/auth.http`](backend/src/EventFlow.Api/requests/auth.http)):
 the seeded demo accounts (`admin@eventflow.test`, `organizer@eventflow.test`, `attendee@eventflow.test`, …) use the
 demo password you chose during the database setup. In Development, the confirmation and reset links for new

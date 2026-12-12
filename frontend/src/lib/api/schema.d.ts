@@ -306,6 +306,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/equipment-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every equipment category with the number of items in it. */
+        get: operations["ListEquipmentCategories"];
+        put?: never;
+        /** Adds a category (409 duplicate-name). */
+        post: operations["CreateEquipmentCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Renames a category (409 duplicate-name). */
+        put: operations["UpdateEquipmentCategory"];
+        post?: never;
+        /** Deletes an unused category (409 category-in-use while any item, deleted ones included, refers to it). */
+        delete: operations["DeleteEquipmentCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Equipment items. category (id), q (name or SKU), active, serialized; sort=name|sku|createdAt|totalQuantity|dailyRate[:asc|desc] (default name). capacity is what can be allocated. */
+        get: operations["ListEquipment"];
+        put?: never;
+        /** Creates an item. Without a SKU one is generated; SKUs are unique among live items (409 duplicate-sku). The daily rate is in the platform currency (422 currency-not-allowed). initialQuantity: starting stock of a non-serialized item. */
+        post: operations["CreateEquipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checks several items for [from, to) (UTC, at most 92 days): items=EQUIPMENT_ID:QUANTITY,… (up to 50). For each: capacity, exact peak demand, available and fits; fits is true when every item fits. */
+        get: operations["CheckEquipmentAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An equipment item with its capacity and, if serialized, its units by status. The ETag header is the version for If-Match. */
+        get: operations["GetEquipment"];
+        /** Replaces an item's fields (not its stock, and isSerialized cannot change: 422). Needs If-Match: 428 without, 412 if stale. */
+        put: operations["UpdateEquipment"];
+        post?: never;
+        /** Soft-deletes an item. 409 equipment-in-use while a confirmed allocation or an unexpired hold ends in the future. The SKU becomes free again. */
+        delete: operations["DeleteEquipment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capacity, exact peak demand, available and whether qty (default 1) fits in [from, to) (UTC, at most 92 days), with the demand profile and the allocations using the item (allocation and event details only with allocations.read_any). */
+        get: operations["GetEquipmentAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment/{id}/stock-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds delta (negative removes) to a non-serialized item's stock under its row lock; audited. 409 stock-below-zero; 422 equipment-serialized. A reduction that leaves allocations short is allowed and the future shortage segments come back in warnings. */
+        post: operations["AdjustEquipmentStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment/{id}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The units of an item, by serial number. */
+        get: operations["ListEquipmentUnits"];
+        put?: never;
+        /** Adds a unit to a serialized item (422 equipment-not-serialized); serial numbers are unique per item (409 duplicate-serial-number). totalQuantity is recomputed. */
+        post: operations["AddEquipmentUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipment-units/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a unit's serial number or status by hand: Available ↔ Maintenance, or → Retired (final). InUse is set only by movements (409 invalid-unit-status). totalQuantity is recomputed. If-Match is optional. */
+        put: operations["UpdateEquipmentUnit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The event's allocations with cost estimates, newest first (its organizer, events.read_any or allocations.read_any). */
+        get: operations["ListEventAllocations"];
+        put?: never;
+        /** Holds every item for [from, to) until Resources:HoldDuration (72 h), all or nothing. Needs Idempotency-Key. The event must be Draft, ChangesRequested, UnderReview or Approved (409 event-not-reservable); the window must cover its dates (422 window-does-not-cover-event) and lie within its active venue reservation (422 window-outside-reservation). 409 insufficient-stock lists requested, capacity, peak and available per item; 409 equipment-inactive. */
+        post: operations["AllocateEquipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The allocations calendar with event title, organizer and item, ordered by time. equipmentId, from/to (UTC, both or neither, at most 92 days; overlapping), status. */
+        get: operations["ListAllocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/allocations/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Held → Confirmed while the hold has not expired. 409 hold-expired or invalid-state. */
+        post: operations["ConfirmAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/allocations/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Held/Confirmed → Released with an optional reason (the event's organizer, events.update_any or allocations.confirm). 409 invalid-state, equipment-outstanding (units still checked out). */
+        post: operations["ReleaseAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/allocations/{id}/extend-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moves an unexpired hold's expiry later, up to Resources:MaxHoldDuration (14 days) after the hold was created (422 hold-extension-limit). 409 hold-expired or invalid-state. */
+        post: operations["ExtendAllocationHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/allocations/{id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The allocation's movement ledger in time order, with a summary: allocated, checked out, returned, damaged, lost and outstanding. */
+        get: operations["ListMovements"];
+        put?: never;
+        /** Records CheckOut (confirmed allocations only), Return, Damaged or Lost. Serialized items: equipmentUnitId and quantity 1; the unit goes Available → InUse → Available, Maintenance (damaged) or Retired (lost). Outstanding units stay between 0 and the allocated quantity (409 movement-exceeds-allocation); 409 unit-not-available, unit-not-checked-out, invalid-state. */
+        post: operations["RecordMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resources/shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Per item, the segments of [from, to) (UTC, at most 92 days) where the peak of confirmed and unexpired held allocations exceeds current capacity, with capacity, demand, shortfall and the allocations and events involved. */
+        get: operations["GetShortages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/event-categories": {
         parameters: {
             query?: never;
@@ -919,7 +1199,7 @@ export interface paths {
         /** Venues. city (case-insensitive), minCapacity, features=CODE,CODE (venues having all of them), active; sort=name|city|capacity|createdAt[:asc|desc] (default name). */
         get: operations["ListVenues"];
         put?: never;
-        /** Creates a venue (no manager assigned). The slug is made from the name and is unique among live venues. Rates must be in the platform currency (422 currency-not-allowed). */
+        /** Creates a venue. A venue manager who is not a system administrator becomes its manager; otherwise it starts unassigned. The slug is made from the name and is unique among live venues. Rates must be in the platform currency (422 currency-not-allowed). */
         post: operations["CreateVenue"];
         delete?: never;
         options?: never;
@@ -1001,6 +1281,101 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AffectedAllocation: {
+            /** Format: uuid */
+            allocationId: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            /** Format: int32 */
+            quantity: number;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
+        AllocationCalendarItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            equipmentId: string;
+            equipmentName: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            /** Format: uuid */
+            organizerId: string;
+            organizerName?: string | null;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+        };
+        AllocationCalendarItemPagedResponse: {
+            items: components["schemas"]["AllocationCalendarItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        AllocationItemInput: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        AllocationRequest: {
+            items: components["schemas"]["AllocationItemInput"][];
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
+        AllocationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            equipmentId: string;
+            equipmentName: string;
+            sku: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            /** Format: uuid */
+            confirmedBy?: string | null;
+            cost: components["schemas"]["CostEstimate"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AllocationSetResponse: {
+            allocations: components["schemas"]["AllocationResponse"][];
+            totalCost: string;
+            currency: string;
+        };
         AttendeeResponse: {
             /** Format: uuid */
             registrationId: string;
@@ -1041,6 +1416,14 @@ export interface components {
             to: string;
             detailed: boolean;
             busy: components["schemas"]["BusyInterval"][];
+        };
+        BatchAvailabilityResponse: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            fits: boolean;
+            items: components["schemas"]["ItemAvailability"][];
         };
         /** @enum {string} */
         BookingStatus: "Held" | "Confirmed" | "Released" | "Cancelled";
@@ -1089,6 +1472,167 @@ export interface components {
             /** Format: uuid */
             userId: string;
             token: string;
+        };
+        CostEstimate: {
+            amount: string;
+            currency: string;
+            dailyRate: string;
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            quantity: number;
+        };
+        DemandSegmentResponse: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        EquipmentAvailabilityResponse: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            peakDemand: number;
+            /** Format: int32 */
+            available: number;
+            /** Format: int32 */
+            requested: number;
+            fits: boolean;
+            detailed: boolean;
+            segments: components["schemas"]["DemandSegmentResponse"][];
+            allocations: components["schemas"]["EquipmentBusyInterval"][];
+        };
+        EquipmentBusyInterval: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            quantity: number;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: uuid */
+            allocationId?: string | null;
+            /** Format: uuid */
+            eventId?: string | null;
+            eventTitle?: string | null;
+        };
+        EquipmentCategoryInput: {
+            name: string;
+        };
+        EquipmentCategoryResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            equipmentCount: number;
+        };
+        EquipmentInput: {
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            sku?: string | null;
+            description?: string | null;
+            unitOfMeasure?: string | null;
+            dailyRate: string;
+            currency?: string | null;
+            isSerialized: boolean;
+            isActive?: boolean | null;
+            /** Format: int32 */
+            initialQuantity?: number | null;
+        };
+        EquipmentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            categoryId: string;
+            categoryName: string;
+            name: string;
+            sku: string;
+            description?: string | null;
+            unitOfMeasure: string;
+            /** Format: int32 */
+            totalQuantity: number;
+            /** Format: int32 */
+            capacity: number;
+            dailyRate: string;
+            currency: string;
+            isSerialized: boolean;
+            isActive: boolean;
+            units?: components["schemas"]["UnitCounts"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        EquipmentShortage: {
+            /** Format: uuid */
+            equipmentId: string;
+            name: string;
+            sku: string;
+            /** Format: int32 */
+            capacity: number;
+            segments: components["schemas"]["ShortageSegmentResponse"][];
+        };
+        EquipmentSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            categoryId: string;
+            categoryName: string;
+            name: string;
+            sku: string;
+            unitOfMeasure: string;
+            /** Format: int32 */
+            totalQuantity: number;
+            /** Format: int32 */
+            capacity: number;
+            dailyRate: string;
+            currency: string;
+            isSerialized: boolean;
+            isActive: boolean;
+        };
+        EquipmentSummaryPagedResponse: {
+            items: components["schemas"]["EquipmentSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        EquipmentUnitInput: {
+            serialNumber: string;
+            status?: components["schemas"]["EquipmentUnitStatus"];
+        };
+        EquipmentUnitResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            equipmentId: string;
+            serialNumber: string;
+            status: components["schemas"]["EquipmentUnitStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        /** @enum {string} */
+        EquipmentUnitStatus: "Available" | "InUse" | "Maintenance" | "Retired";
+        EquipmentUnitUpdate: {
+            serialNumber: string;
+            status: components["schemas"]["EquipmentUnitStatus"];
         };
         EventCategoryInput: {
             name: string;
@@ -1220,6 +1764,20 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ItemAvailability: {
+            /** Format: uuid */
+            equipmentId: string;
+            name: string;
+            /** Format: int32 */
+            requested: number;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            peakDemand: number;
+            /** Format: int32 */
+            available: number;
+            fits: boolean;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -1237,6 +1795,53 @@ export interface components {
         MessageResponse: {
             message: string;
         };
+        MovementListResponse: {
+            /** Format: uuid */
+            allocationId: string;
+            summary: components["schemas"]["MovementSummary"];
+            movements: components["schemas"]["MovementResponse"][];
+        };
+        MovementRequest: {
+            type: components["schemas"]["MovementType"];
+            /** Format: int32 */
+            quantity: number;
+            /** Format: uuid */
+            equipmentUnitId?: string | null;
+            notes?: string | null;
+        };
+        MovementResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            allocationId: string;
+            type: components["schemas"]["MovementType"];
+            /** Format: int32 */
+            quantity: number;
+            /** Format: uuid */
+            equipmentUnitId?: string | null;
+            serialNumber?: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            performedBy: string;
+            notes?: string | null;
+        };
+        MovementSummary: {
+            /** Format: int32 */
+            allocated: number;
+            /** Format: int32 */
+            checkedOut: number;
+            /** Format: int32 */
+            returned: number;
+            /** Format: int32 */
+            damaged: number;
+            /** Format: int32 */
+            lost: number;
+            /** Format: int32 */
+            outstanding: number;
+        };
+        /** @enum {string} */
+        MovementType: "CheckOut" | "Return" | "Damaged" | "Lost";
         PermissionInfo: {
             code: string;
             module: string;
@@ -1323,6 +1928,10 @@ export interface components {
             salesOpen: boolean;
             soldOut: boolean;
         };
+        RecordedMovementResponse: {
+            movement: components["schemas"]["MovementResponse"];
+            summary: components["schemas"]["MovementSummary"];
+        };
         RefreshRequest: {
             refreshToken?: string | null;
         };
@@ -1366,6 +1975,9 @@ export interface components {
         };
         /** @enum {string} */
         RegistrationStatus: "Registered" | "Cancelled";
+        ReleaseAllocationRequest: {
+            reason?: string | null;
+        };
         ReleaseReservationRequest: {
             reason?: string | null;
         };
@@ -1467,6 +2079,49 @@ export interface components {
         SetUserRolesRequest: {
             roles: string[];
         };
+        ShortageReport: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            items: components["schemas"]["EquipmentShortage"][];
+        };
+        ShortageSegmentResponse: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            demand: number;
+            /** Format: int32 */
+            shortfall: number;
+            allocations: components["schemas"]["AffectedAllocation"][];
+        };
+        ShortageWarning: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            demand: number;
+            /** Format: int32 */
+            shortfall: number;
+        };
+        StockAdjustmentRequest: {
+            /** Format: int32 */
+            delta: number;
+            reason: string;
+        };
+        StockAdjustmentResponse: {
+            equipment: components["schemas"]["EquipmentResponse"];
+            /** Format: int32 */
+            delta: number;
+            warnings: components["schemas"]["ShortageWarning"][];
+        };
         TicketQrResponse: {
             /** Format: uuid */
             ticketId: string;
@@ -1542,6 +2197,16 @@ export interface components {
         TransitionRequest: {
             to: components["schemas"]["EventStatus"];
             reason?: string | null;
+        };
+        UnitCounts: {
+            /** Format: int32 */
+            available: number;
+            /** Format: int32 */
+            inUse: number;
+            /** Format: int32 */
+            maintenance: number;
+            /** Format: int32 */
+            retired: number;
         };
         UpdateProfileRequest: {
             firstName: string;
@@ -2322,6 +2987,1105 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEquipmentCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentCategoryResponse"][];
+                };
+            };
+        };
+    };
+    CreateEquipmentCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentCategoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateEquipmentCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentCategoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteEquipmentCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEquipment: {
+        parameters: {
+            query?: {
+                category?: string;
+                q?: string;
+                active?: boolean;
+                serialized?: boolean;
+                sort?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentSummaryPagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateEquipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CheckEquipmentAvailability: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                items?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAvailabilityResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEquipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateEquipment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag from your last read of this record, for example "1234". */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteEquipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEquipmentAvailability: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                qty?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentAvailabilityResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AdjustEquipmentStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEquipmentUnits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentUnitResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddEquipmentUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentUnitInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentUnitResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateEquipmentUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentUnitUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentUnitResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEventAllocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AllocateEquipment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique value per operation (for example a UUID). Retries with the same key and body replay the first response. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationSetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAllocations: {
+        parameters: {
+            query?: {
+                equipmentId?: string;
+                from?: string;
+                to?: string;
+                status?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationCalendarItemPagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReleaseAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExtendAllocationHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMovements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedMovementResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetShortages: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortageReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

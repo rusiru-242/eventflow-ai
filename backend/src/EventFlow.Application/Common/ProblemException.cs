@@ -117,4 +117,23 @@ public static class ProblemTypes
     public const string HoldExpired = "hold-expired";
     public const string InvalidState = "invalid-state";
     public const string HoldExtensionLimit = "hold-extension-limit";
+
+    // Equipment catalogue and stock
+    public const string DuplicateSku = "duplicate-sku";
+    public const string DuplicateSerialNumber = "duplicate-serial-number";
+    public const string CategoryInUse = "category-in-use";
+    public const string EquipmentInUse = "equipment-in-use";
+    public const string EquipmentInactive = "equipment-inactive";
+    public const string EquipmentSerialized = "equipment-serialized";
+    public const string EquipmentNotSerialized = "equipment-not-serialized";
+    public const string StockBelowZero = "stock-below-zero";
+    public const string InvalidUnitStatus = "invalid-unit-status";
+
+    // Allocations and movements
+    public const string InsufficientStock = "insufficient-stock";
+    public const string WindowOutsideReservation = "window-outside-reservation";
+    public const string EquipmentOutstanding = "equipment-outstanding";
+    public const string UnitNotAvailable = "unit-not-available";
+    public const string UnitNotCheckedOut = "unit-not-checked-out";
+    public const string MovementExceedsAllocation = "movement-exceeds-allocation";
 }

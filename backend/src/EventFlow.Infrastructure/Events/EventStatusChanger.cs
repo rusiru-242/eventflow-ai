@@ -4,6 +4,7 @@ using EventFlow.Domain.Events;
 using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Resources;
 using EventFlow.Infrastructure.Venues;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,7 @@ namespace EventFlow.Infrastructure.Events;
 /// Illegal transitions throw 409 <c>invalid-transition</c>; failed guards 409 <c>transition-guard-failed</c>.
 /// </summary>
 public sealed class EventStatusChanger(
-    EventFlowDbContext db, ICurrentUserAccessor currentUser, AuditWriter audit, ReservationLedger reservations,
+    EventFlowDbContext db, ICurrentUserAccessor currentUser, AuditWriter audit, ReservationLedger reservations, AllocationLedger allocations,
     TimeProvider timeProvider)
 {
     public async Task<Event> ChangeAsync(
@@ -138,15 +139,16 @@ public sealed class EventStatusChanger(
             Outbox.Add(db, OutboxTypes.EventCancelled, new { eventId, userId, kind = "waitlist", reason }, now);
         }
 
-        // The event row is locked (FOR UPDATE) above, so the venue locks come second, as in bookings.
+        // The event row is locked (FOR UPDATE) above; then venues, then equipment rows (LockOrder).
         var venueReservations = await reservations.EndForEventAsync(
             eventId, Domain.Common.BookingStatus.Cancelled, "event_cancelled", now, actorId, ct);
+        var equipmentAllocations = await allocations.EndForEventAsync(eventId, "event_cancelled", now, actorId, ct);
 
         audit.Add(EventAuditActions.EventCancelled, EventAuditActions.EventEntity, eventId.ToString(), actorId,
             new
             {
                 registrationsCancelled = registered.Count, ticketsCancelled = tickets, waitlistCleared = waiting.Count,
-                reservationsCancelled = venueReservations.Count,
+                reservationsCancelled = venueReservations.Count, allocationsReleased = equipmentAllocations.Count,
             });
         await db.SaveChangesAsync(ct);
     }

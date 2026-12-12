@@ -78,10 +78,10 @@ public sealed class ReservationLedger(EventFlowDbContext db, AuditWriter audit)
         IReadOnlyList<Candidate> candidates, BookingStatus to, string condition, DateTime now, Guid? actorId, CancellationToken ct)
     {
         var changes = new List<ReservationChange>();
-        foreach (var venue in candidates.GroupBy(c => c.VenueId).OrderBy(g => g.Key))
+        foreach (var venueId in LockOrder.Ascending(candidates.Select(c => c.VenueId)))
         {
-            await RawSql.LockVenueAsync(db, venue.Key, ct);
-            var ids = venue.Select(c => c.Id).ToArray();
+            await RawSql.LockVenueAsync(db, venueId, ct);
+            var ids = candidates.Where(c => c.VenueId == venueId).Select(c => c.Id).ToArray();
             changes.AddRange(await RawSql.QueryAsync(db,
                 $"""
                  UPDATE venue_reservations r

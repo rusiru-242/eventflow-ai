@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Web;
 using EventFlow.Application.Common;
+using EventFlow.Infrastructure.Persistence;
 using EventFlow.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,9 @@ public sealed class AuthFixture : IAsyncLifetime
     public CapturingEmailSender Emails { get; } = new();
 
     public LogCapture Logs { get; } = new();
+
+    /// <summary>Database commands that failed with a deadlock, in every API instance of this fixture (retried ones included).</summary>
+    public DeadlockRecorder Deadlocks { get; } = new();
 
     public DatabaseApiFactory Factory { get; private set; } = null!;
 
@@ -58,6 +62,7 @@ public sealed class AuthFixture : IAsyncLifetime
         {
             services.AddSingleton<IAccountEmailSender>(Emails);
             services.AddSingleton<ILogEventSink>(Logs);
+            services.ConfigureDbContext<EventFlowDbContext>(options => options.AddInterceptors(Deadlocks));
         };
         return factory;
     }

@@ -23,7 +23,7 @@ namespace EventFlow.Infrastructure.Venues;
 /// the previous lock holder committed. Under REPEATABLE READ or SERIALIZABLE the snapshot would predate the lock and
 /// the trigger could miss a just-committed block (§4.2). The exclusion constraint makes double-booking impossible either way.
 /// </para>
-/// <para><b>Lock order:</b> event row (FOR UPDATE), then venue advisory lock(s) in ascending id order, then reservation rows.</para>
+/// <para><b>Lock order</b> (<see cref="LockOrder"/>): event row (FOR UPDATE), then venue advisory lock(s) in ascending id order, then reservation rows.</para>
 /// </summary>
 public sealed class ReservationService(
     EventFlowDbContext db, EventAccess events, VenueAccess venues, ReservationLedger ledger, AuditWriter audit,
@@ -53,7 +53,7 @@ public sealed class ReservationService(
         {
             return await db.InTransactionAsync(async c =>
             {
-                await db.Database.ExecuteSqlAsync($"SELECT 1 FROM events WHERE id = {eventId} AND deleted_at IS NULL FOR UPDATE", c);
+                await LockOrder.LockEventAsync(db, eventId, c);
                 var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, c)
                          ?? throw ProblemException.NotFound("The event does not exist.");
                 if (!ReservableStatuses.Contains(ev.Status))
@@ -67,10 +67,7 @@ public sealed class ReservationService(
                 var expiredOfEvent = await RawSql.QueryAsync(db,
                     "SELECT DISTINCT venue_id FROM venue_reservations WHERE event_id = @p0 AND status = 'Held' AND hold_expires_at <= @p1",
                     [eventId, now], r => r.GetGuid(0), c);
-                foreach (var id in expiredOfEvent.Append(venueId).Distinct().Order())
-                {
-                    await RawSql.LockVenueAsync(db, id, c);
-                }
+                await LockOrder.LockVenuesAsync(db, expiredOfEvent.Append(venueId), c);
 
                 var venue = await db.Venues.AsNoTracking().FirstOrDefaultAsync(v => v.Id == venueId, c)
                             ?? throw ProblemException.NotFound("The venue does not exist.");

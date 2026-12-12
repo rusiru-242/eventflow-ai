@@ -1,4 +1,12 @@
-import type { EventResponse, Registration, Reservation, TicketType, Venue } from '@/lib/api/types'
+import type {
+  Allocation,
+  Equipment,
+  EventResponse,
+  Registration,
+  Reservation,
+  TicketType,
+  Venue,
+} from '@/lib/api/types'
 
 /** Response bodies shaped exactly like the generated API types (no data is shown in the UI from these). */
 export function eventFixture(overrides: Partial<EventResponse> = {}): EventResponse {
@@ -107,6 +115,49 @@ export function reservationFixture(overrides: Partial<Reservation> = {}): Reserv
     currency: 'LKR',
     confirmedAt: null,
     confirmedBy: null,
+    createdAt: '2026-12-12T00:00:00Z',
+    updatedAt: '2026-12-12T00:00:00Z',
+    ...overrides,
+  }
+}
+
+export function equipmentFixture(overrides: Partial<Equipment> = {}): Equipment {
+  return {
+    id: 'q1',
+    categoryId: 'c1',
+    categoryName: 'Audio',
+    name: 'Wireless microphone',
+    sku: 'WIRELE-0A1B2C',
+    description: null,
+    unitOfMeasure: 'unit',
+    totalQuantity: 10,
+    capacity: 10,
+    dailyRate: '1500.00',
+    currency: 'LKR',
+    isSerialized: false,
+    isActive: true,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    version: '21',
+    ...overrides,
+  }
+}
+
+export function allocationFixture(overrides: Partial<Allocation> = {}): Allocation {
+  return {
+    id: 'al1',
+    eventId: 'e1',
+    equipmentId: 'q1',
+    equipmentName: 'Wireless microphone',
+    sku: 'WIRELE-0A1B2C',
+    quantity: 4,
+    from: '2027-03-01T12:00:00Z',
+    to: '2027-03-01T18:00:00Z',
+    status: 'Held',
+    holdExpiresAt: '2026-12-15T00:00:00Z',
+    confirmedAt: null,
+    confirmedBy: null,
+    cost: { amount: '6000.00', currency: 'LKR', dailyRate: '1500.00', days: 1, quantity: 4 },
     createdAt: '2026-12-12T00:00:00Z',
     updatedAt: '2026-12-12T00:00:00Z',
     ...overrides,

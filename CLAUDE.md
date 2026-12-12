@@ -77,9 +77,10 @@ docker compose up --build     # api :5000, ai-service :8000
 - Event status changes only through `EventStatusChanger` (one transaction: event + history + audit). Explicit
   transactions run inside `db.InTransactionAsync` (the retrying execution strategy needs it). Lock order: event row,
   then ticket-type row.
-- Venue writes lock in this order: event row, then venue advisory locks (`RawSql.LockVenueAsync`, ascending id),
-  then reservation rows. Venue scoping goes through `VenueAccess` (403 outside the caller's venues); bulk reservation
-  changes go through `ReservationLedger` (audit + outbox).
+- Global lock order (`LockOrder`): event row, then venue advisory locks (ascending id), then equipment rows
+  (`LockEquipmentAsync`, one ordered `FOR UPDATE`), then reservation/allocation rows. Skip levels, never go back up.
+  Venue scoping goes through `VenueAccess` (403 outside the caller's venues); bulk reservation changes go through
+  `ReservationLedger`, bulk allocation changes through `AllocationLedger` (audit + outbox).
 - Recurring work is an `IRecurringJob` registered with `AddRecurringJob` (`Jobs:<Name>:*` settings, advisory-lock
   leader election). The integration test host disables every job; tests call `JobRunner.RunOnceAsync`.
 - After an API contract change: `UPDATE_OPENAPI=1 dotnet test --filter OpenApiDocumentTests` (backend), then

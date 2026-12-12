@@ -44,6 +44,29 @@ export interface ReservationsParams extends PageParams {
   status?: BookingStatus
 }
 
+export interface EquipmentParams extends PageParams {
+  category?: string
+  /** Search in name and SKU. */
+  q?: string
+  active?: boolean
+  serialized?: boolean
+  sort?: string
+}
+
+export interface AllocationsParams extends PageParams {
+  equipmentId?: string
+  /** Give both or neither (UTC, at most 92 days apart). */
+  from?: string
+  to?: string
+  status?: BookingStatus
+}
+
+/** One line of a batch availability check: an item and the quantity wanted. */
+export interface AvailabilityItem {
+  equipmentId: string
+  quantity: number
+}
+
 /**
  * Every query key of the event, registration, ticket and check-in hooks. Keys are hierarchical, so a mutation
  * can invalidate a whole branch (`queryKeys.me.all` covers the caller's registrations, tickets and waitlist).
@@ -62,6 +85,14 @@ export interface ReservationsParams extends PageParams {
  * - block added / removed          → venues.blocks, venues.availability, venues.search of that venue
  * - reservation held / confirmed / released / extended
  *                                  → events.reservations, reservations.all, venues.availability, venues.search
+ * - equipment category changed     → equipmentCategories, equipment.listAll
+ * - equipment created / updated / deleted / stock adjusted / unit changed
+ *                                  → equipment.detail (set or removed), equipment.listAll, equipment.units,
+ *                                    equipment.availabilityAll, shortages
+ * - allocation held / confirmed / released / extended
+ *                                  → events.allocations, allocations.all, equipment.availabilityAll, shortages
+ * - movement recorded              → allocations.movements, equipment.detail of the item, equipment.units,
+ *                                    equipment.availabilityAll (a loss or damage changes capacity), shortages
  */
 export const queryKeys = {
   categories: ['event-categories'] as const,
@@ -105,6 +136,28 @@ export const queryKeys = {
     list: (params: ReservationsParams = {}) => ['reservations', 'list', params] as const,
     forEvent: (eventId: string) => ['events', 'reservations', eventId] as const,
   },
+  equipmentCategories: ['equipment-categories'] as const,
+  equipment: {
+    all: ['equipment'] as const,
+    listAll: ['equipment', 'list'] as const,
+    list: (params: EquipmentParams = {}) => ['equipment', 'list', params] as const,
+    detail: (id: string) => ['equipment', 'detail', id] as const,
+    units: (id: string) => ['equipment', 'units', id] as const,
+    /** Every availability answer (single items and batches): any allocation change can move them. */
+    availabilityAll: ['equipment', 'availability'] as const,
+    availability: (id: string, from: string, to: string, qty: number) =>
+      ['equipment', 'availability', 'item', id, from, to, qty] as const,
+    batchAvailability: (from: string, to: string, items: AvailabilityItem[]) =>
+      ['equipment', 'availability', 'batch', from, to, items] as const,
+  },
+  allocations: {
+    all: ['allocations'] as const,
+    list: (params: AllocationsParams = {}) => ['allocations', 'list', params] as const,
+    forEvent: (eventId: string) => ['events', 'allocations', eventId] as const,
+    movements: (allocationId: string) => ['allocations', 'movements', allocationId] as const,
+  },
+  shortages: (from: string, to: string) => ['resources', 'shortages', from, to] as const,
+  shortagesAll: ['resources', 'shortages'] as const,
   tickets: {
     qr: (ticketId: string) => ['tickets', 'qr', ticketId] as const,
   },

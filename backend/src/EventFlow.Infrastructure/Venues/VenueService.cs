@@ -91,7 +91,7 @@ public sealed class VenueService(
             {
                 Name = command.Name.Trim(), Slug = await FreeSlugAsync(baseSlug, ct), AddressLine1 = command.AddressLine1.Trim(),
                 City = command.City.Trim(), Country = command.Country.Trim().ToUpperInvariant(), Currency = currency,
-                TimeZone = command.TimeZone.Trim(),
+                TimeZone = command.TimeZone.Trim(), ManagerId = access.ManagerForNewVenue,
             };
             Apply(venue, command, currency);
             db.Venues.Add(venue);
