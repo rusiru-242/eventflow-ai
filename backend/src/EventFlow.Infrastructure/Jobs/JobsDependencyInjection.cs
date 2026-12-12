@@ -8,11 +8,16 @@ namespace EventFlow.Infrastructure.Jobs;
 public static class JobsDependencyInjection
 {
     /// <summary>Every recurring job by name (the integration-test host disables all of them by default).</summary>
-    public static IReadOnlyList<string> JobNames { get; } = [CleanupIdempotencyKeysJob.JobName];
+    public static IReadOnlyList<string> JobNames { get; } = [ReleaseExpiredVenueHoldsJob.JobName, CleanupIdempotencyKeysJob.JobName];
 
     /// <summary>The recurring jobs of the API. Each can be turned off with <c>Jobs:&lt;Name&gt;:Enabled=false</c>.</summary>
     public static IServiceCollection AddBackgroundJobs(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddRecurringJob<ReleaseExpiredVenueHoldsJob>(configuration, ReleaseExpiredVenueHoldsJob.JobName, o =>
+        {
+            o.Interval = TimeSpan.FromMinutes(1);
+            o.BatchSize = 500;
+        });
         services.AddRecurringJob<CleanupIdempotencyKeysJob>(configuration, CleanupIdempotencyKeysJob.JobName, o =>
         {
             o.Interval = TimeSpan.FromHours(1);

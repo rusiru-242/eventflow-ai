@@ -4,6 +4,7 @@ using EventFlow.Domain.Events;
 using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Venues;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventFlow.Infrastructure.Events;
@@ -11,11 +12,13 @@ namespace EventFlow.Infrastructure.Events;
 /// <summary>
 /// The only way an event changes status. In one transaction: locks the event row, checks the transition table and
 /// its guards, updates the event (xmin), writes <c>event_status_history</c> and an audit entry. Cancelling also
-/// cancels every active registration and ticket, clears the waitlist and writes <c>event.cancelled</c> outbox messages.
+/// cancels every active registration and ticket, clears the waitlist, cancels the venue reservation (Phase 06) and
+/// writes <c>event.cancelled</c> / <c>reservation.cancelled</c> outbox messages.
 /// Illegal transitions throw 409 <c>invalid-transition</c>; failed guards 409 <c>transition-guard-failed</c>.
 /// </summary>
 public sealed class EventStatusChanger(
-    EventFlowDbContext db, ICurrentUserAccessor currentUser, AuditWriter audit, TimeProvider timeProvider)
+    EventFlowDbContext db, ICurrentUserAccessor currentUser, AuditWriter audit, ReservationLedger reservations,
+    TimeProvider timeProvider)
 {
     public async Task<Event> ChangeAsync(
         Guid eventId, EventStatus to, TransitionActor actor, string? reason, uint? expectedVersion = null,
@@ -135,8 +138,16 @@ public sealed class EventStatusChanger(
             Outbox.Add(db, OutboxTypes.EventCancelled, new { eventId, userId, kind = "waitlist", reason }, now);
         }
 
+        // The event row is locked (FOR UPDATE) above, so the venue locks come second, as in bookings.
+        var venueReservations = await reservations.EndForEventAsync(
+            eventId, Domain.Common.BookingStatus.Cancelled, "event_cancelled", now, actorId, ct);
+
         audit.Add(EventAuditActions.EventCancelled, EventAuditActions.EventEntity, eventId.ToString(), actorId,
-            new { registrationsCancelled = registered.Count, ticketsCancelled = tickets, waitlistCleared = waiting.Count });
+            new
+            {
+                registrationsCancelled = registered.Count, ticketsCancelled = tickets, waitlistCleared = waiting.Count,
+                reservationsCancelled = venueReservations.Count,
+            });
         await db.SaveChangesAsync(ct);
     }
 }

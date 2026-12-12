@@ -130,6 +130,7 @@ app.MapAdminEndpoints();
 app.MapEventEndpoints();
 app.MapAttendanceEndpoints();
 app.MapVenueEndpoints();
+app.MapReservationEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -4,12 +4,17 @@ using EventFlow.Infrastructure.Persistence;
 
 namespace EventFlow.Infrastructure.Common;
 
-/// <summary>Outbox message types written in Phase 05 and delivered from Phase 09 (notifications).</summary>
+/// <summary>Outbox message types (Phases 05–06), delivered by the notification dispatcher (Phase 09).</summary>
 public static class OutboxTypes
 {
     public const string EventCancelled = "event.cancelled";
     public const string RegistrationCancelled = "registration.cancelled";
     public const string RegistrationPromoted = "registration.promoted";
+    public const string ReservationHeld = "reservation.held";
+    public const string ReservationConfirmed = "reservation.confirmed";
+    public const string ReservationReleased = "reservation.released";
+    public const string ReservationExpired = "reservation.expired";
+    public const string ReservationCancelled = "reservation.cancelled";
 }
 
 internal static class Outbox

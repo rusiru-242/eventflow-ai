@@ -141,3 +141,24 @@ internal sealed class VenueBlockInputValidator : AbstractValidator<VenueBlockInp
         RuleFor(x => x.To).GreaterThan(x => x.From).WithMessage("to must be after from.");
     }
 }
+
+/// <summary>A hold on <see cref="VenueId"/> for <c>[from, to)</c> (UTC). It must cover the event's dates when the event has them.</summary>
+public sealed record ReservationRequest(Guid VenueId, DateTime From, DateTime To);
+
+public sealed record ReleaseReservationRequest(string? Reason);
+
+public sealed record ExtendHoldRequest(DateTime HoldExpiresAt);
+
+internal sealed class ReservationRequestValidator : AbstractValidator<ReservationRequest>
+{
+    public ReservationRequestValidator()
+    {
+        RuleFor(x => x.VenueId).NotEmpty();
+        RuleFor(x => x.To).GreaterThan(x => x.From).WithMessage("to must be after from.");
+    }
+}
+
+internal sealed class ExtendHoldRequestValidator : AbstractValidator<ExtendHoldRequest>
+{
+    public ExtendHoldRequestValidator() => RuleFor(x => x.HoldExpiresAt).NotEmpty();
+}

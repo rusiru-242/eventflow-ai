@@ -27,6 +27,7 @@ public static class EventsDependencyInjection
 
         services.AddScoped<PlatformSettings>();
         services.AddScoped<EventAccess>();
+        services.AddScoped<ReservationLedger>();
         services.AddScoped<EventStatusChanger>();
         services.AddScoped<EventService>();
         services.AddScoped<EventCategoryService>();
@@ -48,6 +49,10 @@ public static class EventsDependencyInjection
         services.AddScoped<VenueFeatureService>();
         services.AddScoped<VenueBlockService>();
         services.AddScoped<VenueAvailabilityService>();
+        services.AddScoped<ReservationService>();
+        services.AddOptions<VenueOptions>().Bind(configuration.GetSection(VenueOptions.SectionName))
+            .Validate(o => VenueOptions.Validate(o) is null, "Venues:HoldDuration and Venues:MaxHoldDuration are invalid.")
+            .ValidateOnStart();
         return services;
     }
 }
