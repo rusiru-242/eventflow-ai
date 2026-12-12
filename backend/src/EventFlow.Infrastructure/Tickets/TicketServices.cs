@@ -1,11 +1,13 @@
 using EventFlow.Application.Authorization;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Attendance;
+using EventFlow.Domain.Common;
 using EventFlow.Domain.Events;
 using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Events;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Venues;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -43,8 +45,8 @@ public sealed class TicketQrService(EventFlowDbContext db, ICurrentUserAccessor 
 /// one person. Every scan is audited by outcome category; the payload and ticket code are never stored or logged.
 /// </summary>
 public sealed class CheckInService(
-    EventFlowDbContext db, ICurrentUserAccessor currentUser, IResourceAuthorizer authorizer, QrTicketSigner signer,
-    AuditWriter audit, IOptions<CheckInOptions> options, TimeProvider timeProvider)
+    EventFlowDbContext db, ICurrentUserAccessor currentUser, IResourceAuthorizer authorizer, VenueAccess venues,
+    QrTicketSigner signer, AuditWriter audit, IOptions<CheckInOptions> options, TimeProvider timeProvider)
 {
     public static class Outcomes
     {
@@ -61,9 +63,7 @@ public sealed class CheckInService(
         var userId = currentUser.UserId ?? throw new InvalidOperationException("No authenticated user.");
         var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, cancellationToken);
 
-        // TODO(Phase 06): checkin.perform_any lets a VenueManager scan at every event. Phase 06 links events to venues
-        // and should narrow it to events at the venues they manage (see CheckInTests.VenueManagerCanScanAnyEventForNow).
-        if (ev is null || !authorizer.CanAccess(ev.OrganizerId, Permissions.Checkin.PerformOwnEvents, Permissions.Checkin.PerformAny))
+        if (ev is null || !await MayScanAsync(ev, cancellationToken))
         {
             throw ProblemException.NotFound("The event does not exist.");
         }
@@ -153,6 +153,33 @@ public sealed class CheckInService(
             await db.SaveChangesAsync(CancellationToken.None);
             throw rejected.Problem;
         }
+    }
+
+    /// <summary>
+    /// The organizer (checkin.perform_own_events) scans at their own events. checkin.perform_any is unscoped for a
+    /// SystemAdministrator; anyone else holding it (VenueManagers) scans only at events with a Confirmed reservation at
+    /// a venue they can manage (DATABASE_DESIGN.md Q8). Everything else is 404, like an unknown event.
+    /// </summary>
+    private async Task<bool> MayScanAsync(Event ev, CancellationToken ct)
+    {
+        if (authorizer.CanAccess(ev.OrganizerId, Permissions.Checkin.PerformOwnEvents))
+        {
+            return true;
+        }
+
+        if (!currentUser.HasPermission(Permissions.Checkin.PerformAny))
+        {
+            return false;
+        }
+
+        if (venues.IsSystemAdministrator)
+        {
+            return true;
+        }
+
+        var manageable = venues.Manageable();
+        return await db.VenueReservations.AnyAsync(
+            r => r.EventId == ev.Id && r.Status == BookingStatus.Confirmed && manageable.Any(v => v.Id == r.VenueId), ct);
     }
 
     private static ScanRejectedException Rejected(
