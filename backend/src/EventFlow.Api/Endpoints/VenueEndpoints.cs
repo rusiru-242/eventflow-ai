@@ -35,6 +35,30 @@ internal static class VenueEndpoints
             .Produces<PagedResponse<VenueSummary>>()
             .ProducesValidationProblem();
 
+        venues.MapGet("/search", async (string? from, string? to, int? minCapacity, string? features, string? city, string? sort,
+                int? page, int? pageSize, VenueAvailabilityService service, CancellationToken ct) =>
+            {
+                var order = QueryParams.Sort(sort, VenueAvailabilityService.SearchSortFields, new SortRequest("capacity", false));
+                var filter = new VenueSearchQuery(RequiredUtc(from, "from"), RequiredUtc(to, "to"), MinCapacity(minCapacity),
+                    VenueRules.FeatureCodes(features), QueryParams.Search(city, "city"));
+                return TypedResults.Ok(await service.SearchAsync(filter, QueryParams.Page(page, pageSize), order, ct));
+            })
+            .RequireAuthorization(Permissions.Venues.Read)
+            .WithName("SearchVenues")
+            .WithSummary("Active venues free for the whole of [from, to) (UTC, at most 31 days): no block and no confirmed reservation or unexpired hold overlaps. minCapacity, features=CODE,CODE (all required), city. Each result has a price estimate. sort=capacity|name|hourlyRate[:asc|desc] (default capacity).")
+            .Produces<PagedResponse<VenueSearchResult>>()
+            .ProducesValidationProblem();
+
+        venues.MapGet("/{id:guid}/availability", async (Guid id, string? from, string? to, VenueAvailabilityService service,
+                CancellationToken ct) =>
+                TypedResults.Ok(await service.AvailabilityAsync(id, RequiredUtc(from, "from"), RequiredUtc(to, "to"), ct)))
+            .RequireAuthorization(Permissions.Venues.Read)
+            .WithName("GetVenueAvailability")
+            .WithSummary("Busy intervals (blocks and active reservations) overlapping [from, to), at most 92 days. Only callers who can manage the venue see reasons, events and organizers (detailed=true); others get kind and times only.")
+            .Produces<AvailabilityResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem();
+
         venues.MapGet("/{id:guid}", async (Guid id, HttpContext http, VenueService service, CancellationToken ct) =>
             {
                 var venue = await service.GetAsync(id, ct);
@@ -191,6 +215,9 @@ internal static class VenueEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
+
+    internal static DateTime RequiredUtc(string? value, string name) =>
+        QueryParams.Utc(value, name) ?? throw ProblemException.Validation(name, $"{name} is required (UTC, for example 2027-01-31T10:00:00Z).");
 
     internal static int? MinCapacity(int? value) =>
         value is < 0 or > VenueRules.MaxCapacity

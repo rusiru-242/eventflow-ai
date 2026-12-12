@@ -47,6 +47,7 @@ public static class EventsDependencyInjection
         services.AddScoped<VenueService>();
         services.AddScoped<VenueFeatureService>();
         services.AddScoped<VenueBlockService>();
+        services.AddScoped<VenueAvailabilityService>();
         return services;
     }
 }
