@@ -112,7 +112,8 @@ A locked or deleted user fails the check.
   use an any-of policy (`"events.read_own|events.read_any"`): the policy answers **403** to users with neither, and
   the service answers **404** for records the caller may not see, exactly like records that do not exist. Ticket,
   registration and waitlist ids are only ever resolved for their owner. A test lists every event, registration,
-  venue and reservation endpoint with its policy and sweeps all six roles against it.
+  venue, reservation, equipment, allocation, movement and shortage endpoint with its policy and sweeps all six roles
+  against it.
 - **Administration safety (409 Conflict):**
   - An administrator cannot remove their own SystemAdministrator role or lock themselves.
   - No change may leave zero active administrators (confirmed and not locked).
@@ -313,3 +314,21 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   reason `hold_expired`. Jobs log counts and timings, never personal data or row contents. They can be switched off
   per instance with `Jobs__<Name>__Enabled=false`.
 
+## 14. Equipment, allocations and movements
+
+- **Permissions** (DATABASE_DESIGN.md §7): `equipment.read` (Organizer, ResourceManager, Approver, Admin) to see the
+  catalogue, units and availability; `equipment.manage` (ResourceManager, Admin) to change categories, items, units
+  and stock; `allocations.read_any` (ResourceManager, Approver, Admin) for the allocation calendar, allocation
+  details and the shortage report; `allocations.confirm` (ResourceManager, Admin) to confirm, extend and release any
+  allocation; `movements.record` (ResourceManager, Admin) to record check-outs and returns. Venue managers and
+  attendees have none of them (403).
+- **Allocations** follow the event's ownership: the organizer (`events.update_own`) holds and releases allocations
+  of their own events, and another organizer gets **404** for them. A resource manager may release any allocation.
+- **Availability privacy:** any caller with `equipment.read` sees how many units are in use and when, which
+  planning needs. Only callers with `allocations.read_any` see which allocations and events use them
+  (`detailed: true`); organizers get quantities and times only. The `insufficient-stock` problem gives numbers per
+  item, never other events.
+- **Integrity:** stock is checked under the equipment row lock (see SYSTEM_ARCHITECTURE.md, Global lock order), so
+  concurrent requests cannot oversell. The movement ledger is append-only (trigger, SQLSTATE `EF003`). Stock
+  adjustments, unit changes, allocation changes and movements each write an audit row; the expiry job writes audit
+  rows with no actor. Hold requests carry an `Idempotency-Key`, so a retried request never holds twice.

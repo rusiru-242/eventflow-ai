@@ -69,15 +69,29 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `event-not-reservable` | 409 | The event is not Draft, ChangesRequested, UnderReview or Approved (`eventStatus`) |
 | `reservation-exists` | 409 | The event already has an active (Held or Confirmed) reservation; release it first (`reservationId`) |
 | `hold-expired` | 409 | Confirming or extending a hold whose `holdExpiresAt` has passed |
-| `invalid-state` | 409 | The reservation is not in a status that allows this (e.g. releasing a released one) |
+| `invalid-state` | 409 | The reservation or allocation is not in a status that allows this (e.g. releasing a released one); `allocationStatus` for allocations |
+| `duplicate-sku` | 409 | Another live equipment item uses the SKU (SKUs are stored upper-case, so the check ignores case) |
+| `duplicate-serial-number` | 409 | The item already has a unit with this serial number (exact match; other items may reuse it) |
+| `category-in-use` | 409 | Deleting an equipment category that items still use |
+| `equipment-in-use` | 409 | Deleting an item with a confirmed allocation or an unexpired hold that ends in the future (`activeAllocations`) |
+| `equipment-inactive` | 409 | Allocating an inactive item (`equipmentIds`; a deleted item is 404) |
+| `stock-below-zero` | 409 | A stock adjustment would take the stock below zero (`totalQuantity`) |
+| `invalid-unit-status` | 409 | A unit status change that cannot be made by hand (InUse comes only from movements; Retired is final) |
+| `insufficient-stock` | 409 | An item does not fit in the window; `items` lists every requested item with `requested`, `capacity`, `peakDemand`, `available`, `fits` |
+| `equipment-outstanding` | 409 | Releasing an allocation while checked-out equipment has not come back (`outstanding`) |
+| `unit-not-available` | 409 | Checking out a unit that is not Available (`unitStatus`) |
+| `unit-not-checked-out` | 409 | Returning, damaging or losing a unit that is not checked out on this allocation |
+| `movement-exceeds-allocation` | 409 | Checking out more than allocated, or returning more than is out (`allocated`, `outstanding`) |
 | `idempotency-in-flight` | 409 | See Idempotency |
 | `precondition-failed` / `precondition-required` | 412 / 428 | See Concurrency |
 | `idempotency-key-mismatch` | 422 | See Idempotency |
 | `currency-not-allowed` | 422 | A ticket price in another currency than the platform's (`currency`) |
 | `invalid-ticket` / `wrong-event` | 422 | The QR payload is forged, malformed or unknown / belongs to another event |
 | `not-a-venue-manager` | 422 | Assigning a venue to a user without the VenueManager role |
-| `window-does-not-cover-event` | 422 | The reservation window does not include the event's dates (`eventStartsAt`, `eventEndsAt`) |
-| `hold-extension-limit` | 422 | The new expiry is past `Venues:MaxHoldDuration` (14 days) after the hold was created (`maxHoldExpiresAt`) |
+| `window-does-not-cover-event` | 422 | The reservation or allocation window does not include the event's dates (`eventStartsAt`, `eventEndsAt`) |
+| `window-outside-reservation` | 422 | The allocation window is not inside the event's active venue reservation (`reservationFrom`, `reservationTo`) |
+| `equipment-serialized` / `equipment-not-serialized` | 422 | A stock adjustment on a serialized item / a unit for a non-serialized item; also changing `isSerialized` |
+| `hold-extension-limit` | 422 | The new expiry is past `Venues:MaxHoldDuration` or `Resources:MaxHoldDuration` (14 days) after the hold was created (`maxHoldExpiresAt`) |
 
 ## Anonymous endpoints (the complete list)
 
@@ -372,3 +386,160 @@ A clash names the conflicting window, so the UI can show it:
   "conflict": { "from": "2027-03-01T10:00:00Z", "to": "2027-03-01T16:00:00Z" }
 }
 ```
+
+## Equipment: `/api/v1/equipment`
+
+Equipment is read with `equipment.read` (Organizer, ResourceManager, Approver, Admin) and managed with
+`equipment.manage` (ResourceManager, Admin). A deleted item is 404.
+
+### Categories: `/api/v1/equipment-categories`
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/equipment-categories` | `equipment.read` | | **200** `[{ id, name, equipmentCount }]` | |
+| `POST /api/v1/equipment-categories` | `equipment.manage` | `{ name }` (≤ 100) | **201** | 400; 409 `duplicate-name` |
+| `PUT /api/v1/equipment-categories/{id}` | `equipment.manage` | `{ name }` | **200** | 400; 404; 409 `duplicate-name` |
+| `DELETE /api/v1/equipment-categories/{id}` | `equipment.manage` | | **204** | 404; 409 `category-in-use` |
+
+### Items
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/equipment` | `equipment.read` | `category`, `q` (name or SKU), `active`, `serialized`, `sort=name\|sku\|createdAt\|totalQuantity\|dailyRate[:asc\|desc]` (default `name`), paging | **200** page of `EquipmentSummary` | 400 |
+| `GET /api/v1/equipment/{id}` | `equipment.read` | | **200** `EquipmentResponse` + `ETag` | 404 |
+| `POST /api/v1/equipment` | `equipment.manage` | `EquipmentInput` | **201** `EquipmentResponse` | 400; 409 `duplicate-sku`; 422 `currency-not-allowed` |
+| `PUT /api/v1/equipment/{id}` | `equipment.manage` | `EquipmentInput` + `If-Match` (without `initialQuantity`) | **200** | 400; 404; 409 `duplicate-sku`; 412; 428; 422 `equipment-serialized`/`equipment-not-serialized` (changing `isSerialized`) |
+| `DELETE /api/v1/equipment/{id}` | `equipment.manage` | optional `If-Match` | **204** (soft delete; the SKU becomes free) | 404; 412; 409 `equipment-in-use` |
+| `POST /api/v1/equipment/{id}/stock-adjustments` | `equipment.manage` | `{ delta (≠ 0), reason (≤ 500) }` | **200** `{ equipment, delta, warnings }` | 400; 404; 409 `stock-below-zero`; 422 `equipment-serialized` |
+
+`EquipmentInput`: `{ categoryId, name, sku? (letters, digits, `.`, `_`, `-`; stored upper-case; left out → a
+suggestion such as `WIRELE-3FA2C1` from the name), description?, unitOfMeasure? (default `unit`), dailyRate,
+currency? (platform currency), isSerialized, isActive? (default true), initialQuantity? (create only,
+non-serialized items) }`. `EquipmentResponse` adds `id`, `categoryName`, `totalQuantity`, `capacity`,
+`units: { available, inUse, maintenance, retired }` (serialized items only), `createdAt`, `updatedAt`, `version`.
+
+**Stock and capacity.** A non-serialized item's stock is `totalQuantity`, changed only by stock adjustments
+(audited) and by losses. A serialized item's stock is its units: `totalQuantity` counts the units that are not
+Retired, and `capacity`, what can be allocated, counts the Available and InUse ones (a unit in Maintenance is
+owned but cannot be allocated). For a non-serialized item `capacity = totalQuantity`.
+
+A stock reduction may leave existing allocations short. It is allowed, and `warnings` lists the future segments
+where demand now exceeds capacity: `[{ from, to, capacity, demand, shortfall }]`. The same shortages appear in
+`GET /api/v1/resources/shortages`.
+
+### Units: `/api/v1/equipment/{id}/units`, `/api/v1/equipment-units/{id}`
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/equipment/{id}/units` | `equipment.read` | | **200** `[EquipmentUnitResponse]` by serial number | 404 |
+| `POST /api/v1/equipment/{id}/units` | `equipment.manage` | `{ serialNumber, status?: Available\|Maintenance }` | **201** | 400; 404; 409 `duplicate-serial-number`; 422 `equipment-not-serialized` |
+| `PUT /api/v1/equipment-units/{id}` | `equipment.manage` | `{ serialNumber, status }` + optional `If-Match` | **200** | 400; 404; 412; 409 `invalid-unit-status`, `duplicate-serial-number` |
+
+By hand a unit may go Available ↔ Maintenance, or from either to Retired (final). InUse is set and cleared only by
+check-out and return movements. Serial numbers are compared exactly.
+
+### Availability
+
+| Method & path | Permission | Query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/equipment/{id}/availability` | `equipment.read` | `from`, `to` (required, at most 92 days), `qty` (default 1) | **200** `EquipmentAvailabilityResponse` | 400; 404 |
+| `GET /api/v1/equipment/availability` | `equipment.read` | `from`, `to`, `items=ID:QTY,ID:QTY` (1–50 different items) | **200** `{ from, to, fits, items: [ItemAvailability] }` | 400; 404 (`equipmentIds`) |
+
+Demand counts Confirmed allocations and Held allocations whose `holdExpiresAt` is in the future. **`peakDemand` is
+the exact peak**: the highest total of allocations that overlap at the same instant inside the window, not the sum
+of everything that touches the window. Two allocations of 6 that follow each other (09:00–11:00 and 11:00–13:00)
+need 6 at most, so with a stock of 10, 4 more fit for 10:00–12:00. `available = max(0, capacity − peakDemand)`, and
+`fits` is `requested ≤ capacity − peakDemand`.
+
+`EquipmentAvailabilityResponse`: `{ equipmentId, from, to, capacity, peakDemand, available, requested, fits,
+detailed, segments: [{ from, to, quantity }], allocations: [{ from, to, quantity, status, allocationId, eventId,
+eventTitle }] }`. `segments` is the demand profile across the window. Callers with `allocations.read_any` get
+`detailed: true`; others (organizers) see quantities and times only, with `allocationId`, `eventId` and
+`eventTitle` left out.
+
+```http
+GET /api/v1/equipment/availability?from=2027-03-01T10:00:00Z&to=2027-03-01T12:00:00Z&items=0193…a1:4,0193…b2:2
+```
+
+```json
+{
+  "from": "2027-03-01T10:00:00Z", "to": "2027-03-01T12:00:00Z", "fits": false,
+  "items": [
+    { "equipmentId": "0193…a1", "name": "Wireless microphone", "requested": 4, "capacity": 10, "peakDemand": 6, "available": 4, "fits": true },
+    { "equipmentId": "0193…b2", "name": "LED par light", "requested": 2, "capacity": 8, "peakDemand": 7, "available": 1, "fits": false }
+  ]
+}
+```
+
+## Equipment allocations
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `POST /api/v1/events/{eventId}/allocations` | `events.update_own` (organizer) or `events.update_any` | `{ items: [{ equipmentId, quantity }], from, to }` + `Idempotency-Key` | **201** `AllocationSetResponse` (status `Held`) | 400; 404; 409 `insufficient-stock`, `equipment-inactive`, `event-not-reservable`; 422 `window-does-not-cover-event`, `window-outside-reservation` |
+| `GET /api/v1/events/{eventId}/allocations` | `events.read_own` (organizer), `events.read_any` or `allocations.read_any` | | **200** `[AllocationResponse]`, newest first | 404 |
+| `GET /api/v1/allocations` | `allocations.read_any` | `equipmentId`, `from`+`to` (both or neither, at most 92 days, overlapping), `status`, paging | **200** page of `AllocationCalendarItem`, ordered by time | 400 |
+| `POST /api/v1/allocations/{id}/confirm` | `allocations.confirm` | | **200** status `Confirmed` | 404; 409 `hold-expired`, `invalid-state` |
+| `POST /api/v1/allocations/{id}/release` | `events.update_own` (organizer), `events.update_any` or `allocations.confirm` | optional `{ reason }` (≤ 1000) | **200** status `Released` | 404; 409 `invalid-state`, `equipment-outstanding` |
+| `POST /api/v1/allocations/{id}/extend-hold` | `allocations.confirm` | `{ holdExpiresAt }` | **200** | 400; 404; 409 `hold-expired`, `invalid-state`; 422 `hold-extension-limit` |
+
+`AllocationResponse`: `{ id, eventId, equipmentId, equipmentName, sku, quantity, from, to, status:
+Held|Confirmed|Released, holdExpiresAt, confirmedAt, confirmedBy, cost: { amount, currency, dailyRate, days,
+quantity }, createdAt, updatedAt }`. `AllocationSetResponse`: `{ allocations, totalCost, currency }`.
+`AllocationCalendarItem` adds `eventTitle`, `organizerId` and `organizerName`.
+
+Rules:
+
+- One request allocates up to 50 different items for one window, **all or nothing**: if any item does not fit,
+  nothing is held and the `insufficient-stock` problem lists every item with its numbers.
+- The window must start in the future and last at most 31 days. If the event has dates, the window must include
+  them; if the event has an active venue reservation, the window must lie within it.
+- The event must be Draft, ChangesRequested, UnderReview or Approved. Another organizer gets 404.
+- A hold lasts `Resources:HoldDuration` (default 72 hours). A resource manager can extend it up to
+  `Resources:MaxHoldDuration` (default 14 days) after it was created, and confirm it before it expires.
+- An expired hold stops counting at once. The `ReleaseExpiredAllocationHolds` job marks it Released (outbox
+  `allocation.expired`) within about a minute; a request for the same item releases it first.
+- Cancelling or deleting the event releases its allocations (reason `event_cancelled` or `event_deleted`), even
+  with equipment still checked out; the movements stay on record.
+- **Cost estimate**: `dailyRate × days × quantity`, where `days` counts the calendar days the window touches in the
+  event's time zone. It is computed when read, from the item's current rate.
+- Every change writes an audit row and an outbox message (`allocation.held`, `.confirmed`, `.released`,
+  `.expired`); Phase 09 delivers the notifications.
+
+```json
+{
+  "type": "urn:eventflow:problems:insufficient-stock",
+  "title": "Not enough stock for every item in this window.",
+  "status": 409,
+  "items": [
+    { "equipmentId": "0193…a1", "name": "Wireless microphone", "requested": 3, "capacity": 10, "peakDemand": 2, "available": 8, "fits": true },
+    { "equipmentId": "0193…b2", "name": "LED par light", "requested": 3, "capacity": 2, "peakDemand": 0, "available": 2, "fits": false }
+  ]
+}
+```
+
+### Movements: `/api/v1/allocations/{id}/movements`
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `POST …/movements` | `movements.record` | `{ type: CheckOut\|Return\|Damaged\|Lost, quantity, equipmentUnitId?, notes? (≤ 1000) }` | **201** `{ movement, summary }` | 400; 404; 409 `invalid-state`, `movement-exceeds-allocation`, `unit-not-available`, `unit-not-checked-out` |
+| `GET …/movements` | `movements.record` or `allocations.read_any` | | **200** `{ allocationId, summary, movements }` in time order | 404 |
+
+`summary`: `{ allocated, checkedOut, returned, damaged, lost, outstanding }`, where `outstanding = checkedOut −
+returned − damaged − lost`. It stays between 0 and the allocated quantity.
+
+- **CheckOut** needs a Confirmed allocation. Return, Damaged and Lost close out what is outstanding, whatever the
+  allocation's status (equipment can come back after the event was cancelled).
+- **Serialized items** move one unit at a time (`equipmentUnitId`, `quantity: 1`): CheckOut needs an Available unit
+  and makes it InUse; Return makes it Available, Damaged puts it in Maintenance, Lost retires it.
+- **Lost** reduces stock: a non-serialized item's `totalQuantity` drops by the quantity; a serialized unit is
+  retired.
+- The ledger is append-only (a database trigger rejects updates and deletes).
+
+## Shortages: `GET /api/v1/resources/shortages`
+
+`allocations.read_any`. Query: `from`, `to` (required, at most 92 days). Answers **200** `{ from, to, items: [{
+equipmentId, name, sku, capacity, segments: [{ from, to, capacity, demand, shortfall, allocations: [{
+allocationId, eventId, eventTitle, quantity, status, from, to }] }] }] }`: every item whose Confirmed and live
+Held allocations need more than its current capacity somewhere in the window. Shortages arise when stock goes down
+after allocations were made (adjustments, damage, loss, retired units); a new allocation can never create one.
+

@@ -200,7 +200,8 @@ stateDiagram-v2
   (`pg_advisory_xact_lock(hashtextextended('eventflow:venue:' || id, 0))`, the key the triggers also take) in
   ascending venue-id order, then reservation rows. Booking, confirming, releasing, blocking, the expiry job and the
   event status changer all follow it, so they cannot deadlock each other. These transactions run at READ COMMITTED
-  so a statement sees rows committed by the transaction that held the lock before it.
+  so a statement sees rows committed by the transaction that held the lock before it. Equipment extends the order:
+  see [Global lock order](#global-lock-order).
 - A booking first releases the expired holds of the target venue and of the event's other venues, in the same
   transaction, so a slot whose hold has just expired can be taken without waiting for the job.
 - `ReservationLedger` is the one place that ends reservations in bulk (expiry, event cancel/delete). Every change
@@ -210,6 +211,85 @@ stateDiagram-v2
   the venue's time zone; the daily price wins only if strictly cheaper. The price is stored on the reservation when
   it is held.
 
+## Equipment and allocations
+
+An allocation holds a quantity of one equipment item for one event over a half-open window `[from, to)`. Unlike
+venues, an item can serve several events at once up to its capacity, so no database constraint can judge a clash:
+the API enforces stock under a row lock.
+
+### Global lock order
+
+Every transaction that touches events, venues or equipment takes its locks in this order, skipping the levels it
+does not need. `LockOrder` (`EventFlow.Infrastructure/Common/LockOrder.cs`) is the only code that takes them.
+
+| # | Lock | Taken by |
+|---|---|---|
+| 1 | Event row, `SELECT … FROM events … FOR UPDATE` | event status changes and delete, reservation and allocation requests |
+| 2 | Venue advisory locks, ascending venue id | reservations, blocks, the venue expiry job, the event status changer |
+| 3 | Equipment rows, `SELECT id FROM equipment WHERE id = ANY(…) ORDER BY id FOR UPDATE`, one statement | allocations (create, confirm, release, extend, expiry, event cascade), movements, stock adjustments, unit changes, item delete |
+| 4 | Reservation and allocation rows (`FOR UPDATE`, ascending id) | the ledgers, movements |
+
+"Ascending" is PostgreSQL's uuid order, which `LockOrder.Ascending` reproduces in C# (big-endian bytes). Locking
+all equipment rows of a request in one ordered statement means two requests for the same items in opposite orders
+queue behind each other instead of deadlocking. Because no transaction ever waits for a lower level while holding a
+higher one, no wait-for cycle can form. The integration tests check this under load: the API's execution strategy
+would silently retry a deadlock, so they count SQLSTATE 40P01 failures with a command interceptor and compare
+`pg_stat_database.deadlocks` before and after, and a deliberate deadlock proves the detectors work.
+
+An allocation request therefore locks the event, then the venues of the event's active reservation (so the
+reservation cannot be released or moved while the window is checked against it), then its equipment rows.
+Cancelling an event locks the event, its venues, then the equipment of its allocations, and ends both kinds of
+booking in the same transaction.
+
+### Allocation lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Held: POST /events/{id}/allocations (all items or none)
+    Held --> Confirmed: confirm (resource manager, before holdExpiresAt)
+    Held --> Held: extend-hold (up to Resources:MaxHoldDuration)
+    Held --> Released: release (organizer or resource manager)
+    Held --> Released: hold expired (job, or the next request for the item)
+    Confirmed --> Released: release (nothing outstanding)
+    Held --> Released: event cancelled or deleted
+    Confirmed --> Released: event cancelled or deleted
+    Released --> [*]
+```
+
+- **Demand** is Confirmed allocations plus Held allocations whose `hold_expires_at` is in the future. An expired hold
+  stops counting at once; `AllocationLedger` marks it Released later (job, or the next request for the item).
+- **Capacity** is `total_quantity` for a counted item, and the Available + InUse units for a serialized one.
+- A request fits when, for every item, `requested + peak ≤ capacity`, with the peak read after the item's row lock.
+  The lock is held until commit, so two requests for the last units cannot both pass.
+- `AllocationLedger` is the one place that ends allocations in bulk (expiry, event cancel/delete), with an audit row
+  and an outbox message (`allocation.expired`, `allocation.released`) per allocation, in the same transaction.
+- **Movements** (check-out, return, damaged, lost) are an append-only ledger per allocation. The outstanding count
+  (`checked out − returned − damaged − lost`) stays between 0 and the allocated quantity. A serialized unit's status
+  follows its movements (InUse, Available, Maintenance, Retired); a loss reduces stock.
+
+### Exact peak demand
+
+The question "how many units are in use at once during `[from, to)`" is answered exactly, not with the
+conservative sum of every allocation that touches the window. `EquipmentStock.PeakAsync` runs a sweep in SQL:
+
+1. Take the active allocations of the items that overlap the window and clip each one to it
+   (`greatest(lower(during), from)`, `least(upper(during), to)`).
+2. Turn each into two events: `+quantity` at its start, `−quantity` at its end.
+3. Add up the events at each instant (`GROUP BY equipment_id, t`), so an allocation ending at 11:00 and another
+   starting at 11:00 net out instead of counting twice (the windows are half-open).
+4. Take the running sum in time order (`sum(delta) OVER (PARTITION BY equipment_id ORDER BY t)`); the peak is its
+   maximum, or 0.
+
+This is O(n log n) in the overlapping allocations and runs in one statement for all items of a request. The same
+algorithm in C# (`PeakDemand.Profile`/`Peak`/`Shortages`, domain layer) builds the demand segments for the
+availability response and the shortage report. A shared set of cases (`tests/Shared/PeakDemandCases.cs`) runs
+against both, including cases where the exact peak is well below the conservative sum: for 6 units from 09:00 to
+11:00 and 6 from 11:00 to 13:00, the peak in 10:00–12:00 is 6, not 12.
+
+**Shortages** are segments where the peak exceeds the current capacity. A new allocation can never create one (it
+is checked first); they appear when capacity drops afterwards (stock adjustment, damage, loss, a retired unit). A
+stock reduction returns them as warnings, and `GET /resources/shortages` lists them with the allocations involved.
+
 ## Background jobs
 
 Recurring work runs inside the API process as hosted services (`RecurringJobService<TJob>`), not in a separate
@@ -218,6 +298,7 @@ worker:
 | Job | Default interval | Does |
 |---|---|---|
 | `ReleaseExpiredVenueHolds` | 1 minute | Marks Held reservations past `hold_expires_at` as Released (reason `hold_expired`), with audit and outbox `reservation.expired` |
+| `ReleaseExpiredAllocationHolds` | 1 minute | Marks Held allocations past `hold_expires_at` as Released, with audit and outbox `allocation.expired` |
 | `CleanupIdempotencyKeys` | 1 hour | Deletes `idempotency_keys` rows past their 24-hour expiry |
 
 - **One runner at a time**: each run takes `pg_try_advisory_xact_lock` on a key derived from the job name (first 8

@@ -1,0 +1,237 @@
+### EventFlow AI: equipment catalogue, availability, allocations, movements and shortages
+#
+# Same setup as auth.http: start the API, seed the demo data (`seed --demo`, Development only) and put the demo
+# password in a git-ignored http-client.private.env.json ({ "dev": { "demoPassword": "..." } }).
+# Times are UTC with a Z; windows are [from, to). Money is a string. Allocation POSTs need an Idempotency-Key.
+# resources@eventflow.test is the resource manager; organizers can read equipment and allocate for their own events.
+
+@baseUrl = http://localhost:5000
+@api = {{baseUrl}}/api/v1
+
+### Sign in as the demo organizer
+# @name organizer
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "organizer@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@organizerToken = {{organizer.response.body.$.accessToken}}
+
+### Sign in as the demo resource manager
+# @name manager
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "resources@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@managerToken = {{manager.response.body.$.accessToken}}
+
+### ---------------------------------------------------------------- Catalogue
+
+### Categories (with the number of items in each)
+# @name categories
+GET {{api}}/equipment-categories
+Authorization: Bearer {{organizerToken}}
+
+### Items, cheapest first
+GET {{api}}/equipment?sort=dailyRate:asc&pageSize=50
+Authorization: Bearer {{organizerToken}}
+
+### A new counted item; leave sku out to get a suggestion from the name
+# @name item
+POST {{api}}/equipment
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "name": "Wireless microphone",
+  "unitOfMeasure": "unit",
+  "dailyRate": "1500.00",
+  "isSerialized": false,
+  "initialQuantity": 10
+}
+
+###
+@itemId = {{item.response.body.$.id}}
+@itemVersion = {{item.response.body.$.version}}
+
+### Rename it (If-Match is the version; stock does not change here)
+PUT {{api}}/equipment/{{itemId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+If-Match: "{{itemVersion}}"
+
+{
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "name": "Handheld wireless microphone",
+  "sku": "{{item.response.body.$.sku}}",
+  "dailyRate": "1500.00",
+  "isSerialized": false
+}
+
+### A serialized item and two units
+# @name projector
+POST {{api}}/equipment
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "categoryId": "{{categories.response.body.$[0].id}}", "name": "Laser projector", "dailyRate": "12000.00", "isSerialized": true }
+
+###
+@projectorId = {{projector.response.body.$.id}}
+
+###
+# @name unit
+POST {{api}}/equipment/{{projectorId}}/units
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "serialNumber": "LP-0001" }
+
+###
+POST {{api}}/equipment/{{projectorId}}/units
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "serialNumber": "LP-0002" }
+
+### ---------------------------------------------------------------- Availability
+
+### One item: capacity, exact peak demand, what is left and the demand segments
+GET {{api}}/equipment/{{itemId}}/availability?from=2027-03-01T12:00:00Z&to=2027-03-01T18:00:00Z&qty=4
+Authorization: Bearer {{organizerToken}}
+
+### Several items at once (items=ID:QTY,ID:QTY)
+GET {{api}}/equipment/availability?from=2027-03-01T12:00:00Z&to=2027-03-01T18:00:00Z&items={{itemId}}:4,{{projectorId}}:1
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Allocations
+
+### A draft event to allocate for (no dates, so any future window up to 31 days works)
+# @name eventCategories
+GET {{api}}/event-categories
+
+###
+# @name created
+POST {{api}}/events
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Harbour Jazz Night",
+  "description": "An evening of jazz by the harbour.",
+  "categoryId": "{{eventCategories.response.body.$[0].id}}",
+  "timeZone": "Asia/Colombo",
+  "expectedAttendance": 100,
+  "visibility": "Public"
+}
+
+###
+@eventId = {{created.response.body.$.id}}
+
+### Hold both items, all or nothing (72 hours). Send again with the same key: the first response is replayed.
+# @name held
+POST {{api}}/events/{{eventId}}/allocations
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+Idempotency-Key: 2b7c9e41-5d3a-4f86-9a0e-7c1d2e3f4a51
+
+{
+  "items": [{ "equipmentId": "{{itemId}}", "quantity": 4 }, { "equipmentId": "{{projectorId}}", "quantity": 1 }],
+  "from": "2027-03-01T12:00:00Z",
+  "to": "2027-03-01T18:00:00Z"
+}
+
+###
+@micAllocation = {{held.response.body.$.allocations[0].id}}
+@projectorAllocation = {{held.response.body.$.allocations[1].id}}
+
+### Too many: 409 insufficient-stock lists every item with its numbers
+POST {{api}}/events/{{eventId}}/allocations
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+Idempotency-Key: 8e4f1a2b-3c5d-4e6f-8a9b-0c1d2e3f4a52
+
+{ "items": [{ "equipmentId": "{{itemId}}", "quantity": 7 }], "from": "2027-03-01T12:00:00Z", "to": "2027-03-01T18:00:00Z" }
+
+### The event's allocations, with cost estimates
+GET {{api}}/events/{{eventId}}/allocations
+Authorization: Bearer {{organizerToken}}
+
+### The allocation calendar (resource readers)
+GET {{api}}/allocations?from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z
+Authorization: Bearer {{managerToken}}
+
+### Extend a hold (later than now + 72 h and at most 14 days after it was created: adjust the date)
+POST {{api}}/allocations/{{projectorAllocation}}/extend-hold
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "holdExpiresAt": "2026-12-20T00:00:00Z" }
+
+### Confirm both
+POST {{api}}/allocations/{{micAllocation}}/confirm
+Authorization: Bearer {{managerToken}}
+
+###
+POST {{api}}/allocations/{{projectorAllocation}}/confirm
+Authorization: Bearer {{managerToken}}
+
+### ---------------------------------------------------------------- Movements
+
+### Check out 4 microphones
+POST {{api}}/allocations/{{micAllocation}}/movements
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "type": "CheckOut", "quantity": 4, "notes": "Loaded for the venue" }
+
+### Check out projector unit LP-0001 (serialized items move one unit at a time)
+POST {{api}}/allocations/{{projectorAllocation}}/movements
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "type": "CheckOut", "quantity": 1, "equipmentUnitId": "{{unit.response.body.$.id}}" }
+
+### Releasing now fails: 409 equipment-outstanding
+POST {{api}}/allocations/{{micAllocation}}/release
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "reason": "Plans changed" }
+
+### Three come back, one is lost (stock drops by one)
+POST {{api}}/allocations/{{micAllocation}}/movements
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "type": "Return", "quantity": 3 }
+
+###
+POST {{api}}/allocations/{{micAllocation}}/movements
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "type": "Lost", "quantity": 1, "notes": "Left at the venue" }
+
+### The ledger and its summary
+GET {{api}}/allocations/{{micAllocation}}/movements
+Authorization: Bearer {{managerToken}}
+
+### ---------------------------------------------------------------- Stock and shortages
+
+### Remove stock; future segments that are now short come back as warnings
+POST {{api}}/equipment/{{itemId}}/stock-adjustments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "delta": -6, "reason": "Damaged in storage" }
+
+### Items whose allocations need more than their capacity (at most 92 days)
+GET {{api}}/resources/shortages?from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z
+Authorization: Bearer {{managerToken}}
