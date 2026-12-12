@@ -22,7 +22,9 @@ if (SeedCommand.IsInvoked(args))
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Logging: human-readable console in Development, structured JSON everywhere else.
+// Logging: human-readable console in Development, structured JSON everywhere else. Each host owns its logger
+// (preserveStaticLogger): nothing uses the static Log.Logger, and several hosts in one process (integration tests)
+// must not write through, or dispose, each other's logger.
 builder.Services.AddSerilog((services, logger) =>
 {
     logger.ReadFrom.Configuration(builder.Configuration)
@@ -37,7 +39,7 @@ builder.Services.AddSerilog((services, logger) =>
     {
         logger.WriteTo.Console(new RenderedCompactJsonFormatter());
     }
-});
+}, preserveStaticLogger: true);
 
 // The HTTP user is the current user (registered before AddInfrastructure, which only adds a fallback).
 builder.Services.AddHttpContextAccessor();
