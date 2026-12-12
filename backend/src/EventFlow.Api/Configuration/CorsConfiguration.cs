@@ -5,9 +5,11 @@ internal static class CorsConfiguration
     public const string PolicyName = "Default";
 
     /// <summary>
-    /// Reads allowed origins from <c>Cors:AllowedOrigins</c>. Accepts either a JSON array
-    /// (appsettings) or a comma/semicolon separated string (environment variable
-    /// <c>Cors__AllowedOrigins</c>). No origins configured means no cross-origin access.
+    /// Reads allowed origins from <c>Cors:AllowedOrigins</c>: a JSON array (appsettings, or indexed environment
+    /// variables <c>Cors__AllowedOrigins__0</c>, <c>__1</c>, …) or a comma/semicolon separated string
+    /// (<c>Cors__AllowedOrigins</c>). Array entries win: when an appsettings file lists origins (Development does),
+    /// a comma-separated variable is ignored, so override them with indexed variables. appsettings.json has an
+    /// empty array, so Docker and Production can use the comma form. No origins means no cross-origin access.
     /// </summary>
     public static string[] GetAllowedOrigins(IConfiguration configuration)
     {

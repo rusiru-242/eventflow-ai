@@ -65,6 +65,20 @@ docker compose up --build     # api :5000, ai-service :8000
 - Pin Microsoft.* / ASP.NET Core NuGet packages to **10.0.x**. The latest NuGet versions target .NET 11.
 - FluentAssertions is pinned to **7.x** (Apache-2.0). v8+ has a commercial licence.
 - The frontend uses TypeScript **6.0.x** because typescript-eslint doesn't support TS 7 yet.
-- Read CORS origins from `Cors:AllowedOrigins` (JSON array, or a comma-separated env var `Cors__AllowedOrigins`).
+- Read CORS origins from `Cors:AllowedOrigins`. An appsettings array wins over a comma-separated `Cors__AllowedOrigins`:
+  Development lists origins in `appsettings.Development.json`, so override them there with indexed env vars
+  (`Cors__AllowedOrigins__0`, `__1`). The comma form only works where no appsettings array is set (Docker/Production).
 - `docker-compose.yml` passes each service only the variables it lists. Never give the AI service the whole `.env`.
+- API conventions (docs/API_DOCUMENTATION.md "Conventions"): UTC-only times with `Z`/`+00:00`; money as a 2-decimal
+  string with a currency; enums as names; paging `page`/`pageSize` (1–100) → `{items, page, pageSize, totalCount,
+  totalPages}`; allow-listed `sort=field[:asc|desc]`; domain errors as ProblemDetails `urn:eventflow:problems:<slug>`
+  (throw `ProblemException`); ETag from `xmin` + `If-Match` (428/412); `Idempotency-Key` on POSTs that must not run
+  twice (`RequireIdempotencyKey<T>()`); records you may not see answer 404, a missing permission 403.
+- Event status changes only through `EventStatusChanger` (one transaction: event + history + audit). Explicit
+  transactions run inside `db.InTransactionAsync` (the retrying execution strategy needs it). Lock order: event row,
+  then ticket-type row.
+- After an API contract change: `UPDATE_OPENAPI=1 dotnet test --filter OpenApiDocumentTests` (backend), then
+  `npm run gen:api` (frontend), and commit both `openapi/v1.json` and `src/lib/api/schema.d.ts`; CI checks both.
+- Add new feature endpoints to `EndpointPermissionTests` (`Catalog` and the route prefixes) so the role sweep covers them.
+- The API needs `Qr:SigningKey` (≥ 32 bytes) as well as the Jwt settings: `scripts/dev/set-dev-secrets.ps1` creates both.
 - Record architecture decisions in `docs/adr/NNNN-title.md`. Update `docs/PROJECT_PROGRESS.md` at the end of each phase.

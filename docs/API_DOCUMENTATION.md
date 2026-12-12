@@ -1,29 +1,73 @@
 # EventFlow AI — API Documentation
 
 Endpoints, versioning, error format and authentication. Swagger UI is at `/swagger` (Development, or with
-`Swagger__Enabled=true`); use **Authorize** with `Bearer <accessToken>`. A ready-made request collection is in
-[`backend/src/EventFlow.Api/requests/auth.http`](../backend/src/EventFlow.Api/requests/auth.http).
+`Swagger__Enabled=true`); use **Authorize** with `Bearer <accessToken>`. Ready-made request collections are in
+[`backend/src/EventFlow.Api/requests/`](../backend/src/EventFlow.Api/requests/) (`auth.http`, `events.http`).
 
-Feature endpoints (events, venues, …) are added from Phase 05 onward.
+The OpenAPI document is committed as
+[`backend/src/EventFlow.Api/openapi/v1.json`](../backend/src/EventFlow.Api/openapi/v1.json). A backend test fails
+when it differs from the running API (`UPDATE_OPENAPI=1 dotnet test --filter OpenApiDocumentTests` rewrites it).
+The web app generates its types from it (`npm run gen:api` in `frontend/`); CI fails when they are stale.
 
 ## Conventions
 
 | Topic | Rule |
 |---|---|
 | Base path | `/api/v1/...` (URL-segment versioning). Health checks are unversioned |
-| Format | JSON, camelCase. Dates are ISO-8601 with offset (`2026-12-12T08:30:00+00:00`) |
+| Format | JSON, camelCase. Enums are their names (`"Published"`), never numbers |
+| Times | **UTC only**, ISO-8601 with an explicit `Z` or `+00:00` (`2027-03-01T09:30:00Z`). Input without an offset or with another offset is rejected with 400 `bad-request`; it is never guessed. Responses always end in `Z`. Events also carry their IANA `timeZone` (e.g. `Asia/Colombo`) for display |
+| Money | A **string** with up to two decimals in requests (`"1500"`, `"1500.50"`) and exactly two in responses (`"1500.00"`), next to an ISO 4217 `currency`. Never a JSON number (no floating point). Ticket prices are in the platform currency, `system_settings.currency.default` (LKR) |
+| Paging | `?page=1&pageSize=20`: `page` ≥ 1, `pageSize` 1–100 (default 20). Response `{ items, page, pageSize, totalCount, totalPages }`. Out of range → 400 |
+| Sorting | `?sort=field` or `?sort=field:asc` or `:desc`, from an allow-list per endpoint (listed below). Anything else → 400 |
 | Authentication | `Authorization: Bearer <accessToken>` on every endpoint except the anonymous allow-list below |
-| Errors | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails (`application/problem+json`). `type` is `urn:eventflow:problems:<slug>`. Validation errors (400) carry `errors: { "<camelCaseField>": ["message"] }` |
+| Errors | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails (`application/problem+json`). `type` is `urn:eventflow:problems:<slug>`. Validation errors (400) carry `errors: { "<camelCaseField>": ["message"] }`. Domain errors may add fields (for example `waitlistAvailable`, `allowed`, `problems`, `checkedInAt`) |
+| Concurrency | Records you can edit return a strong `ETag: "<version>"` (also `version` in the body). Send it back as `If-Match`: missing → **428** `precondition-required`, stale or weak → **412** `precondition-failed` |
+| Idempotency | `POST …/registrations` and `POST …/waitlist` require `Idempotency-Key` (1–100 printable ASCII characters, a UUID per operation). Keys are per user and kept 24 h. Same key and same request → the stored response is replayed with `Idempotent-Replayed: true` (also stored 4xx answers such as `sold-out`). Same key, different request → **422** `idempotency-key-mismatch`. Same key while the first request runs → **409** `idempotency-in-flight`. A 5xx releases the key |
+| Ownership | A record you are not allowed to see answers **404**, the same as one that does not exist, so ids of other people's events, tickets or registrations cannot be probed. **403** means you lack the permission for the endpoint itself |
 | Rate limits | 429 `rate-limited` with `Retry-After` (seconds); see [SECURITY.md §5](SECURITY.md#5-abuse-protection) |
+
+CORS exposes `ETag`, `Location` and `Idempotent-Replayed` to the web app.
 
 Common status codes: **401** without a valid access token (missing, expired, or revoked through the security
 stamp). **403** when signed in without the required permission. **409** for a business-rule conflict.
 
+### Problem types
+
+| Slug | Status | When |
+|---|---|---|
+| `bad-request` | 400 | The body or a query value could not be read (malformed JSON, non-UTC time, unknown enum name); `detail` says which |
+| `validation` | 400 | Field rules (`errors`) |
+| `idempotency-key-required` | 400 | Missing or malformed `Idempotency-Key` |
+| `forbidden` | 403 | Signed in and allowed to see the event, but not to make this change (e.g. cancel without `events.cancel_own`) |
+| `not-found` | 404 | Does not exist, or is not yours |
+| `invalid-transition` | 409 | The status change is not in the table (`allowed` lists the valid targets) |
+| `transition-not-available` | 409 | The transition exists but is run by a later phase (planning, approval) |
+| `transition-guard-failed` | 409 | The event is not ready (`problems` lists why: dates, visibility, ticket types, not ended yet) |
+| `not-editable` | 409 | A field or ticket type that cannot change in the current status (`fields`, `editable`, `eventStatus`) |
+| `duplicate-name` | 409 | Category or ticket-type name already used |
+| `capacity-below-sold` | 409 | Capacity lower than the seats sold (`sold`) |
+| `ticket-type-in-use` | 409 | Deleting a ticket type with sales, registrations or waitlist entries |
+| `already-registered` / `already-waitlisted` | 409 | One active registration / waiting entry per user and event |
+| `sold-out` | 409 | No seat left; `waitlistAvailable: true` |
+| `sales-closed` | 409 | Outside the ticket type's sales window |
+| `registration-closed` | 409 | The event has ended |
+| `waitlist-not-available` | 409 | Seats are still available: register instead |
+| `own-event` | 409 | Organizers cannot register for (or wait for) their own event |
+| `not-cancellable` | 409 | Already cancelled, the event has started, the ticket was used, or the waitlist entry was promoted |
+| `ticket-not-valid` | 409 | The ticket or its registration was cancelled |
+| `check-in-window-closed` | 409 | Outside the check-in window, or the event is not Published |
+| `duplicate-check-in` | 409 | Already checked in (`checkedInAt` is the first check-in) |
+| `idempotency-in-flight` | 409 | See Idempotency |
+| `precondition-failed` / `precondition-required` | 412 / 428 | See Concurrency |
+| `idempotency-key-mismatch` | 422 | See Idempotency |
+| `currency-not-allowed` | 422 | A ticket price in another currency than the platform's (`currency`) |
+| `invalid-ticket` / `wrong-event` | 422 | The QR payload is forged, malformed or unknown / belongs to another event |
+
 ## Anonymous endpoints (the complete list)
 
 `GET /health`, `/health/live`, `/health/ready` · `GET /api/v1/ping` · Swagger · `POST /api/v1/auth/register`,
-`/login`, `/refresh`, `/confirm-email`, `/forgot-password`, `/reset-password`. Everything else requires a signed-in
-user. A test enumerates every endpoint and fails if anything else is anonymous.
+`/login`, `/refresh`, `/confirm-email`, `/forgot-password`, `/reset-password` · `GET /api/v1/event-categories` ·
+`GET /api/v1/events/public` · `GET /api/v1/events/public/{slug}`. Everything else requires a signed-in user. A test enumerates every endpoint and fails if anything else is anonymous.
 
 ## Auth: `/api/v1/auth`
 
@@ -93,3 +137,100 @@ All need the stated permission (SystemAdministrator has both by default); otherw
 
 Roles are the six system roles from [DATABASE_DESIGN.md §7](DATABASE_DESIGN.md). They cannot be created, renamed or
 deleted through the API.
+
+## Event categories: `/api/v1/event-categories`
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /event-categories?includeInactive=` | anonymous | | **200** `[{ id, name, slug, isActive }]`, active only (inactive too with `includeInactive=true` for `event_categories.manage`) | |
+| `POST /event-categories` | `event_categories.manage` | `{ name, slug?, isActive? }` (slug defaults from the name) | **201** | 400; 409 `duplicate-name` |
+| `PUT /event-categories/{id}` | `event_categories.manage` | `{ name, slug?, isActive? }` | **200** | 400; 404; 409 |
+
+Deactivating a category keeps it on existing events; new events and edits cannot pick it.
+
+## Events: `/api/v1/events`
+
+`EventResponse`: `{ id, title, slug, description, status, category: { id, name, slug }, organizerId, startsAt,
+endsAt, timeZone, expectedAttendance, visibility, publishedAt, cancelledAt, cancellationReason, createdAt,
+updatedAt, availableTransitions: [EventStatus], version }`. `availableTransitions` lists the transitions this
+caller can run now through `POST /transitions`.
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `POST /events` | `events.create` | `EventInput`: `{ title, description?, categoryId, timeZone? (IANA, default UTC), expectedAttendance?, visibility? (default Private), startsAt?, endsAt? }` (both dates or neither, end after start) | **201** Draft, `ETag`; the slug is made from the title and made unique (`-2`, `-3`, …) among live events | 400 |
+| `GET /events/mine` | `events.read_own` | `status`, `sort` = `updatedAt` (default `:desc`), `createdAt`, `startsAt`, `title`; paging | **200** page of `{ id, title, slug, status, category, startsAt, endsAt, timeZone, visibility, updatedAt }` | 400 |
+| `GET /events/{id}` | `events.read_own` (organizer) or `events.read_any` | | **200** `EventResponse`, `ETag` | 404 |
+| `PUT /events/{id}` | `events.update_own` (organizer) or `events.update_any` | `EventInput` (replaces every field) + `If-Match` | **200**, new `ETag` | 400; 404; 409 `not-editable`; 412; 428 |
+| `DELETE /events/{id}` | as PUT | `If-Match` optional | **204** soft delete | 404; 409 `not-editable` (only Draft; cancel the others); 412 |
+| `POST /events/{id}/transitions` | see below | `{ to, reason? }`, `If-Match` optional | **200** `EventResponse` | 403; 404; 409 `invalid-transition`, `transition-not-available`, `transition-guard-failed`; 412 |
+| `GET /events/{id}/history` | as GET | | **200** `[{ fromStatus, toStatus, changedBy, reason, changedAt }]`, oldest first (creation is the first entry) | 404 |
+
+Editable fields by status: Draft and ChangesRequested: all. Scheduled and Published: `description` and
+`visibility`. Every other status: none. A PUT that changes anything else answers 409 `not-editable` with the
+`fields` it refused.
+
+Transitions available through the API in this phase (the full table is in
+[SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md#event-lifecycle)):
+
+| From → to | Permission | Guard |
+|---|---|---|
+| Draft → Cancelled | `events.cancel_own` (organizer) or `events.update_any` | |
+| Scheduled → Published | `events.publish_own` (organizer) or `events.update_any` | dates set, visibility set, at least one ticket type whose sales end no later than the event |
+| Scheduled → Cancelled | as Draft → Cancelled | |
+| Published → Cancelled | as Draft → Cancelled | cancels every registration and ticket, clears the waitlist, queues `event.cancelled` for each affected user |
+| Published → Completed | as Scheduled → Published | the event has ended |
+
+### Ticket types: `/api/v1/events/{eventId}/ticket-types`
+
+`TicketTypeResponse`: `{ id, eventId, name, price, currency, capacity, sold, remaining, salesStartsAt, salesEndsAt, version }`.
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /` and `GET /{id}` | as `GET /events/{id}` | | **200** (`GET /{id}` with `ETag`) | 404 |
+| `POST /` | as `PUT /events/{id}` | `{ name, price, currency?, capacity, salesStartsAt?, salesEndsAt? }` | **201** | 400 (sales must end by the event's end); 404; 409 `not-editable`, `duplicate-name`; 422 `currency-not-allowed` |
+| `PUT /{id}` | as `PUT /events/{id}` | same + `If-Match` | **200** | 404; 409 `not-editable`, `capacity-below-sold`; 412; 428 |
+| `DELETE /{id}` | as `PUT /events/{id}` | | **204** | 404; 409 `not-editable`, `ticket-type-in-use` |
+
+Ticket types can be created, edited and deleted while the event is Draft, ChangesRequested, Approved or
+Scheduled. Once Published, only a **higher capacity** or a **later (or open) end of sales** is accepted; nothing
+can be added or deleted. Capacity never drops below `sold`.
+
+## Public events (anonymous)
+
+| Method & path | Query | Success | Errors |
+|---|---|---|---|
+| `GET /api/v1/events/public` | `q` (title/description), `category` (slug), `from`, `to` (UTC; events overlapping the range), `sort` = `startsAt`, `startsAt:desc` (default asc), paging | **200** page of `{ id, title, slug, description, category, startsAt, endsAt, timeZone }`: Published and Public only | 400 |
+| `GET /api/v1/events/public/{slug}` | | **200** `{ …, visibility, ticketTypes: [{ id, name, price, currency, remaining, salesStartsAt, salesEndsAt, salesOpen, soldOut }] }`. Published events only; Private ones are reachable by their link but not listed | 404 |
+
+No organizer ids, sold counts or internal fields are returned.
+
+## Registrations, waitlist and tickets
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `POST /api/v1/events/{eventId}/registrations` | `registrations.create` | `{ ticketTypeId }` + `Idempotency-Key` | **201** `RegistrationResponse` (with `ticketId`) | 404 (event not Published, or ticket type of another event); 409 `already-registered`, `sold-out`, `sales-closed`, `registration-closed`, `own-event` |
+| `DELETE /api/v1/registrations/{id}` | `registrations.manage_own` (yours only) | | **204**: registration and ticket cancelled, seat freed and given to the next person waiting | 404; 409 `not-cancellable` (event started, already cancelled, ticket used) |
+| `POST /api/v1/events/{eventId}/waitlist` | `registrations.create` | `{ ticketTypeId }` + `Idempotency-Key` | **201** `{ id, event, ticketTypeId, ticketTypeName, position, joinedAt, promotedAt }` | 404; 409 `waitlist-not-available`, `already-waitlisted`, `already-registered`, `sales-closed`, `own-event` |
+| `DELETE /api/v1/waitlist/{id}` | `registrations.manage_own` (yours only) | | **204** (deleted, audited) | 404; 409 `not-cancellable` (already promoted) |
+| `GET /api/v1/me/registrations` | `registrations.manage_own` | paging | **200** page of `RegistrationResponse`, newest first | 400 |
+| `GET /api/v1/me/tickets` | `registrations.manage_own` | paging | **200** page of `{ id, registrationId, event, ticketTypeName, status, issuedAt }` (never the code) | 400 |
+| `GET /api/v1/me/waitlist` | `registrations.manage_own` | paging | **200** page of waitlist entries, promoted ones with `promotedAt` | 400 |
+| `GET /api/v1/tickets/{id}/qr` | `registrations.manage_own` (ticket owner only) | | **200** `{ ticketId, eventId, status, payload }`, `Cache-Control: no-store`; render `payload` as a QR code | 404; 409 `ticket-not-valid` (cancelled) |
+
+`RegistrationResponse`: `{ id, event: { id, title, slug, startsAt, endsAt, timeZone }, ticketTypeId,
+ticketTypeName, status, registeredAt, cancelledAt, ticketId, ticketStatus }`.
+
+Promotion: when a seat is freed, the first waiting user (lowest `position`) who is not already registered gets a
+registration and ticket in the same transaction; their entry gets `promotedAt` and an outbox message
+`registration.promoted` is queued (a later phase sends the notifications).
+
+## Attendees and check-in
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/events/{eventId}/attendees` | `attendees.read_own_events` (organizer) or `attendees.read_any` | `q` (name or e-mail), `status` (`Registered`/`Cancelled`), paging | **200** page of `{ registrationId, userId, firstName, lastName, email, ticketTypeId, ticketTypeName, status, registeredAt, cancelledAt, ticketStatus, checkedInAt }` | 400; 404 |
+| `POST /api/v1/checkins/scan` | `checkin.perform_own_events` (organizer) or `checkin.perform_any` | `{ eventId, payload, deviceInfo? }` | **200** `{ ticketId, displayName, ticketTypeName, checkedInAt }` | 404 (event); 409 `ticket-not-valid`, `check-in-window-closed`, `duplicate-check-in`; 422 `invalid-ticket`, `wrong-event` |
+
+The check-in window opens `CheckIn:OpensMinutesBeforeStart` (default 120) minutes before the start and closes
+`CheckIn:ClosesMinutesAfterEnd` (default 0) minutes after the end. `checkin.perform_any` (VenueManager,
+SystemAdministrator) currently covers every event; Phase 06 narrows it to the manager's venues.
