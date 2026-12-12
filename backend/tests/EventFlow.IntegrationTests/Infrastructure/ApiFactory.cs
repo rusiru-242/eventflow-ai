@@ -46,6 +46,12 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
         builder.UseSetting("RateLimiting:Auth:ForgotPasswordPerMinute", "10000");
         builder.UseSetting("RateLimiting:Auth:RefreshPerMinute", "10000");
 
+        // Background jobs never run on their own in tests; a test enables one through Settings or runs it directly.
+        foreach (var job in EventFlow.Infrastructure.Jobs.JobsDependencyInjection.JobNames)
+        {
+            builder.UseSetting($"Jobs:{job}:Enabled", "false");
+        }
+
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);
