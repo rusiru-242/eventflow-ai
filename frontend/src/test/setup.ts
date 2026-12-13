@@ -10,6 +10,17 @@ import { server } from '@/test/msw-server'
 // No test opens a real hub connection: the live notifications client gets the fake (see fake-signalr.ts).
 vi.mock('@microsoft/signalr', () => import('@/test/fake-signalr'))
 
+// jsdom has no ResizeObserver; Radix (Switch) measures itself with it.
+if (!('ResizeObserver' in globalThis)) {
+  Object.assign(globalThis, {
+    ResizeObserver: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  })
+}
+
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' })
   // Routes are lazy chunks. Loading them up front lets tests render pages synchronously, as users see them
