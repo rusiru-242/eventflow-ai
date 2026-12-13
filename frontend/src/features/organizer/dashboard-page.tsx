@@ -1,7 +1,8 @@
 import { AlertTriangle, CalendarDays, CalendarPlus, ClipboardList, Ticket, UserCheck } from 'lucide-react'
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import { Can } from '@/components/can'
+import { EventsByStatusChart, RegistrationsChart } from '@/components/charts/lazy'
 import { PageHeader } from '@/components/page-header'
 import { Section } from '@/components/section'
 import { StatCard } from '@/components/stat-card'
@@ -12,14 +13,6 @@ import { useOrganizerDashboard } from '@/features/organizer/api'
 import type { PendingAction } from '@/lib/api/types'
 import { eventWhen, relativeTime } from '@/lib/dates'
 import { usePageMeta } from '@/lib/seo'
-
-// Recharts is large: it loads only when the dashboard has something to chart.
-const EventsByStatusChart = lazy(() =>
-  import('@/features/organizer/dashboard-charts').then((m) => ({ default: m.EventsByStatusChart })),
-)
-const RegistrationsChart = lazy(() =>
-  import('@/features/organizer/dashboard-charts').then((m) => ({ default: m.RegistrationsChart })),
-)
 
 const ACTION_LABELS: Record<string, string> = {
   'hold-expiring': 'Hold expiring',
