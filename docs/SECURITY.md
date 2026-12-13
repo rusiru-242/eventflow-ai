@@ -117,7 +117,8 @@ A locked or deleted user fails the check.
 - **Administration safety (409 Conflict):**
   - An administrator cannot remove their own SystemAdministrator role or lock themselves.
   - No change may leave zero active administrators (confirmed and not locked).
-  - The SystemAdministrator role must keep `users.manage` and `roles.manage`.
+  - The SystemAdministrator role's permissions cannot be reduced (409). Other system roles can be edited, only with a
+    reason, which is audited.
   - System roles cannot be renamed or deleted, and no endpoint does either.
   - Administrative changes are serialised with a PostgreSQL advisory lock, so two administrators cannot demote each
     other at the same time.
@@ -402,4 +403,18 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - AI endpoints other than planning requests answer 501. Authorization runs first, so 401 and 403 behave as they
   will once the agents exist. No agent can change data.
 - Notification preferences list and accept only the types that apply to the caller's permissions.
+
+## 18. Staff administration
+
+- **Staff accounts.** `POST /users` never takes or sets a password. The account is unconfirmed; the person confirms the
+  address with the e-mailed link and then sets a password through forgot-password, so the administrator never knows a
+  credential. Without a configured e-mail sender the request answers 503 and nothing is created.
+- **Permission editing.** The SystemAdministrator role cannot be reduced, and every other change needs a reason. Members'
+  access tokens stop working within 60 s and their next refresh carries the new set.
+- **Audit log access** needs `audit.read`. Entries hold no passwords, tokens or keys. The CSV export needs a date range
+  (at most `Audit:MaxExportDays`), is streamed, neutralizes spreadsheet formulas, is rate limited per IP and is itself
+  audited with its filters. The file contains IP addresses and actor names: treat a downloaded export as sensitive.
+- **System health and overview** return counts, job names, timings and the app version: no configuration values,
+  connection strings, host names or message contents. Each overview section needs its own permission.
+- **The web app hides** pages and actions a role cannot use; the API checks every request regardless.
 

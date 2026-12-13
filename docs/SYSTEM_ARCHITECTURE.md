@@ -370,6 +370,14 @@ worker:
   the rows (`FOR UPDATE SKIP LOCKED`). It is also an `ITriggeredJob`: `OutboxKickInterceptor` wakes it in the same
   process when a transaction that wrote outbox rows commits (a rolled-back one sends nothing).
 
+## System health
+
+`GET /admin/system-health` answers from the instance that receives it. `JobStatusRegistry` keeps, in memory, each
+recurring job's last start, finish, outcome and item count, so a restart clears it and several instances each report
+their own runs (the response says so). Outbox pending and dead-letter counts and the database check come from the
+shared database, so they are the same everywhere. It exposes no configuration or connection details. Persisting job
+runs would need a table and is not done.
+
 ## Outbox dispatcher
 
 Business transactions write `outbox_messages` rows next to their own changes (Phases 05–08). The dispatcher turns them
@@ -406,5 +414,6 @@ Handler map (`OutboxRouter`):
 | `approval.requested`, `approval.reminder` | users with the request's required role, never the organizer | `/admin/approvals` |
 | `approval.decided` | the event's organizer | `/organizer/events/{id}/approvals` |
 | `event.scheduled` | the event's organizer | `/organizer/events/{id}` |
+| `resource.shortage_detected` | users with `allocations.confirm`, and each affected event's organizer who did not get that note | `/admin/resources/shortages`; organizers: their event |
 | `notification.email` | (sends one e-mail) | |
 

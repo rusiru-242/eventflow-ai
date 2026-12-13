@@ -86,6 +86,22 @@ textarea, tooltip. Change them only to fix a bug or apply tokens; build product 
 - **Charts** use Recharts, loaded lazily with the dashboard (`charts` chunk in `vite.config.ts`). Each chart has a
   text equivalent and uses theme tokens.
 
+### Staff portal patterns (`src/features/admin/`)
+
+- **Permissions shape the screen.** Navigation, pages and actions are filtered by the caller's permissions, and each
+  role lands on its own start page (`homePath`). Overview cards appear only for the sections the API returns.
+- **Booking calendar** (`booking-calendar.tsx`, grid logic in `calendar-model.ts`): week and month views in the venue's
+  time zone. Held, Confirmed and Blocked differ by colour, icon **and** text; a hold shows its time to expiry. Selecting
+  an entry offers Confirm / Extend / Release. Holds outside the visible period are listed under the calendar so none is
+  missed.
+- **Permission matrix** (`roles-page.tsx`): a table with permissions grouped by module and one column per role. Edits
+  are collected, saved together with a required reason, and can be discarded. The SystemAdministrator column is read-only.
+- **Condition builder** (`condition-builder.tsx`, `rules.ts`): field / operator / value rows combined with all or any,
+  with operators limited to the field's type, and a JSON preview of exactly what is sent. The API validates it again.
+- **Decisions.** Approve, request changes, reject and override use a dialog; a comment or reason is required where the
+  API requires it, and override states its effect first.
+- **Audit diff** (`change-table.tsx`): changes as field, before and after, never raw JSON only.
+
 ## 4. Status mapping
 
 `src/lib/statuses.ts` maps every backend status enum value to a tone. A unit test reads the enums in
