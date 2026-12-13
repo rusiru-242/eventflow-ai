@@ -48,17 +48,17 @@ lives in Zustand (the access token, in memory only; the theme). Forms use React 
 
 | Area | Path | Who | Built in |
 |---|---|---|---|
-| Public site | `/`, `/events`, `/events/:slug`, `/features`, `/about`, `/contact` | Everyone | Phase 09 (home page live) |
+| Public site | `/`, `/events`, `/events/:slug`, `/features`, `/about`, `/contact` | Everyone | Phase 09 |
 | Authentication | `/login`, `/register`, `/register/check-email`, `/confirm-email`, `/forgot-password`, `/reset-password` | Everyone | Phase 03 |
-| Attendee portal | `/app/...` | Any signed-in user | Phase 09 |
+| Attendee portal | `/app/...` | Any signed-in user | Phase 09 (dashboard, discover, registrations, tickets, notifications, profile) |
 | Organizer portal | `/organizer/...` | `events.create` or `events.read_own` | Phase 10 (AI pages 13–17) |
 | Admin portal | `/admin/...` | Any staff permission; each page needs its own | Phase 11 |
 | Account | `/me` | Any signed-in user | Phase 03 |
 
 The three portals, their pages and the permission each page needs are data in `src/app/navigation.ts`. The same
 data builds the routes, the sidebar, the portal switcher and the breadcrumbs, so a page cannot appear in the
-navigation without its guard. Pages that later phases build show a "This page is built in Phase NN" placeholder,
-never sample data.
+navigation without its guard. A built page is mapped in `PORTAL_PAGES` (`src/app/route-modules.ts`); pages that
+later phases build show a "This page is built in Phase NN" placeholder, never sample data.
 
 Guards (UI convenience only; the API enforces every permission):
 
@@ -71,8 +71,9 @@ staff → `/admin`, organizer → `/organizer`, everyone else → `/app`.
 
 ### Code splitting
 
-Every page and layout is a lazy chunk (`src/app/lazy-page.ts`); vendors are split into `react`, `radix`, `forms`
-and `vendor` chunks. After a successful sign-in the portal chunks are prefetched. No chunk may exceed 500 kB
+Every page and layout is a lazy chunk (`src/app/lazy-page.ts`); vendors are split into `react`, `radix`, `forms`,
+`signalr`, `qrcode` and `vendor` chunks (`signalr` loads with the portal layout, `qrcode` with the ticket page; neither
+is in `index.html`). After a successful sign-in the portal chunks are prefetched. No chunk may exceed 500 kB
 (Vite's warning limit). `/dev/ui` is imported only under `import.meta.env.DEV`, so production builds leave it out.
 
 ### Security in the browser
@@ -80,6 +81,16 @@ and `vendor` chunks. After a successful sign-in the portal chunks are prefetched
 The production build ships a strict Content Security Policy and the host must send the matching headers
 ([SECURITY.md §10](SECURITY.md#10-content-security-policy-and-security-headers)). The access token stays in memory,
 and the refresh token is an HttpOnly cookie the browser script cannot read.
+
+### Live notifications
+
+`LiveNotifications` (mounted by the portal layout) opens one SignalR connection to `/hubs/notifications` for the
+signed-in user (`@microsoft/signalr`, WebSockets with Server-Sent Events as the fallback; long polling is off). The
+access token is sent by `accessTokenFactory`, which refreshes it first when it expires within 30 seconds. Reconnects
+wait 0, 2, 5, 10, 20 and then 30 seconds (with up to 20 % jitter) and never give up; the first start retries the same
+way. `notificationCreated` invalidates the notifications, dashboard and `me` queries and shows a toast;
+`unreadCountChanged` writes the bell's count into the query cache. Without a connection the bell still works from
+the REST endpoints, it just updates on the next refetch.
 
 ## Event lifecycle
 
@@ -338,6 +349,8 @@ worker:
 | `ReleaseExpiredVenueHolds` | 1 minute | Marks Held reservations past `hold_expires_at` as Released (reason `hold_expired`), with audit and outbox `reservation.expired` |
 | `ReleaseExpiredAllocationHolds` | 1 minute | Marks Held allocations past `hold_expires_at` as Released, with audit and outbox `allocation.expired` |
 | `CleanupIdempotencyKeys` | 1 hour | Deletes `idempotency_keys` rows past their 24-hour expiry |
+| `OutboxDispatcher` | 30 seconds (a fallback poll: it is woken as soon as outbox rows commit) | Delivers outbox messages: in-app notifications, then e-mail (see Outbox dispatcher) |
+| `CleanupProcessedOutbox` | 1 hour | Deletes processed outbox rows older than `Notifications:OutboxRetention` (30 days, at least 7) |
 | `ApprovalReminders` | 15 minutes | Writes an `approval.reminder` outbox message for each Pending approval request waiting longer than `Approvals:ReminderAfter` (24 h) since it was requested or last reminded |
 
 - **One runner at a time**: each run takes `pg_try_advisory_xact_lock` on a key derived from the job name (first 8
@@ -348,8 +361,50 @@ worker:
 - **Failure**: an exception is logged and the next tick runs again; the hosted service never stops the API.
 - **Configuration**: `Jobs:<Name>:Enabled`, `Interval`, `InitialDelay` (default 15 s), `BatchSize`,
   `MaxBatchesPerRun`, validated at start-up. `appsettings.json` enables every job; `appsettings.Development.json`
-  disables them all (a local API would otherwise keep the Neon dev database awake), and an environment variable such
+  disables them all except `OutboxDispatcher`, which polls every 10 minutes there and otherwise runs only when woken
+(a local API would otherwise keep the Neon dev database awake), and an environment variable such
   as `Jobs__ReleaseExpiredVenueHolds__Enabled=true` turns one on. At start-up the API logs
   `Recurring jobs enabled: <names>` (or `none`). Integration tests disable the jobs and run them explicitly.
 - Each run logs the job name, batches, rows processed and elapsed time, never row contents.
+- `OutboxDispatcher` is an `IConcurrentJob`: it takes no cluster-wide lock, so every instance runs it and they share
+  the rows (`FOR UPDATE SKIP LOCKED`). It is also an `ITriggeredJob`: `OutboxKickInterceptor` wakes it in the same
+  process when a transaction that wrote outbox rows commits (a rolled-back one sends nothing).
+
+## Outbox dispatcher
+
+Business transactions write `outbox_messages` rows next to their own changes (Phases 05–08). The dispatcher turns them
+into notifications. Each batch (`BatchSize` 100) runs in one transaction:
+
+1. Claim due messages (`processed_at IS NULL AND next_attempt_at <= now AND attempts < MaxAttempts`, oldest first)
+   with `FOR UPDATE SKIP LOCKED`, so two instances never take the same row.
+2. Per message, under a savepoint: `OutboxRouter` finds the recipients and the text; the user's preferences
+   (channel × type, default on) decide which channels apply. In-app recipients get a `notifications` row, and every
+   e-mail recipient gets their own `notification.email` outbox message (user id and notification id only, no
+   address). Then `processed_at` is set.
+3. A `notification.email` message reads the address and the stored text at send time and sends it through
+   `IEmailSender` (Development logs it; production has no sender until Phase 19, so those messages wait and retry).
+4. On failure: roll back to the savepoint, `attempts + 1`, `last_error` (sanitized, at most 500 characters),
+   `next_attempt_at = now + 30 s × 2^(attempts − 1)` capped at 1 hour. After `MaxAttempts` (8) the row stays
+   unprocessed as a dead letter; an unknown type is dead-lettered at once. `/health/ready` reports **Degraded**
+   while dead letters exist, and the job logs their count when it changes.
+5. After the commit, the new notifications and unread counts are pushed to the users' SignalR groups (`user:{id}`).
+
+Delivery is exactly once for in-app rows (same transaction as `processed_at`). E-mail is at least once: if the
+process dies after the send and before the commit, the message is sent again.
+
+Handler map (`OutboxRouter`):
+
+| Outbox type | Recipients | Link |
+|---|---|---|
+| `event.cancelled` | the registered or waitlisted user (one message each) | `/app/registrations` |
+| `registration.cancelled` | the attendee | `/app/registrations` |
+| `registration.promoted` | the attendee | `/app/tickets` |
+| `reservation.held` | the venue's manager, or every user with `reservations.confirm` | `/admin/venues` |
+| `reservation.confirmed`, `.released`, `.expired`, `.cancelled` | the event's organizer | `/organizer/events/{id}` |
+| `allocation.held` | every user with `allocations.confirm` | `/admin/resources` |
+| `allocation.confirmed`, `.released`, `.expired` | the event's organizer | `/organizer/events/{id}` |
+| `approval.requested`, `approval.reminder` | users with the request's required role, never the organizer | `/admin/approvals` |
+| `approval.decided` | the event's organizer | `/organizer/events/{id}/approvals` |
+| `event.scheduled` | the event's organizer | `/organizer/events/{id}` |
+| `notification.email` | (sends one e-mail) | |
 

@@ -11,8 +11,8 @@ Status values: Not started · In progress · In review · Done.
 | 05 | Event & Registration Management | Done | Shared API conventions (UTC, string money, paging, sort, ProblemDetails types, ETag/If-Match, Idempotency-Key), event state machine and status changer, events/categories/ticket types/public listing, registrations with atomic seat claims, waitlist with promotion, signed QR tickets and check-in, generated web API types and hooks. See [ADR 0002](adr/0002-api-conventions-and-attendance-consistency.md). |
 | 06 | Venue & Scheduling Management | Done | Venues with manager scoping (`VenueAccess`), features and blocks, availability (private details only for managers) and search with price estimates, reservations (hold/confirm/extend/release, conflict windows from the DB constraints, event cancel/delete cascade), background job framework with advisory-lock leader election (expired holds, idempotency cleanup), venue-scoped check-in, web API types and hooks. No migration. See [ADR 0003](adr/0003-application-services-in-infrastructure.md). |
 | 07 | Equipment & Resource Management | Done | Global lock order (event → venues → equipment rows → booking rows) in `LockOrder`, equipment catalogue (categories, items with SKU suggestions, serialized units, audited stock adjustments with shortage warnings), exact peak-demand availability (SQL sweep, single and batch), all-or-nothing allocations (hold/confirm/extend/release, cost estimates, event cancel/delete cascade, `ReleaseExpiredAllocationHolds` job), movement ledger (check-out/return/damaged/lost), shortage report, deadlock-checked concurrency tests, web API types and hooks. No migration. |
-| 08 | Budget & Approval Management | In review | Money rounding half away from zero (matches PostgreSQL), budgets with lines, suggestions from reservations and allocations, expenses (Idempotency-Key), configurable budget rule engine (`/budget-rules`, Warning/Blocking), approval policies with a condition DSL (`/approval-policies`), submit for approval (holds extended for the review), decisions with quorum, audited overrides and separation of duties, atomic schedule that locks the budget, `ApprovalReminders` job, web API types and hooks. One migration (`BudgetItemRemovalAndSource`: soft-removed lines and suggestion source; see DATABASE_DESIGN.md §8). |
-| 09 | Public Website & Attendee Portal | Not started | |
+| 08 | Budget & Approval Management | Done | Money rounding half away from zero (matches PostgreSQL), budgets with lines, suggestions from reservations and allocations, expenses (Idempotency-Key), configurable budget rule engine (`/budget-rules`, Warning/Blocking), approval policies with a condition DSL (`/approval-policies`), submit for approval (holds extended for the review), decisions with quorum, audited overrides and separation of duties, atomic schedule that locks the budget, `ApprovalReminders` job, web API types and hooks. One migration (`BudgetItemRemovalAndSource`: soft-removed lines and suggestion source; see DATABASE_DESIGN.md §8). |
+| 09 | Public Website & Attendee Portal | In review | Outbox dispatcher (SKIP LOCKED, savepoint per message, retry with backoff, dead letters with a Degraded health check, kicked on commit, every instance shares the work), handlers for every Phase 05–08 message, per-recipient e-mail messages, `CleanupProcessedOutbox` retention job; notifications API, preferences (channel × type), SignalR hub `/hubs/notifications` (user groups, query token on the hub path only); attendee dashboard, contact form (honeypot, 3/min), organizer `GET /events/{id}/approvals`, venue city / seats / price on `/events/public`. Web: public home, events (filters in the URL), event details with registration and waitlist, features, about, contact; attendee dashboard, discover, registrations, tickets with on-device QR and `.ics`, notifications, profile with the preferences matrix; live bell. SEO/Open Graph tags, CSP WebSocket origin. Lighthouse accessibility 100 on Home, Events and Event details. One migration (`OutboxIndexes`; see DATABASE_DESIGN.md §8). |
 | 10 | Organizer Portal | Not started | |
 | 11 | Admin Dashboard | Not started | |
 | 12 | Flutter Mobile Application | Not started | |
@@ -33,12 +33,14 @@ Status values: Not started · In progress · In review · Done.
 - Real e-mail delivery for confirmation and password-reset links; outside Development, registration answers 503 until then (Phase 19).
 - Persist and share ASP.NET data-protection keys across API instances (Phase 19).
 - The web host must send `productionHeaders()` from `frontend/security-headers.ts` as HTTP headers (CSP with `frame-ancestors`, nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy) (Phase 19).
-- Portal pages are all placeholders: the first phase that builds one adds a component field to `PortalPage` (Phase 09/10 use the Phase 05 hooks).
+- Portal pages: done in Phase 09 (`PORTAL_PAGES` in `src/app/route-modules.ts`); unmapped pages stay placeholders.
 - Bundle Inter in the Flutter app (it uses the platform font for now) (Phase 12).
 - Mobile: store the refresh token in secure storage and use the `X-Client: mobile` flow (Phase 12).
 - Expired venue and equipment holds: done (`ReleaseExpiredVenueHolds` in Phase 06, `ReleaseExpiredAllocationHolds` in Phase 07).
 - Venue-scoped check-in for VenueManagers: done in Phase 06 (Confirmed reservation at a managed venue).
-- Outbox dispatcher and the basics of notifications: Phase 09 (Public Website & Attendee Portal), which includes the notifications module. Until then the outbox only queues messages: `event.cancelled`, `registration.cancelled`, `registration.promoted`, `reservation.*` (Phase 06), `allocation.*` (Phase 07), `approval.requested`, `approval.decided`, `approval.reminder` and `event.scheduled` (Phase 08).
+- Outbox dispatcher and notifications: done in Phase 09. Push (mobile) notifications are not delivered: the
+  `Push` channel exists in the schema but the preferences API offers only InApp and Email (Phase 12). E-mail waits for a real sender (Phase 19); until then production
+  `notification.email` messages retry and then dead-letter (the health check shows Degraded).
 - Purge expired `idempotency_keys` rows: done in Phase 06 (`CleanupIdempotencyKeys` job).
 - `openapi-typescript` declares a TypeScript 5 peer; an npm override points it at TypeScript 6. Re-check on upgrades.
 - Line endings: done in Phase 06 (`.gitattributes` with `eol=lf`, Prettier `endOfLine: lf`).
@@ -48,12 +50,18 @@ Status values: Not started · In progress · In review · Done.
 - Web UI for the equipment catalogue, allocations, movements and the shortage report (hooks exist): Phase 10/11.
 - Allocation cost estimates use the item's current daily rate when read; freeze the rate on the allocation if
   budgets (Phase 08) need the price at booking time (a migration would add the column).
-- The shortage report has no notification yet: send one through the outbox dispatcher when stock drops below
-  allocated demand (Phase 09).
-- Approval reminders find the last reminder through `outbox_messages.payload->>'approvalRequestId'`. If the Phase 09
-  dispatcher deletes or archives delivered messages, keep reminder rows (or add a `last_reminded_at` column) so
-  approvers are not reminded every 15 minutes. The query has no index yet; add one if the outbox grows large.
-- Organizers have no endpoint listing their own approval requests yet (they see the event status and history);
-  the organizer portal (Phase 10) can add it.
+- The shortage report has no notification yet: send one through the outbox when stock drops below allocated demand
+  (not done in Phase 09; the dispatcher is ready, it needs a producer and a handler).
+- Approval reminders read earlier reminders from the outbox: done in Phase 09 (expression index in migration 4,
+  and `CleanupProcessedOutbox` keeps processed rows at least 7 days).
+- Organizer view of approval requests: the endpoint is done in Phase 09 (`GET /events/{id}/approvals`); the page is
+  Phase 10.
 - Web UI for budgets, rules, policies and the approval inbox (hooks exist): Phase 10/11.
 - Allocation and reservation costs in budget suggestions are priced when read; accepting one snapshots the cost.
+- Contact messages are stored but nobody can read them in the UI yet (`contact_messages.manage`, admin portal, Phase 11).
+- The notification preferences matrix lists every type to every user; hide the staff-only types for attendees when
+  the organizer and admin portals exist (Phase 10/11).
+- SignalR across several API instances needs a backplane (Redis or Azure SignalR) so a notification created on one
+  instance reaches a connection on another (Phase 19). Until then each instance pushes only to its own connections;
+  the REST endpoints stay correct.
+- `robots.txt` and a sitemap for the public site (Lighthouse SEO 91 without them) (Phase 19).

@@ -88,6 +88,11 @@ docker compose up --build     # api :5000, ai-service :8000
   leader election). The integration test host disables every job; tests call `JobRunner.RunOnceAsync`.
 - After an API contract change: `UPDATE_OPENAPI=1 dotnet test --filter OpenApiDocumentTests` (backend), then
   `npm run gen:api` (frontend), and commit both `openapi/v1.json` and `src/lib/api/schema.d.ts`; CI checks both.
+- Notifications come only from the outbox: write an `outbox_messages` row in the business transaction and add its
+  type to `OutboxRouter` (recipients, text, app-relative link). The dispatcher applies preferences, writes
+  `notifications`, queues e-mail and pushes over SignalR. Never insert `notifications` rows directly.
+- Built portal pages are mapped in `PORTAL_PAGES` (`frontend/src/app/route-modules.ts`); unmapped nav entries render
+  the placeholder.
 - Add new feature endpoints to `EndpointPermissionTests` (`Catalog` and the route prefixes) so the role sweep covers them.
 - The API needs `Qr:SigningKey` (≥ 32 bytes) as well as the Jwt settings: `scripts/dev/set-dev-secrets.ps1` creates both.
 - Record architecture decisions in `docs/adr/NNNN-title.md`. Update `docs/PROJECT_PROGRESS.md` at the end of each phase.

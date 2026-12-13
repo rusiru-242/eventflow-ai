@@ -108,7 +108,7 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 
 `GET /health`, `/health/live`, `/health/ready` · `GET /api/v1/ping` · Swagger · `POST /api/v1/auth/register`,
 `/login`, `/refresh`, `/confirm-email`, `/forgot-password`, `/reset-password` · `GET /api/v1/event-categories` ·
-`GET /api/v1/events/public` · `GET /api/v1/events/public/{slug}`. Everything else requires a signed-in user. A test enumerates every endpoint and fails if anything else is anonymous.
+`GET /api/v1/events/public` · `GET /api/v1/events/public/{slug}` · `POST /api/v1/contact`. Everything else requires a signed-in user. A test enumerates every endpoint and fails if anything else is anonymous.
 
 ## Auth: `/api/v1/auth`
 
@@ -150,6 +150,9 @@ API log (no e-mail is sent).
 | `GET /me` | | **200** `{ id, email, firstName, lastName, timeZone, roles: [..], permissions: [..] }` (from the database, not the token) | 401 |
 | `PUT /me/profile` | `{ firstName, lastName, timeZone }` | **204** | 400 |
 | `POST /me/change-password` | `{ currentPassword, newPassword }` | **204**: every session ends (sign in again) | 400 (wrong current password, policy, same as current) |
+| `GET /me/dashboard` | | **200** `{ upcomingRegistrations, nextRegistrations: [registration, at most 5], validTickets, waitlistEntries, unreadNotifications, recentNotifications: [notification, at most 5] }` | 401 |
+| `GET /me/notification-preferences` | | **200** `{ channels: ["InApp","Email"], types: [..], items: [{ channel, type, enabled, isDefault }] }`: every channel × type with its effective setting; `isDefault` when no stored preference overrides it (the default is on) | 401 |
+| `PUT /me/notification-preferences` | `{ items: [{ channel, type, enabled }] }` (`type` `*` = every type of the channel) | **200** the same shape as `GET`. Only the given pairs change | 400 (unknown channel or type) |
 
 ## Administration
 
@@ -245,8 +248,8 @@ can be added or deleted. Capacity never drops below `sold`.
 
 | Method & path | Query | Success | Errors |
 |---|---|---|---|
-| `GET /api/v1/events/public` | `q` (title/description), `category` (slug), `from`, `to` (UTC; events overlapping the range), `sort` = `startsAt`, `startsAt:desc` (default asc), paging | **200** page of `{ id, title, slug, description, category, startsAt, endsAt, timeZone }`: Published and Public only | 400 |
-| `GET /api/v1/events/public/{slug}` | | **200** `{ …, visibility, ticketTypes: [{ id, name, price, currency, remaining, salesStartsAt, salesEndsAt, salesOpen, soldOut }] }`. Published events only; Private ones are reachable by their link but not listed | 404 |
+| `GET /api/v1/events/public` | `q` (title/description), `category` (slug), `from`, `to` (UTC; events overlapping the range), `sort` = `startsAt`, `startsAt:desc` (default asc), paging | **200** page of `{ id, title, slug, description, category, startsAt, endsAt, timeZone, venueCity, seatsRemaining, priceFrom, currency }`: Published and Public only. `venueCity` is the city of the confirmed venue (null without one); `seatsRemaining` sums capacity − sold over its ticket types (null when there are none); `priceFrom` is the lowest ticket price and `currency` its currency (null without ticket types) | 400 |
+| `GET /api/v1/events/public/{slug}` | | **200** `{ …, visibility, venueCity, ticketTypes: [{ id, name, price, currency, remaining, salesStartsAt, salesEndsAt, salesOpen, soldOut }] }`. Published events only; Private ones are reachable by their link but not listed | 404 |
 
 No organizer ids, sold counts or internal fields are returned.
 
@@ -742,3 +745,41 @@ Effects:
 The `ApprovalReminders` job (`Jobs:ApprovalReminders`, every 15 minutes, batch 200) writes an `approval.reminder`
 outbox message for each Pending request that has waited `Approvals:ReminderAfter` (default 24 hours) since it was
 requested or last reminded. Phase 09 delivers them.
+
+### Event approvals: `GET /api/v1/events/{eventId}/approvals`
+
+The event's approval requests, newest first, each `{ request: <approval summary>, decisions: [..] }`. Allowed for
+the event's organizer (`events.read_own`) and for `events.read_any`; anyone else gets **404**. The organizer portal
+(Phase 10) uses it to show where a request stands.
+
+## Notifications: `/api/v1/notifications` (any signed-in user, own notifications only)
+
+| Method & path | Query / body | Success | Errors |
+|---|---|---|---|
+| `GET /notifications` | `unread=true` (unread only), paging | **200** page of `{ id, type, title, body, link, data, createdAt, readAt }`, newest first | 400 |
+| `GET /notifications/unread-count` | | **200** `{ unread }` | |
+| `POST /notifications/{id}/read` | | **200** the notification (idempotent: reading it again keeps the first `readAt`) | 404 (missing or another user's) |
+| `POST /notifications/read-all` | | **200** `{ marked, unread }` | |
+
+`link` is app-relative (`/app/tickets`, `/organizer/events/{id}`) or null. `data` holds ids from the outbox payload
+(`eventId`, `registrationId`, …), never e-mail addresses. Notifications are written by the outbox dispatcher
+(SYSTEM_ARCHITECTURE.md, Outbox dispatcher) after the user's preferences are applied; reading or marking them read
+pushes `unreadCountChanged` to the user's other tabs.
+
+### Live updates: SignalR hub `/hubs/notifications`
+
+- Authentication: the same JWT access token. Browsers cannot set headers on a WebSocket, so the hub (and only the
+  hub path) also accepts it as the `access_token` query parameter; elsewhere a query token answers **401**. Negotiate
+  without a token answers **401**.
+- Transports: WebSockets and Server-Sent Events. Long polling is disabled.
+- Each connection joins the group `user:{userId}`. Server → client messages only: `notificationCreated`
+  (a notification, as above) and `unreadCountChanged` (`{ unread }`). The hub has no client-callable methods.
+
+## Contact: `POST /api/v1/contact` (anonymous)
+
+| Body | Success | Errors |
+|---|---|---|
+| `{ name, email, subject, message, website }` (`website` must be left empty) | **202** `{ status: "received" }` | 400 (validation), 429 (more than 3 a minute per IP) |
+
+The message is stored for staff (`contact_messages`, read in the admin portal in Phase 11); no e-mail is sent. A
+filled `website` field (a honeypot hidden from people) gets the same 202 but nothing is stored.

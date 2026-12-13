@@ -130,6 +130,8 @@ A locked or deleted user fails the check.
 | `POST /api/v1/auth/register` | 5 / minute |
 | `POST /api/v1/auth/forgot-password` (and `reset-password`) | 3 / minute |
 | `POST /api/v1/auth/refresh` | 30 / minute |
+| `POST /api/v1/contact` (anonymous) | 3 / minute (`RateLimiting:ContactPerMinute`) |
+| `/hubs/notifications` (negotiate and connect) | 60 / minute (`RateLimiting:HubConnectionsPerMinute`) |
 | Everything else | global limit (`RateLimiting:PermitLimit` per `RateLimiting:WindowSeconds`) |
 
 Over the limit: **429** ProblemDetails (`urn:eventflow:problems:rate-limited`) with a `Retry-After` header. The limits
@@ -168,7 +170,10 @@ Explicit audit events (`audit_logs`, with IP and correlation id):
 | Check-in | `checkin.scan` for **every** scan, with the event and an outcome category only: `accepted`, `invalid`, `wrong_event`, `not_valid`, `window_closed`, `duplicate` |
 
 The audit interceptor (`Persistence:AuditEnabled=true`) also records entity changes with the acting user. Identity
-tokens (`user_tokens`) and `refresh_tokens` are excluded, so no token or hash reaches `audit_logs`.
+tokens (`user_tokens`) and `refresh_tokens` are excluded, so no token or hash reaches `audit_logs`. Delivery records
+are excluded too (Phase 09): `outbox_messages` (written with each audited business change, then marked processed)
+and `notifications` (marked read by their owner). Auditing them would add a row per message and per click and copy
+notification text into the audit log; the business change that caused them is audited already.
 
 Never logged: passwords, access tokens, refresh tokens or their hashes, password hashes, security stamps, the
 signing keys, ticket codes and QR payloads. The audit interceptor leaves out `tickets.code` and the idempotency
@@ -213,7 +218,7 @@ Production policy:
 
 ```
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
-font-src 'self'; connect-src 'self' <API origin>; object-src 'none'; base-uri 'self'; form-action 'self';
+font-src 'self'; connect-src 'self' <API origin> <API WebSocket origin>; object-src 'none'; base-uri 'self'; form-action 'self';
 frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'
 ```
 
@@ -222,7 +227,9 @@ frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'
 - **Styles:** `'unsafe-inline'` is allowed for styles only. Radix (scroll lock in dialogs) and sonner (toasts) insert
   `<style>` elements at run time, and a static host cannot issue per-request nonces. Inline styles cannot run
   script; the risk left is CSS-based data exfiltration, which `connect-src`/`img-src` limit to our own origins.
-- **connect-src:** the app's origin plus the API origin taken from `VITE_API_BASE_URL` at build time.
+- **connect-src:** the app's origin plus the API origin taken from `VITE_API_BASE_URL` at build time, and the same
+  origin as `ws://`/`wss://` for the SignalR WebSocket (`webSocketOrigin()`: `https` → `wss`). No other WebSocket
+  origin is allowed.
 - **frame-ancestors 'none'** (plus `X-Frame-Options: DENY`): the app cannot be framed (clickjacking).
 
 Where it comes from:
@@ -360,3 +367,27 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - **AI boundary.** Policies already carry `appliesTo: Proposal` for Phase 13, but nothing an agent produces can
   approve or schedule an event: those steps run only through these endpoints with a human decision.
 
+## 16. Notifications, live updates and the public site
+
+- **Hub authentication.** `/hubs/notifications` needs the normal JWT access token. WebSockets cannot carry an
+  `Authorization` header, so the token may come as the `access_token` query parameter, and only on the hub path:
+  anywhere else a query token is ignored and the request answers **401** (tested). Request logs record the path
+  without the query string (Serilog request logging), and `Microsoft.AspNetCore.Hosting.Diagnostics`, whose
+  "Request starting" line includes the query, is kept at Warning in every environment, so the token is not logged.
+  Long polling is disabled, so the token is never repeated on many polling requests.
+- **Own data only.** Each connection joins only `user:{its user id}`; the hub has no client-callable methods, so a
+  client cannot join another group. Notification endpoints filter by the caller, and another user's notification
+  answers **404**. A test connects two users and checks that each receives only their own messages.
+- **Links.** A notification `link` is app-relative and set by the server. The web app follows it only if it starts
+  with a single `/` (not `//` or a scheme), so a stored link cannot send the user to another site.
+- **E-mail.** E-mail outbox messages hold the user id and notification id, never the address; the address is read
+  when the message is sent. `last_error` is sanitized and capped at 500 characters. In Development the e-mail
+  sender logs the message instead of sending it (as for confirmation links).
+- **Contact form.** Anonymous, 3 a minute per IP, validated lengths, and a hidden `website` honeypot: a filled one
+  gets the same 202 but nothing is stored, so a bot learns nothing. No e-mail is sent from the form, so it cannot be
+  used to send mail to third parties.
+- **QR codes on the device.** The ticket page draws the QR from the payload the API returns; it is kept only in the
+  TanStack Query cache in memory (not in local storage or the URL) and rendered as an SVG path (no `data:` images or
+  inline script, so the CSP stays unchanged). The ticket code itself still never leaves the API (§11).
+- **Public pages** show only Published events and only the fields of the public contract (no organizer details, no
+  internal notes); Private events are reachable by their link but never listed.
