@@ -64,7 +64,7 @@ export function OverviewPage() {
           ) : null}
           {holds?.venue != null ? (
             <CardLink to="/admin/venues/reservations">
-              <StatCard label="Venue holds expiring soon" value={holds.venue} hint="Within 24 hours" icon={Clock} />
+              <StatCard label="Venue holds expiring soon" value={holds.venue} hint="Within 48 hours" icon={Clock} />
             </CardLink>
           ) : null}
           {holds?.equipment != null ? (
@@ -72,7 +72,7 @@ export function OverviewPage() {
               <StatCard
                 label="Equipment holds expiring soon"
                 value={holds.equipment}
-                hint="Within 24 hours"
+                hint="Within 48 hours"
                 icon={Clock}
               />
             </CardLink>
