@@ -67,6 +67,11 @@ export interface ApprovalsParams extends PageParams {
   mine?: boolean
 }
 
+export interface NotificationsParams extends PageParams {
+  /** Only unread notifications. */
+  unread?: boolean
+}
+
 /** One line of a batch availability check: an item and the quantity wanted. */
 export interface AvailabilityItem {
   equipmentId: string
@@ -109,6 +114,10 @@ export interface AvailabilityItem {
  *                                    events.reservations, events.allocations (holds were extended)
  * - decision recorded              → approvals.all, events.detail, events.history, events.mine
  * - event scheduled                → events.detail, events.history, events.mine, publicEvents.all, budgets.detail
+ * - notification read / all read   → notifications.all (lists and unread count), dashboard
+ * - live notificationCreated       → notifications.all, dashboard, me.all (a promotion or cancellation changed them)
+ * - live unreadCountChanged        → notifications.unread (set)
+ * - preferences saved              → notificationPreferences (set)
  */
 export const queryKeys = {
   categories: ['event-categories'] as const,
@@ -192,4 +201,12 @@ export const queryKeys = {
   tickets: {
     qr: (ticketId: string) => ['tickets', 'qr', ticketId] as const,
   },
+  eventApprovals: (eventId: string) => ['events', 'approvals', eventId] as const,
+  notifications: {
+    all: ['notifications'] as const,
+    list: (params: NotificationsParams = {}) => ['notifications', 'list', params] as const,
+    unread: ['notifications', 'unread'] as const,
+  },
+  notificationPreferences: ['notification-preferences'] as const,
+  dashboard: ['dashboard'] as const,
 } as const

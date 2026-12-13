@@ -257,6 +257,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The event's approval requests, newest first, with their decisions: its organizer (events.read_own) or events.read_any. */
+        get: operations["ListEventApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/attendees": {
         parameters: {
             query?: never;
@@ -580,6 +597,23 @@ export interface paths {
         put?: never;
         /** Checks a ticket in at the door (organizer: checkin.perform_own_events; staff: checkin.perform_any). 422 invalid-ticket or wrong-event; 409 ticket-not-valid, check-in-window-closed or duplicate-check-in (with checkedInAt). */
         post: operations["ScanTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anonymous contact form (3 a minute per IP). Stores the message for staff; no e-mail is sent. Leave website empty. */
+        post: operations["SubmitContactMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1084,6 +1118,109 @@ export interface paths {
         get: operations["ListMyWaitlist"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every channel × notification type with its effective setting (isDefault when no preference overrides it). */
+        get: operations["GetNotificationPreferences"];
+        /** Sets the given channel × type preferences (type * = every type of the channel); the others stay. Channels: InApp, Email. */
+        put: operations["UpdateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The attendee dashboard in one call: upcoming registrations (next five), valid tickets, waitlist entries, unread and recent notifications. */
+        get: operations["GetMyDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's notifications, newest first; unread=true for unread ones only. */
+        get: operations["ListNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of the caller's notifications are unread. */
+        get: operations["GetUnreadNotificationCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks one of the caller's notifications read (idempotent). Another user's notification answers 404. */
+        post: operations["MarkNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks every unread notification of the caller read. */
+        post: operations["MarkAllNotificationsRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2017,6 +2154,16 @@ export interface components {
             userId: string;
             token: string;
         };
+        ContactInput: {
+            name: string;
+            email: string;
+            subject: string;
+            message: string;
+            website?: string | null;
+        };
+        ContactReceivedResponse: {
+            status: string;
+        };
         CostEstimate: {
             amount: string;
             currency: string;
@@ -2025,6 +2172,18 @@ export interface components {
             days: number;
             /** Format: int32 */
             quantity: number;
+        };
+        DashboardResponse: {
+            /** Format: int32 */
+            upcomingRegistrations: number;
+            nextRegistrations: components["schemas"]["RegistrationResponse"][];
+            /** Format: int32 */
+            validTickets: number;
+            /** Format: int32 */
+            waitlistEntries: number;
+            /** Format: int32 */
+            unreadNotifications: number;
+            recentNotifications: components["schemas"]["NotificationResponse"][];
         };
         DecisionInput: {
             decision: components["schemas"]["ApprovalDecisionType"];
@@ -2186,6 +2345,10 @@ export interface components {
         EquipmentUnitUpdate: {
             serialNumber: string;
             status: components["schemas"]["EquipmentUnitStatus"];
+        };
+        EventApprovalResponse: {
+            request: components["schemas"]["ApprovalSummary"];
+            decisions: components["schemas"]["ApprovalDecisionResponse"][];
         };
         EventCategoryInput: {
             name: string;
@@ -2379,6 +2542,12 @@ export interface components {
             email: string;
             password: string;
         };
+        MarkAllReadResponse: {
+            /** Format: int32 */
+            marked: number;
+            /** Format: int32 */
+            unread: number;
+        };
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -2439,6 +2608,51 @@ export interface components {
         };
         /** @enum {string} */
         MovementType: "CheckOut" | "Return" | "Damaged" | "Lost";
+        /** @enum {string} */
+        NotificationChannel: "InApp" | "Email" | "Push";
+        NotificationPreferenceInput: {
+            channel: components["schemas"]["NotificationChannel"];
+            type: string;
+            enabled: boolean;
+        };
+        NotificationPreferenceItem: {
+            channel: components["schemas"]["NotificationChannel"];
+            type: string;
+            enabled: boolean;
+            isDefault: boolean;
+        };
+        NotificationPreferencesInput: {
+            items: components["schemas"]["NotificationPreferenceInput"][];
+        };
+        NotificationPreferencesResponse: {
+            channels: components["schemas"]["NotificationChannel"][];
+            types: string[];
+            items: components["schemas"]["NotificationPreferenceItem"][];
+        };
+        NotificationResponse: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            title: string;
+            body: string;
+            link?: string | null;
+            data: unknown;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt?: string | null;
+        };
+        NotificationResponsePagedResponse: {
+            items: components["schemas"]["NotificationResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         PermissionInfo: {
             code: string;
             module: string;
@@ -2484,6 +2698,7 @@ export interface components {
             endsAt: string;
             timeZone: string;
             visibility: components["schemas"]["EventVisibility"];
+            venueCity?: string | null;
             ticketTypes: components["schemas"]["PublicTicketType"][];
         };
         PublicEventSummary: {
@@ -2498,6 +2713,11 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             timeZone: string;
+            venueCity?: string | null;
+            /** Format: int32 */
+            seatsRemaining?: number | null;
+            priceFrom?: string | null;
+            currency?: string | null;
         };
         PublicEventSummaryPagedResponse: {
             items: components["schemas"]["PublicEventSummary"][];
@@ -2835,6 +3055,10 @@ export interface components {
             maintenance: number;
             /** Format: int32 */
             retired: number;
+        };
+        UnreadCountResponse: {
+            /** Format: int32 */
+            unread: number;
         };
         UpdateProfileRequest: {
             firstName: string;
@@ -3606,6 +3830,37 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEventApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventApprovalResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4756,6 +5011,48 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactReceivedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6440,6 +6737,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WaitlistResponsePagedResponse"];
+                };
+            };
+        };
+    };
+    GetNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+        };
+    };
+    UpdateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+        };
+    };
+    ListNotifications: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponsePagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUnreadNotificationCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    MarkNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarkAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllReadResponse"];
                 };
             };
         };

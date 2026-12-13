@@ -29,6 +29,11 @@ export function apiOriginFrom(apiBaseUrl: string | undefined): string | null {
   }
 }
 
+/** http://host → ws://host, https://host → wss://host. */
+export function webSocketOrigin(origin: string): string {
+  return origin.replace(/^http/, 'ws')
+}
+
 function productionDirectives({ apiOrigin }: CspOptions): Directives {
   return {
     'default-src': ["'self'"],
@@ -38,7 +43,8 @@ function productionDirectives({ apiOrigin }: CspOptions): Directives {
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:'],
     'font-src': ["'self'"],
-    'connect-src': ["'self'", ...(apiOrigin ? [apiOrigin] : [])],
+    // The API over HTTPS, and its WebSocket origin for the live notifications hub (/hubs/notifications).
+    'connect-src': ["'self'", ...(apiOrigin ? [apiOrigin, webSocketOrigin(apiOrigin)] : [])],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],

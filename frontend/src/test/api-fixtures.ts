@@ -1,5 +1,11 @@
 import type {
   Allocation,
+  AppNotification,
+  NotificationPreferences,
+  PublicEvent,
+  PublicEventSummary,
+  PublicTicketType,
+  Ticket,
   Equipment,
   EventResponse,
   Registration,
@@ -161,5 +167,117 @@ export function allocationFixture(overrides: Partial<Allocation> = {}): Allocati
     createdAt: '2026-12-12T00:00:00Z',
     updatedAt: '2026-12-12T00:00:00Z',
     ...overrides,
+  }
+}
+
+// ---- Phase 09 -------------------------------------------------------------------------------------------------
+
+/** A page of items as the API returns it. */
+export function pageOf<T>(items: T[], page = 1, pageSize = 20, totalCount = items.length) {
+  return { items, page, pageSize, totalCount, totalPages: Math.max(1, Math.ceil(totalCount / pageSize)) }
+}
+
+export function publicTicketTypeFixture(overrides: Partial<PublicTicketType> = {}): PublicTicketType {
+  return {
+    id: 't1',
+    name: 'General',
+    price: '1500.00',
+    currency: 'LKR',
+    remaining: 10,
+    salesStartsAt: null,
+    salesEndsAt: null,
+    salesOpen: true,
+    soldOut: false,
+    ...overrides,
+  }
+}
+
+export function publicEventSummaryFixture(overrides: Partial<PublicEventSummary> = {}): PublicEventSummary {
+  return {
+    id: 'e1',
+    title: 'Harbour Jazz Night',
+    slug: 'harbour-jazz-night',
+    description: 'Live jazz by the harbour.',
+    category: { id: 'c1', name: 'Concert', slug: 'concert' },
+    startsAt: '2027-03-01T13:30:00Z',
+    endsAt: '2027-03-01T17:30:00Z',
+    timeZone: 'Asia/Colombo',
+    venueCity: 'Colombo',
+    seatsRemaining: 10,
+    priceFrom: '1500.00',
+    currency: 'LKR',
+    ...overrides,
+  }
+}
+
+export function publicEventFixture(overrides: Partial<PublicEvent> = {}): PublicEvent {
+  return {
+    id: 'e1',
+    title: 'Harbour Jazz Night',
+    slug: 'harbour-jazz-night',
+    description: 'Live jazz by the harbour.',
+    category: { id: 'c1', name: 'Concert', slug: 'concert' },
+    startsAt: '2027-03-01T13:30:00Z',
+    endsAt: '2027-03-01T17:30:00Z',
+    timeZone: 'Asia/Colombo',
+    visibility: 'Public',
+    venueCity: 'Colombo',
+    ticketTypes: [publicTicketTypeFixture()],
+    ...overrides,
+  }
+}
+
+export function notificationFixture(overrides: Partial<AppNotification> = {}): AppNotification {
+  return {
+    id: 'n1',
+    type: 'registration.promoted',
+    title: 'You have a seat: Harbour Jazz Night',
+    body: 'A seat opened up for Harbour Jazz Night. Your ticket is ready.',
+    link: '/app/tickets',
+    data: { eventId: 'e1' },
+    createdAt: '2026-12-12T08:00:00Z',
+    readAt: null,
+    ...overrides,
+  }
+}
+
+export function ticketFixture(overrides: Partial<Ticket> = {}): Ticket {
+  return {
+    id: 'k1',
+    registrationId: 'r1',
+    event: {
+      id: 'e1',
+      title: 'Harbour Jazz Night',
+      slug: 'harbour-jazz-night',
+      startsAt: '2027-03-01T13:30:00Z',
+      endsAt: '2027-03-01T17:30:00Z',
+      timeZone: 'Asia/Colombo',
+    },
+    ticketTypeName: 'General',
+    status: 'Valid',
+    issuedAt: '2026-12-12T00:00:00Z',
+    ...overrides,
+  }
+}
+
+const NOTIFICATION_TYPES = [
+  'event.cancelled',
+  'registration.cancelled',
+  'registration.promoted',
+  'approval.requested',
+  'reservation.held',
+]
+
+/** The preferences matrix with the API's defaults (in-app on; e-mail on for approvals, registrations, cancellations). */
+export function preferencesFixture(): NotificationPreferences {
+  const emailDefault = (type: string) =>
+    type.startsWith('approval.') || type.startsWith('registration.') || type === 'event.cancelled'
+  return {
+    channels: ['InApp', 'Email'],
+    types: NOTIFICATION_TYPES,
+    items: NOTIFICATION_TYPES.flatMap((type) => [
+      { channel: 'InApp' as const, type, enabled: true, isDefault: true },
+      { channel: 'Email' as const, type, enabled: emailDefault(type), isDefault: true },
+    ]),
   }
 }
