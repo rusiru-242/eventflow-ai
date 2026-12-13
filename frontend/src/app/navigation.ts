@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Compass,
   Gauge,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   Package,
@@ -156,6 +157,7 @@ const adminPages: PortalPage[] = [
     phase: 11,
     nav: { label: 'Users', icon: Users },
   },
+  { path: 'users/:id', title: 'User', permissions: ['users.manage'], phase: 11 },
   {
     path: 'roles',
     title: 'Roles & permissions',
@@ -170,6 +172,7 @@ const adminPages: PortalPage[] = [
     phase: 11,
     nav: { label: 'Events', icon: CalendarDays },
   },
+  { path: 'events/:id', title: 'Event', permissions: ['events.read_any', 'events.update_any'], phase: 11 },
   {
     path: 'venues',
     title: 'Venues & reservations',
@@ -178,11 +181,32 @@ const adminPages: PortalPage[] = [
     nav: { label: 'Venues', icon: Building2 },
   },
   {
+    path: 'venues/reservations',
+    title: 'Reservation calendar',
+    permissions: ['reservations.read_any', 'reservations.confirm'],
+    phase: 11,
+  },
+  { path: 'venues/new', title: 'New venue', permissions: ['venues.manage'], phase: 11 },
+  { path: 'venues/:id', title: 'Venue', permissions: ['venues.manage', 'reservations.read_any'], phase: 11 },
+  {
     path: 'resources',
     title: 'Equipment & allocations',
     permissions: ['equipment.manage', 'movements.record', 'allocations.read_any', 'allocations.confirm'],
     phase: 11,
     nav: { label: 'Resources', icon: Package },
+  },
+  {
+    path: 'resources/allocations',
+    title: 'Allocations',
+    permissions: ['allocations.read_any', 'allocations.confirm', 'movements.record'],
+    phase: 11,
+  },
+  { path: 'resources/shortages', title: 'Shortages', permissions: ['allocations.read_any'], phase: 11 },
+  {
+    path: 'resources/:id',
+    title: 'Equipment',
+    permissions: ['equipment.manage', 'movements.record', 'allocations.read_any', 'allocations.confirm'],
+    phase: 11,
   },
   {
     path: 'budgets',
@@ -199,6 +223,13 @@ const adminPages: PortalPage[] = [
     nav: { label: 'Approvals', icon: ClipboardCheck },
   },
   {
+    path: 'approvals/:id',
+    title: 'Approval request',
+    permissions: ['approvals.decide_assigned', 'approvals.override'],
+    phase: 11,
+  },
+  { path: 'approvals/policies', title: 'Approval policies', permissions: ['approval_policies.manage'], phase: 11 },
+  {
     path: 'ai-workflows',
     title: 'AI workflows',
     description: 'Monitor agent runs, steps and tool calls.',
@@ -213,6 +244,13 @@ const adminPages: PortalPage[] = [
     permissions: ['audit.read'],
     phase: 11,
     nav: { label: 'Audit logs', icon: ScrollText },
+  },
+  {
+    path: 'contact-messages',
+    title: 'Contact messages',
+    permissions: ['contact_messages.manage'],
+    phase: 11,
+    nav: { label: 'Messages', icon: Inbox },
   },
   {
     path: 'settings',
@@ -263,6 +301,19 @@ export function homePortal(granted: PermissionSet): Portal {
   if (canAccessPortal(PORTALS.admin, granted)) return PORTALS.admin
   if (canAccessPortal(PORTALS.organizer, granted)) return PORTALS.organizer
   return PORTALS.attendee
+}
+
+/**
+ * The first page after signing in. Staff go to the screen of their main task (docs/UI_DESIGN_SYSTEM.md): approvers to
+ * the approval center, venue managers to venues, resource managers to resources, administrators to the overview.
+ */
+export function homePath(granted: PermissionSet): string {
+  const portal = homePortal(granted)
+  if (portal.id !== 'admin' || hasAnyPermission(granted, ['users.manage', 'settings.manage'])) return portal.basePath
+  if (hasAnyPermission(granted, ['approvals.decide_assigned'])) return `${portal.basePath}/approvals`
+  if (hasAnyPermission(granted, ['venues.manage'])) return `${portal.basePath}/venues`
+  if (hasAnyPermission(granted, ['equipment.manage'])) return `${portal.basePath}/resources`
+  return portal.basePath
 }
 
 export function pageHref(portal: Portal, page: PortalPage): string {

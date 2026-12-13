@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { pageOf } from '@/test/api-fixtures'
 import { useAuthStore } from '@/stores/auth-store'
 import { meAs, type RoleName } from '@/test/roles'
-import { server } from '@/test/msw-server'
+import { API, server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
 function signInAs(role: RoleName) {
@@ -43,12 +45,20 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { name: "You don't have access to this page" })).toBeInTheDocument()
   })
 
-  it('opens an allowed page and says which phase builds it', async () => {
+  it('opens an allowed admin page with only the permitted navigation', async () => {
     signInAs('VenueManager')
+    server.use(http.get(`${API}/api/v1/venues`, () => HttpResponse.json(pageOf([]))))
     renderApp('/admin/venues')
 
-    expect(await screen.findByText('This page is built in Phase 11 — Admin Dashboard')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Venues' })).toBeInTheDocument()
     expect(await sidebarLabels('Admin')).toEqual(['Overview', 'Venues'])
+  })
+
+  it('still shows the placeholder for the AI workflows page', async () => {
+    signInAs('SystemAdministrator')
+    renderApp('/admin/ai-workflows')
+
+    expect(await screen.findByText(/built in Phase/)).toBeInTheDocument()
   })
 
   it('shows an organizer their organizer navigation', async () => {
@@ -68,7 +78,9 @@ describe('route guards', () => {
   it.each([
     ['Attendee', '/app'],
     ['EventOrganizer', '/organizer'],
-    ['EventApprover', '/admin'],
+    ['EventApprover', '/admin/approvals'],
+    ['VenueManager', '/admin/venues'],
+    ['ResourceManager', '/admin/resources'],
     ['SystemAdministrator', '/admin'],
   ] as const)('sends %s from /portal to %s', async (role, expected) => {
     signInAs(role)

@@ -16,6 +16,7 @@ const ALL_ADMIN_NAV = [
   'Approvals',
   'AI workflows',
   'Audit logs',
+  'Messages',
   'Settings',
 ]
 

@@ -56,6 +56,13 @@ export function ConfirmEmailPage() {
       <p role="status" className="text-sm">
         Your e-mail address is confirmed. You can now sign in.
       </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        If an administrator created your account, use{' '}
+        <Link to="/forgot-password" className="font-medium text-primary underline underline-offset-4">
+          Forgot password
+        </Link>{' '}
+        to choose a password first.
+      </p>
     </AuthLayout>
   )
 }
