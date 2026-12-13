@@ -11,7 +11,7 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /real-api\.spec\.ts/,
+  testMatch: /real-api[\w-]*\.spec\.ts/,
   workers: 1,
   reporter: 'list',
   use: {

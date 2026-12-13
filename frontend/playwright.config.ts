@@ -22,7 +22,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'preview', use: { baseURL: PREVIEW_URL }, testIgnore: /(dev-ui|real-api)\.spec\.ts/ },
+    { name: 'preview', use: { baseURL: PREVIEW_URL }, testIgnore: /(dev-ui|real-api[\w-]*)\.spec\.ts/ },
     { name: 'dev', use: { baseURL: DEV_URL }, testMatch: /dev-ui\.spec\.ts/ },
   ],
   webServer: [

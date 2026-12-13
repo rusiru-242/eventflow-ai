@@ -47,6 +47,11 @@ export default defineConfig(({ mode }) => {
               // Portal-only libraries: the public pages never load them.
               { name: 'signalr', test: /node_modules[\\/]@microsoft[\\/]signalr[\\/]/ },
               { name: 'qrcode', test: /node_modules[\\/](qrcode|dijkstrajs|pngjs|encode-utf8)[\\/]/ },
+              // Recharts and what only it uses: loaded with the organizer dashboard's charts, nowhere else.
+              {
+                name: 'charts',
+                test: /node_modules[\\/](recharts|victory-vendor|d3-[a-z-]+|internmap|@reduxjs|redux|redux-thunk|react-redux|reselect|immer|es-toolkit|decimal\.js-light|eventemitter3)[\\/]/,
+              },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },
