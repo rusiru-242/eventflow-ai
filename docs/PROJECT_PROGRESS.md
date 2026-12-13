@@ -64,3 +64,4 @@ Status values: Not started · In progress · In review · Done.
   the REST endpoints stay correct.
 - A sitemap for the public site (`robots.txt` done in Phase 10) (Phase 19).
 - The attendee export rate limit counts per IP, not per user (the limiter runs before authentication).
+- Run the real-API Playwright specs (`playwright.real-api.config.ts`) in CI against a throwaway Postgres (Phase 18).
