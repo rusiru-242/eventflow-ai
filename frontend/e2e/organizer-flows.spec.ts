@@ -168,6 +168,8 @@ for (const theme of ['light', 'dark'] as const) {
     await startInTheme(page, theme)
     await signInAsOrganizer(page)
     await createEvent(page, 'Accessible Event')
+    // A toast that is fading out has passing colours but fails a contrast scan; wait for it to leave.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     const pages: [string, string][] = [
       ['Overview', 'Readiness'],
       ['Tickets', 'Ticket types'],
