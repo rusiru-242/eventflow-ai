@@ -24,3 +24,23 @@ export function toastMutationError(error: unknown, onReload?: () => void): void 
   const { title, detail } = describeError(error)
   toast.error(title, detail ? { description: detail } : undefined)
 }
+
+/**
+ * Awaits a mutation and toasts the outcome. Use it instead of `mutate(vars, { onSuccess })`: those callbacks are
+ * dropped when the calling component unmounts, which happens whenever the change removes the row or panel that
+ * started it (a released hold, a deleted line, a venue search that closes once a venue is held).
+ */
+export async function runMutation<T>(
+  mutation: Promise<T>,
+  success: string | ((result: T) => string),
+  onReload?: () => void,
+): Promise<T | undefined> {
+  try {
+    const result = await mutation
+    toast.success(typeof success === 'string' ? success : success(result))
+    return result
+  } catch (error) {
+    toastMutationError(error, onReload)
+    return undefined
+  }
+}

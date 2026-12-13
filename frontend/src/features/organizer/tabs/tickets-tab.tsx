@@ -13,7 +13,7 @@ import { applyApiError } from '@/features/auth/form-errors'
 import { useCreateTicketType, useDeleteTicketType, useTicketTypes } from '@/features/events/api'
 import { moneySchema } from '@/features/events/schemas'
 import type { TabProps } from '@/features/organizer/event-workspace-page'
-import { toastMutationError } from '@/features/organizer/feedback'
+import { runMutation } from '@/features/organizer/feedback'
 import { formatMoney } from '@/lib/dates'
 
 const ticketSchema = z.object({
@@ -33,7 +33,7 @@ export function TicketsTab({ event }: TabProps) {
   const closed = ['Completed', 'Cancelled', 'Rejected'].includes(event.status)
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <Section title="Ticket types" description="An event needs at least one ticket type before it can be published.">
         {types.isPending ? (
           <LoadingState label="Loading ticket types…" />
@@ -79,14 +79,9 @@ export function TicketsTab({ event }: TabProps) {
                           confirmLabel="Delete"
                           destructive
                           onConfirm={() => {
-                            remove.mutate(
-                              { eventId: event.id, id: type.id },
-                              {
-                                onSuccess: () => toast.success('Ticket type deleted.'),
-                                onError: (error) => {
-                                  toastMutationError(error)
-                                },
-                              },
+                            void runMutation(
+                              remove.mutateAsync({ eventId: event.id, id: type.id }),
+                              'Ticket type deleted.',
                             )
                           }}
                         />

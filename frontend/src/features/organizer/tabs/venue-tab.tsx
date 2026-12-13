@@ -1,7 +1,6 @@
 import { Building2, CalendarX, Loader2, MapPin, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Pager } from '@/components/pager'
 import { Section } from '@/components/section'
@@ -9,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import type { TabProps } from '@/features/organizer/event-workspace-page'
-import { toastMutationError } from '@/features/organizer/feedback'
+import { runMutation } from '@/features/organizer/feedback'
 import { useEventReservations, useHoldVenue, useReleaseReservation } from '@/features/reservations/api'
 import { useVenueSearch } from '@/features/venues/api'
 import type { Reservation } from '@/lib/api/types'
@@ -96,15 +95,7 @@ function ReservationCard({
           confirmLabel="Release"
           destructive
           onConfirm={() => {
-            release.mutate(
-              { id: reservation.id },
-              {
-                onSuccess: () => toast.success('Venue released.'),
-                onError: (error) => {
-                  toastMutationError(error, onReload)
-                },
-              },
-            )
+            void runMutation(release.mutateAsync({ id: reservation.id }), 'Venue released.', onReload)
           }}
         />
       ) : null}
@@ -191,14 +182,14 @@ function VenueSearch({ event }: { event: TabProps['event'] }) {
                     description={`It is held for this event's time for ${formatMoney(price.amount, price.currency)}. The venue's manager confirms the hold.`}
                     confirmLabel="Hold venue"
                     onConfirm={() => {
-                      hold.mutate(
-                        { eventId: event.id, venueId: venue.id, from: event.startsAt ?? '', to: event.endsAt ?? '' },
-                        {
-                          onSuccess: () => toast.success(`${venue.name} is held for this event.`),
-                          onError: (error) => {
-                            toastMutationError(error)
-                          },
-                        },
+                      void runMutation(
+                        hold.mutateAsync({
+                          eventId: event.id,
+                          venueId: venue.id,
+                          from: event.startsAt ?? '',
+                          to: event.endsAt ?? '',
+                        }),
+                        `${venue.name} is held for this event.`,
                       )
                     }}
                   />

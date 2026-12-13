@@ -104,7 +104,7 @@ export function OrganizerDashboardPage() {
             <StatCard label="Checked in" value={dashboard.data.registrations.checkedIn} icon={UserCheck} />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Section title="Needs your attention" description="Holds that expire soon and steps waiting for you.">
               {dashboard.data.pendingActions.length === 0 ? (
                 <EmptyState

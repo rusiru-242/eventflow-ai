@@ -112,7 +112,8 @@ describe('organizer dashboard', () => {
     expect(screen.getByRole('link', { name: 'Winter Gala' })).toHaveAttribute('href', '/organizer/events/e2')
     expect(screen.getByText('No registrations yet')).toBeInTheDocument()
 
-    const table = await screen.findByRole('table', { name: 'Events by status' })
+    // The Recharts chunk is imported on demand; under a loaded test run that can take more than a second.
+    const table = await screen.findByRole('table', { name: 'Events by status' }, { timeout: 10_000 })
     expect(within(table).getByRole('cell', { name: 'Draft' })).toBeInTheDocument()
     expect(within(table).getByRole('cell', { name: '2' })).toBeInTheDocument()
   })

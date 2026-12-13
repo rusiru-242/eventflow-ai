@@ -1,7 +1,6 @@
 import { CalendarX, Loader2, Package, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Section } from '@/components/section'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
@@ -11,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { TabProps } from '@/features/organizer/event-workspace-page'
-import { toastMutationError } from '@/features/organizer/feedback'
+import { runMutation } from '@/features/organizer/feedback'
 import {
   useAllocateEquipment,
   useBatchAvailability,
@@ -93,14 +92,10 @@ export function ResourcesTab({ event, onReload }: TabProps) {
                           confirmLabel="Release"
                           destructive
                           onConfirm={() => {
-                            release.mutate(
-                              { id: allocation.id },
-                              {
-                                onSuccess: () => toast.success('Equipment released.'),
-                                onError: (error) => {
-                                  toastMutationError(error, onReload)
-                                },
-                              },
+                            void runMutation(
+                              release.mutateAsync({ id: allocation.id }),
+                              'Equipment released.',
+                              onReload,
                             )
                           }}
                         />
@@ -238,18 +233,10 @@ function EquipmentPicker({ event }: { event: TabProps['event'] }) {
             items.length === 0 || allocate.isPending || availability.isFetching || availability.data?.fits === false
           }
           onClick={() => {
-            allocate.mutate(
-              { eventId: event.id, items, from, to },
-              {
-                onSuccess: (result) => {
-                  setQuantities({})
-                  toast.success(`Equipment held (${formatMoney(result.totalCost, result.currency)}).`)
-                },
-                onError: (error) => {
-                  toastMutationError(error)
-                },
-              },
-            )
+            void runMutation(allocate.mutateAsync({ eventId: event.id, items, from, to }), (result) => {
+              setQuantities({})
+              return `Equipment held (${formatMoney(result.totalCost, result.currency)}).`
+            })
           }}
         >
           {allocate.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}

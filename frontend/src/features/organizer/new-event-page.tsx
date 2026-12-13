@@ -76,8 +76,8 @@ export function NewEventPage() {
         title="New event"
         description="Start with the essentials. You can change them until you submit for approval."
       />
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-        <nav aria-label="Steps">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Steps" className="min-w-0">
           <ol className="flex gap-2 overflow-x-auto lg:flex-col">
             {STEPS.map((s, index) => (
               <li key={s.title}>
@@ -110,7 +110,7 @@ export function NewEventPage() {
             if (last) void submit(event)
             else void next()
           }}
-          className="flex flex-col gap-6 rounded-xl border bg-card p-5"
+          className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5"
         >
           <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold outline-none">
             Step {step + 1} of {STEPS.length}: {current.title}

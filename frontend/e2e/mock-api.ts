@@ -1,6 +1,7 @@
 import type { Page, Route, WebSocketRoute } from '@playwright/test'
 import type { components } from '../src/lib/api/schema.d.ts'
 import { meFor, type RoleName } from '../src/test/role-permissions.ts'
+import { createOrganizerMock } from './mock-organizer.ts'
 
 export const API_BASE_URL = 'http://localhost:5000'
 
@@ -113,6 +114,7 @@ export async function mockApi(page: Page, options: MockOptions) {
   let sequence = 0
   const nextId = (prefix: string) => `${prefix}-${String(++sequence)}`
   const unread = () => notifications.filter((n) => !n.readAt).length
+  const organizer = createOrganizerMock({ organizerId: meFor(role).id, publicEvents: events, nextId: (p) => nextId(p) })
   const paged = <T>(items: T[], url: URL) => {
     const page = Number(url.searchParams.get('page') ?? '1')
     const pageSize = Number(url.searchParams.get('pageSize') ?? '20')
@@ -234,7 +236,7 @@ export async function mockApi(page: Page, options: MockOptions) {
           ...cors,
           'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
           'Access-Control-Allow-Headers':
-            'authorization, content-type, idempotency-key, x-requested-with, x-signalr-user-agent',
+            'authorization, content-type, idempotency-key, if-match, x-requested-with, x-signalr-user-agent',
         },
       })
     }
@@ -282,6 +284,37 @@ export async function mockApi(page: Page, options: MockOptions) {
     if (path.startsWith('/api/v1/') || path.startsWith(HUB)) {
       if (!authorized) return problem(401, 'Unauthorized')
     }
+
+    const answered = async (reply: Promise<void>) => {
+      await reply
+      return true as const
+    }
+    const handled = await organizer.handle(method, path, url, request, {
+      json: (status, body) => answered(json(status, body)),
+      problem: (status, title, slug) =>
+        answered(
+          json(
+            status,
+            { type: slug ? `urn:eventflow:problems:${slug}` : 'about:blank', title, status },
+            'application/problem+json',
+          ),
+        ),
+      noContent: () => answered(route.fulfill({ status: 204, headers: cors })),
+      csv: (body, fileName) =>
+        answered(
+          route.fulfill({
+            status: 200,
+            headers: {
+              ...cors,
+              'Access-Control-Expose-Headers': 'Content-Disposition',
+              'Content-Type': 'text/csv; charset=utf-8',
+              'Content-Disposition': `attachment; filename="${fileName}"`,
+            },
+            body,
+          }),
+        ),
+    })
+    if (handled) return
 
     const seat = /^\/api\/v1\/events\/([^/]+)\/(registrations|waitlist)$/.exec(path)
     if (method === 'POST' && seat) {
@@ -444,7 +477,7 @@ export async function mockApi(page: Page, options: MockOptions) {
     }
   })
 
-  return { unexpected, notify, liveConnections: () => sockets.length }
+  return { unexpected, notify, liveConnections: () => sockets.length, organizer }
 }
 
 /** Collects Content-Security-Policy violations and uncaught errors on the page. */

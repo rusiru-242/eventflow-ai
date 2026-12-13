@@ -26,7 +26,7 @@ import { formatDateTime } from '@/lib/dates'
 export function OverviewTab({ event, readiness, onReload }: TabProps) {
   const canEdit = readiness.actions.some((a) => a.action === 'edit' && a.allowed)
   return (
-    <div className="grid gap-8 xl:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex flex-col gap-8">
         <Section title="Readiness" description="What this event needs before each next step.">
           <ReadinessChecklist readiness={readiness} />

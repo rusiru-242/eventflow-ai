@@ -25,7 +25,7 @@ import {
 } from '@/features/budgets/api'
 import { moneySchema } from '@/features/events/schemas'
 import type { TabProps } from '@/features/organizer/event-workspace-page'
-import { isStale, toastMutationError } from '@/features/organizer/feedback'
+import { isStale, runMutation, toastMutationError } from '@/features/organizer/feedback'
 import { selectClass } from '@/features/organizer/ui'
 import { ApiError } from '@/lib/api-client'
 import type { Budget, BudgetCategory, RuleResult } from '@/lib/api/types'
@@ -81,7 +81,7 @@ export function BudgetTab({ event, onReload }: TabProps) {
       >
         <RuleList results={data.evaluation.results} />
       </Section>
-      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Section title="Lines">
           <BudgetLines budget={data} eventId={event.id} editable={editable && !locked} />
         </Section>
@@ -230,14 +230,9 @@ function BudgetLines({ budget, eventId, editable }: { budget: Budget; eventId: s
                     confirmLabel="Remove"
                     destructive
                     onConfirm={() => {
-                      remove.mutate(
-                        { eventId, itemId: item.id, version: item.version },
-                        {
-                          onSuccess: () => toast.success('Line removed.'),
-                          onError: (error) => {
-                            toastMutationError(error)
-                          },
-                        },
+                      void runMutation(
+                        remove.mutateAsync({ eventId, itemId: item.id, version: item.version }),
+                        'Line removed.',
                       )
                     }}
                   />
@@ -398,18 +393,10 @@ function Suggestions({ eventId }: { eventId: string }) {
         className="self-start"
         disabled={picked.length === 0 || accept.isPending}
         onClick={() => {
-          accept.mutate(
-            { eventId, keys: picked },
-            {
-              onSuccess: () => {
-                setPicked([])
-                toast.success('Suggested lines added.')
-              },
-              onError: (error) => {
-                toastMutationError(error)
-              },
-            },
-          )
+          void runMutation(accept.mutateAsync({ eventId, keys: picked }), () => {
+            setPicked([])
+            return 'Suggested lines added.'
+          })
         }}
       >
         {accept.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
