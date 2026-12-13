@@ -11,6 +11,8 @@ public static class EventAuditActions
     public const string WaitlistJoined = "waitlist.joined";
     public const string WaitlistLeft = "waitlist.left";
     public const string CheckInScan = "checkin.scan";
+    public const string AttendeesExported = "attendees.exported";
+    public const string PlanningRequestSaved = "planning.request_saved";
 
     public const string EventEntity = "Event";
     public const string RegistrationEntity = "EventRegistration";

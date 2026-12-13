@@ -50,55 +50,18 @@ public sealed class SchedulingService(
                     new Dictionary<string, object?> { ["eventStatus"] = ev.Status.ToString() });
             }
 
-            // 2–3. Venues and equipment; then re-read the holds under the locks.
+            // 2–3. Venues and equipment; 4. the budget row. Then read the holds and the budget under the locks.
             await approvals.LockResourcesAsync(eventId, now, c);
-            var (reservations, allocations) = await approvals.ActiveResourcesAsync(eventId, now, track: false, c);
-
-            // 4. The budget row.
             await BudgetService.LockBudgetAsync(db, eventId, c);
-            var budget = await db.EventBudgets.FirstOrDefaultAsync(b => b.EventId == eventId, c);
+            var facts = await approvals.LoadFactsAsync(ev, now, trackResources: false, trackBudget: true, c);
+            var (allocations, budget, lines) = (facts.Allocations, facts.Budget, facts.Lines);
 
-            var problems = new List<string>();
-            var pending = new List<PendingConfirmation>();
-            var reservation = ev.StartsAt is { } startsAt && ev.EndsAt is { } endsAt
-                ? reservations.FirstOrDefault(r => r.During.Start <= startsAt && r.During.End >= endsAt)
-                : null;
-            if (ev.StartsAt is null || ev.EndsAt is null)
-            {
-                problems.Add("The event needs a start and an end time.");
-            }
-            else if (reservation is null)
-            {
-                problems.Add("The event needs an active venue reservation covering its dates.");
-            }
-            else if (reservation.Status != BookingStatus.Confirmed)
-            {
-                pending.Add(new PendingConfirmation("reservation", reservation.Id, reservation.Status, reservation.HoldExpiresAt,
-                    "The venue reservation is waiting for a venue manager to confirm it."));
-            }
-
-            pending.AddRange(allocations.Where(a => a.Status != BookingStatus.Confirmed).Select(a =>
-                new PendingConfirmation("allocation", a.Id, a.Status, a.HoldExpiresAt,
-                    "The equipment allocation is waiting for a resource manager to confirm it.")));
-
-            var lines = budget is null ? [] : await BudgetService.ActiveLinesAsync(db, budget.Id, c);
-            if (budget is null)
-            {
-                problems.Add("The event needs a budget.");
-            }
-            else if (lines.Count == 0)
-            {
-                problems.Add("The budget needs at least one item.");
-            }
-
-            var ruleFailures = budget is null
-                ? []
-                : (await BudgetService.EvaluateAsync(db, budget, lines, now, c)).Results
-                    .Where(r => !r.Passed && r.Severity == RuleSeverity.Blocking).ToList();
-            if (problems.Count > 0 || pending.Count > 0 || ruleFailures.Count > 0)
+            var check = EventPreconditions.ForSchedule(facts);
+            var reservation = check.Reservation;
+            if (!check.Ok)
             {
                 throw ProblemException.Conflict(ProblemTypes.NotReadyToSchedule, "The event cannot be scheduled yet.",
-                    new Dictionary<string, object?> { ["pending"] = pending, ["problems"] = problems, ["ruleFailures"] = ruleFailures });
+                    new Dictionary<string, object?> { ["pending"] = check.Pending, ["problems"] = check.Problems, ["ruleFailures"] = check.RuleFailures });
             }
 
             // Lock the budget first and write it, then move the event: one transaction, so all or nothing.

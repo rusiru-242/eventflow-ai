@@ -910,6 +910,51 @@
         }
       }
     },
+    "/api/v1/events/{eventId}/attendees/export": {
+      "get": {
+        "tags": [
+          "Attendees"
+        ],
+        "summary": "The event's registrations as CSV: name, ticket type, status, registered at, checked in at (UTC). E-mail addresses only for attendees.read_any. Audited (attendees.exported). 5 a minute per IP (RateLimiting:AttendeeExportsPerMinute).",
+        "operationId": "ExportAttendees",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -4950,6 +4995,69 @@
         }
       }
     },
+    "/api/v1/organizer/dashboard": {
+      "get": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "The caller's events: counts by status, the next scheduled/published ones, pending actions (holds expiring within 48 h, changes requested, waiting for approval or confirmations, ready to schedule or publish) and registration totals.",
+        "operationId": "GetOrganizerDashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerDashboardResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/readiness": {
+      "get": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "The checklist before submit, schedule and publish (each item names the commands it blocks) and the actions that apply in the current status, with the reasons a command would refuse. Uses the commands' own checks over a snapshot read without locks. Organizer (events.read_own) or events.read_any; 404 otherwise.",
+        "operationId": "GetEventReadiness",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/public": {
       "get": {
         "tags": [
@@ -8857,6 +8965,55 @@
         },
         "additionalProperties": false
       },
+      "DashboardEvent": {
+        "required": [
+          "capacity",
+          "id",
+          "registered",
+          "slug",
+          "status",
+          "timeZone",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "DashboardResponse": {
         "required": [
           "nextRegistrations",
@@ -10477,6 +10634,83 @@
         },
         "additionalProperties": false
       },
+      "OrganizerDashboardResponse": {
+        "required": [
+          "eventsByStatus",
+          "generatedAt",
+          "pendingActions",
+          "registrations",
+          "totalEvents",
+          "upcoming"
+        ],
+        "type": "object",
+        "properties": {
+          "totalEvents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "eventsByStatus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusCount"
+            }
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardEvent"
+            }
+          },
+          "pendingActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingAction"
+            }
+          },
+          "registrations": {
+            "$ref": "#/components/schemas/RegistrationTotals"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PendingAction": {
+        "required": [
+          "eventId",
+          "eventTitle",
+          "kind",
+          "link",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventTitle": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "link": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PermissionInfo": {
         "required": [
           "code",
@@ -10783,6 +11017,116 @@
         },
         "additionalProperties": false
       },
+      "ReadinessAction": {
+        "required": [
+          "action",
+          "allowed",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadinessItem": {
+        "required": [
+          "detail",
+          "key",
+          "label",
+          "ok",
+          "requiredFor"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string",
+            "nullable": true
+          },
+          "requiredFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadinessResponse": {
+        "required": [
+          "actions",
+          "evaluatedAt",
+          "eventId",
+          "items",
+          "status",
+          "version",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadinessAction"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadinessItem"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleResultResponse"
+            }
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordedMovementResponse": {
         "required": [
           "movement",
@@ -10939,6 +11283,31 @@
           "Cancelled"
         ],
         "type": "string"
+      },
+      "RegistrationTotals": {
+        "required": [
+          "byEvent",
+          "checkedIn",
+          "registered"
+        ],
+        "type": "object",
+        "properties": {
+          "registered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checkedIn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "byEvent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardEvent"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "ReleaseAllocationRequest": {
         "type": "object",
@@ -11456,6 +11825,23 @@
             "format": "int32"
           },
           "shortfall": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StatusCount": {
+        "required": [
+          "count",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "count": {
             "type": "integer",
             "format": "int32"
           }
@@ -12543,6 +12929,9 @@
     },
     {
       "name": "Notifications"
+    },
+    {
+      "name": "Organizer"
     },
     {
       "name": "Public events"

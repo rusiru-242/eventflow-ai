@@ -291,6 +291,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/attendees/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The event's registrations as CSV: name, ticket type, status, registered at, checked in at (UTC). E-mail addresses only for attendees.read_any. Audited (attendees.exported). 5 a minute per IP (RateLimiting:AttendeeExportsPerMinute). */
+        get: operations["ExportAttendees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -1244,6 +1261,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizer/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's events: counts by status, the next scheduled/published ones, pending actions (holds expiring within 48 h, changes requested, waiting for approval or confirmations, ready to schedule or publish) and registration totals. */
+        get: operations["GetOrganizerDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The checklist before submit, schedule and publish (each item names the commands it blocks) and the actions that apply in the current status, with the reasons a command would refuse. Uses the commands' own checks over a snapshot read without locks. Organizer (events.read_own) or events.read_any; 404 otherwise. */
+        get: operations["GetEventReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/public": {
         parameters: {
             query?: never;
@@ -2190,6 +2241,22 @@ export interface components {
             /** Format: int32 */
             quantity: number;
         };
+        DashboardEvent: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            slug: string;
+            status: components["schemas"]["EventStatus"];
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            timeZone: string;
+            /** Format: int32 */
+            registered: number;
+            /** Format: int32 */
+            capacity: number;
+        };
         DashboardResponse: {
             /** Format: int32 */
             upcomingRegistrations: number;
@@ -2670,6 +2737,26 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        OrganizerDashboardResponse: {
+            /** Format: int32 */
+            totalEvents: number;
+            eventsByStatus: components["schemas"]["StatusCount"][];
+            upcoming: components["schemas"]["DashboardEvent"][];
+            pendingActions: components["schemas"]["PendingAction"][];
+            registrations: components["schemas"]["RegistrationTotals"];
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        PendingAction: {
+            kind: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            message: string;
+            /** Format: date-time */
+            dueAt?: string | null;
+            link: string;
+        };
         PermissionInfo: {
             code: string;
             module: string;
@@ -2762,6 +2849,32 @@ export interface components {
             salesOpen: boolean;
             soldOut: boolean;
         };
+        ReadinessAction: {
+            action: string;
+            allowed: boolean;
+            reasons: string[];
+        };
+        ReadinessItem: {
+            key: string;
+            label: string;
+            ok: boolean;
+            detail: string;
+            link?: string | null;
+            requiredFor: string[];
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        ReadinessResponse: {
+            /** Format: uuid */
+            eventId: string;
+            status: components["schemas"]["EventStatus"];
+            actions: components["schemas"]["ReadinessAction"][];
+            items: components["schemas"]["ReadinessItem"][];
+            warnings: components["schemas"]["RuleResultResponse"][];
+            /** Format: date-time */
+            evaluatedAt: string;
+            version: string;
+        };
         RecordedMovementResponse: {
             movement: components["schemas"]["MovementResponse"];
             summary: components["schemas"]["MovementSummary"];
@@ -2809,6 +2922,13 @@ export interface components {
         };
         /** @enum {string} */
         RegistrationStatus: "Registered" | "Cancelled";
+        RegistrationTotals: {
+            /** Format: int32 */
+            registered: number;
+            /** Format: int32 */
+            checkedIn: number;
+            byEvent: components["schemas"]["DashboardEvent"][];
+        };
         ReleaseAllocationRequest: {
             reason?: string | null;
         };
@@ -2970,6 +3090,11 @@ export interface components {
             demand: number;
             /** Format: int32 */
             shortfall: number;
+        };
+        StatusCount: {
+            status: components["schemas"]["EventStatus"];
+            /** Format: int32 */
+            count: number;
         };
         StockAdjustmentRequest: {
             /** Format: int32 */
@@ -3923,6 +4048,44 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportAttendees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6962,6 +7125,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkAllReadResponse"];
+                };
+            };
+        };
+    };
+    GetOrganizerDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerDashboardResponse"];
+                };
+            };
+        };
+    };
+    GetEventReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

@@ -155,6 +155,11 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "me/dashboard", [Authenticated]),
         ("POST", "contact/", [Anonymous]),
         ("GET", "events/{eventId:guid}/approvals/", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
+
+        // Phase 10: organizer dashboard, readiness and attendee export.
+        ("GET", "organizer/dashboard", [Permissions.Events.ReadOwn]),
+        ("GET", "events/{eventId:guid}/readiness", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
+        ("GET", "events/{eventId:guid}/attendees/export", [Permissions.Attendees.ReadOwnEvents, Permissions.Attendees.ReadAny]),
     ];
 
     private static readonly string[] FeaturePrefixes =
@@ -164,6 +169,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         "equipment", "equipment-categories", "equipment-units", "allocations", "resources",
         "budget-rules", "approval-policies", "approvals",
         "notifications", "me/notification-preferences", "me/dashboard", "contact",
+        "organizer",
     ];
 
     [Fact]
