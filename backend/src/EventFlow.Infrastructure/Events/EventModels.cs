@@ -66,3 +66,13 @@ public sealed record TicketTypeCommand(
     string Name, decimal Price, string? Currency, int Capacity, DateTime? SalesStartsAt, DateTime? SalesEndsAt);
 
 public sealed record PublicEventQuery(string? Q, string? Category, DateTime? From, DateTime? To, bool Descending);
+
+/// <summary>A row of the staff event list.</summary>
+public sealed record EventAdminSummary(
+    Guid Id, string Title, string Slug, EventStatus Status, CategoryRef Category, Guid OrganizerId, string? OrganizerName,
+    DateTime? StartsAt, DateTime? EndsAt, string TimeZone, EventVisibility Visibility, DateTime UpdatedAt);
+
+/// <summary>GET /events filters: title search, status, category slug, organizer and the start time's range.</summary>
+public sealed record EventListQuery(
+    string? Search, EventStatus? Status, string? Category, Guid? OrganizerId, DateTime? From, DateTime? To);
+

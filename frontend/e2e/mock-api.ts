@@ -1,7 +1,8 @@
 import type { Page, Route, WebSocketRoute } from '@playwright/test'
 import type { components } from '../src/lib/api/schema.d.ts'
 import { meFor, type RoleName } from '../src/test/role-permissions.ts'
-import { createOrganizerMock } from './mock-organizer.ts'
+import { createOrganizerMock, type Reply } from './mock-organizer.ts'
+import { createStaffMock } from './mock-staff.ts'
 
 export const API_BASE_URL = 'http://localhost:5000'
 
@@ -115,6 +116,7 @@ export async function mockApi(page: Page, options: MockOptions) {
   const nextId = (prefix: string) => `${prefix}-${String(++sequence)}`
   const unread = () => notifications.filter((n) => !n.readAt).length
   const organizer = createOrganizerMock({ organizerId: meFor(role).id, publicEvents: events, nextId: (p) => nextId(p) })
+  const staff = createStaffMock(role)
   const paged = <T>(items: T[], url: URL) => {
     const page = Number(url.searchParams.get('page') ?? '1')
     const pageSize = Number(url.searchParams.get('pageSize') ?? '20')
@@ -289,7 +291,7 @@ export async function mockApi(page: Page, options: MockOptions) {
       await reply
       return true as const
     }
-    const handled = await organizer.handle(method, path, url, request, {
+    const replies: Reply = {
       json: (status, body) => answered(json(status, body)),
       problem: (status, title, slug) =>
         answered(
@@ -313,7 +315,9 @@ export async function mockApi(page: Page, options: MockOptions) {
             body,
           }),
         ),
-    })
+    }
+    if (await staff.handle(method, path, url, request, replies)) return
+    const handled = await organizer.handle(method, path, url, request, replies)
     if (handled) return
 
     const seat = /^\/api\/v1\/events\/([^/]+)\/(registrations|waitlist)$/.exec(path)

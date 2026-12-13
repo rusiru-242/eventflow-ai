@@ -23,6 +23,7 @@ public static class OutboxTypes
     public const string ApprovalDecided = "approval.decided";
     public const string ApprovalReminder = "approval.reminder";
     public const string EventScheduled = "event.scheduled";
+    public const string ResourceShortageDetected = "resource.shortage_detected";
 }
 
 internal static class Outbox

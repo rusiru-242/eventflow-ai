@@ -169,10 +169,38 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "proposals/{id:guid}", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("GET", "proposals/{id:guid}/validation", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("POST", "proposals/{id:guid}/execute", [Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny]),
+
+        // Phase 11: staff screens.
+        ("GET", "events/", [Permissions.Events.ReadAny]),
+        ("GET", "admin/overview",
+            [Permissions.Events.ReadAny, Permissions.Users.Manage, Permissions.Roles.Manage, Permissions.Venues.Manage,
+            Permissions.Equipment.Manage, Permissions.Approvals.DecideAssigned, Permissions.Approvals.Override,
+            Permissions.Budgets.ReadAny, Permissions.BudgetRules.Manage, Permissions.ApprovalPolicies.Manage,
+            Permissions.Audit.Read, Permissions.Settings.Manage, Permissions.Ai.Monitor, Permissions.ContactMessages.Manage]),
+        ("GET", "admin/system-health", [Permissions.Settings.Manage, Permissions.Ai.Monitor]),
+        ("GET", "users/", [Permissions.Users.Manage]),
+        ("POST", "users/", [Permissions.Users.Manage]),
+        ("GET", "users/{id:guid}", [Permissions.Users.Manage]),
+        ("PUT", "users/{id:guid}/roles", [Permissions.Users.Manage]),
+        ("POST", "users/{id:guid}/lock", [Permissions.Users.Manage]),
+        ("POST", "users/{id:guid}/unlock", [Permissions.Users.Manage]),
+        ("GET", "roles/", [Permissions.Roles.Manage]),
+        ("GET", "roles/{id:guid}/permissions", [Permissions.Roles.Manage]),
+        ("PUT", "roles/{id:guid}/permissions", [Permissions.Roles.Manage]),
+        ("GET", "permissions/", [Permissions.Roles.Manage]),
+        ("GET", "audit-logs/", [Permissions.Audit.Read]),
+        ("GET", "audit-logs/{id:guid}", [Permissions.Audit.Read]),
+        ("GET", "audit-logs/export", [Permissions.Audit.Read]),
+        ("GET", "settings/", [Permissions.Settings.Manage]),
+        ("PUT", "settings/", [Permissions.Settings.Manage]),
+        ("GET", "budgets/", [Permissions.Budgets.ReadAny]),
+        ("GET", "contact-messages/", [Permissions.ContactMessages.Manage]),
+        ("POST", "contact-messages/{id:guid}/handle", [Permissions.ContactMessages.Manage]),
     ];
 
     private static readonly string[] FeaturePrefixes =
     [
+        "admin", "users", "roles", "permissions", "audit-logs", "settings", "budgets", "contact-messages",
         "event-categories", "events", "registrations", "waitlist", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins",
         "venues", "venue-features", "reservations",
         "equipment", "equipment-categories", "equipment-units", "allocations", "resources",

@@ -158,4 +158,6 @@ public static class ProblemTypes
 
     // AI (contract v1, Phase 10): every AI endpoint except planning requests until Phases 13–17.
     public const string AiNotEnabled = "ai-not-enabled";
+    public const string EmailTaken = "email-taken";
+    public const string EmailNotConfigured = "email-not-configured";
 }

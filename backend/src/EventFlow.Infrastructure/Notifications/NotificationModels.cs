@@ -24,7 +24,7 @@ public static class NotificationCatalog
         OutboxTypes.ReservationExpired, OutboxTypes.ReservationCancelled,
         OutboxTypes.AllocationHeld, OutboxTypes.AllocationConfirmed, OutboxTypes.AllocationReleased, OutboxTypes.AllocationExpired,
         OutboxTypes.ApprovalRequested, OutboxTypes.ApprovalDecided, OutboxTypes.ApprovalReminder,
-        OutboxTypes.EventScheduled,
+        OutboxTypes.EventScheduled, OutboxTypes.ResourceShortageDetected,
     ];
 
     /// <summary>The channels a user can turn on or off (Push arrives with the mobile app, Phase 12).</summary>
@@ -56,6 +56,7 @@ public static class NotificationCatalog
         [OutboxTypes.ApprovalReminder] = Approvers,
         [OutboxTypes.ApprovalDecided] = Organizers,
         [OutboxTypes.EventScheduled] = Organizers,
+        [OutboxTypes.ResourceShortageDetected] = [.. AllocationConfirmers, .. Organizers],
     };
 
     /// <summary>The types that apply to a user with these permissions, in catalog order (preferences show and accept only these).</summary>

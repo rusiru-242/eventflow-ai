@@ -88,6 +88,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   '*': 'Everything else',
   'event.cancelled': 'Event cancelled',
   'event.scheduled': 'Event scheduled',
+  'resource.shortage_detected': 'Equipment shortage',
   'registration.cancelled': 'Registration cancelled',
   'registration.promoted': 'Waitlist place became a seat',
   'reservation.held': 'Venue hold to confirm',

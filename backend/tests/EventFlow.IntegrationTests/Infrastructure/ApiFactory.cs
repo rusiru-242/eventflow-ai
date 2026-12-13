@@ -60,6 +60,7 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
             builder.UseSetting("RateLimiting:ContactPerMinute", "10000");
             builder.UseSetting("RateLimiting:HubConnectionsPerMinute", "10000");
             builder.UseSetting("RateLimiting:AttendeeExportsPerMinute", "10000");
+            builder.UseSetting("RateLimiting:AuditExportsPerMinute", "10000");
         }
 
         // Background jobs never run on their own in tests; a test enables one through Settings or runs it directly.

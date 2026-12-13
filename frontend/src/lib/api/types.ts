@@ -188,3 +188,25 @@ export function idempotencyKeyFor(variables: object): Record<string, string> {
   }
   return { 'Idempotency-Key': key }
 }
+
+// ---- Staff screens (Phase 11) -----------------------------------------------------------------------------------
+
+export type AdminOverview = Schemas['AdminOverviewResponse']
+export type SystemHealth = Schemas['SystemHealthResponse']
+export type AuditLogItem = Schemas['AuditLogItem']
+export type AuditLogDetail = Schemas['AuditLogDetail']
+export type AuditLogPage = Schemas['AuditLogItemPagedResponse']
+export type BudgetListItem = Schemas['BudgetListItem']
+export type BudgetListPage = Schemas['BudgetListItemPagedResponse']
+export type Setting = Schemas['SettingResponse']
+export type SettingChange = Schemas['SettingChange']
+export type ContactMessage = Schemas['ContactMessageResponse']
+export type ContactMessagePage = Schemas['ContactMessageResponsePagedResponse']
+export type EventAdminPage = Schemas['EventAdminSummaryPagedResponse']
+export type EventAdminSummary = Schemas['EventAdminSummary']
+export type UserSummary = Schemas['UserSummary']
+export type UserPage = Schemas['UserSummaryPagedResult']
+export type CreateUserInput = Schemas['CreateUserRequest']
+export type RoleSummary = Schemas['RoleSummary']
+export type RolePermissions = Schemas['RolePermissions']
+export type PermissionInfo = Schemas['PermissionInfo']

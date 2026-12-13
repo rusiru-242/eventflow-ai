@@ -1,4 +1,5 @@
 using EventFlow.Application.Authorization;
+using EventFlow.Application.Common;
 using EventFlow.Domain.Access;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Persistence;
@@ -31,13 +32,12 @@ public sealed class UserAdministrationService(
     RefreshTokenService refreshTokens,
     SecurityStampValidator stampValidator,
     AuditWriter audit,
+    AuthService auth,
+    IAccountEmailSender emailSender,
     TimeProvider timeProvider)
 {
     /// <summary>Serializes changes that could remove the last administrator (pg_advisory_xact_lock key).</summary>
     private const long AdminChangeLockKey = 7_303_000_003;
-
-    /// <summary>SystemAdministrator must keep these, or nobody could manage users and roles any more.</summary>
-    private static readonly string[] AdministratorEssentials = [Permissions.Users.Manage, Permissions.Roles.Manage];
 
     /// <summary>
     /// Users whose cached security stamp must be dropped once the transaction has committed. (Dropping it earlier
@@ -48,9 +48,26 @@ public sealed class UserAdministrationService(
     // ---------------------------------------------------------------- users
 
     public async Task<PagedResult<UserSummary>> ListUsersAsync(
-        int page, int pageSize, string? search, CancellationToken cancellationToken = default)
+        int page, int pageSize, string? search, string? role = null, bool? locked = null, CancellationToken cancellationToken = default)
     {
         var query = db.Users.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var members = from ur in db.UserRoles
+                          join r in db.Roles on ur.RoleId equals r.Id
+                          where r.Name == role
+                          select ur.UserId;
+            query = query.Where(u => members.Contains(u.Id));
+        }
+
+        if (locked is { } isLocked)
+        {
+            var at = timeProvider.GetUtcNow();
+            query = isLocked
+                ? query.Where(u => u.LockoutEnd != null && u.LockoutEnd > at)
+                : query.Where(u => u.LockoutEnd == null || u.LockoutEnd <= at);
+        }
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -97,6 +114,62 @@ public sealed class UserAdministrationService(
         return new UserSummary(page.Id, page.Email!, profile?.FirstName ?? string.Empty, profile?.LastName ?? string.Empty,
             page.EmailConfirmed, page.LockoutEnd is { } end && end > timeProvider.GetUtcNow(), page.LockoutEnd,
             roles.GetValueOrDefault(userId) ?? []);
+    }
+
+    /// <summary>
+    /// Creates a staff account with no password and sends the confirmation e-mail. The person confirms the address and
+    /// then chooses a password with "Forgot password"; an administrator never sets or sees one.
+    /// </summary>
+    public async Task<UserSummary> CreateStaffAsync(
+        Guid actorId, string email, string firstName, string lastName, IReadOnlyCollection<string> roleNames,
+        CancellationToken cancellationToken = default)
+    {
+        if (!emailSender.IsConfigured)
+        {
+            throw new ProblemException(503, ProblemTypes.EmailNotConfigured,
+                "E-mail delivery is not configured, so the new user could not confirm the account.");
+        }
+
+        var address = email.Trim();
+        var target = roleNames.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var known = await db.Roles.AsNoTracking().Select(r => r.Name!).ToListAsync(cancellationToken);
+        var unknown = target.Where(r => !known.Contains(r, StringComparer.Ordinal)).ToList();
+        if (unknown.Count > 0)
+        {
+            throw ProblemException.Validation("roles", $"Unknown role(s): {string.Join(", ", unknown)}.");
+        }
+
+        ApplicationUser? created = null;
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async ct =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            if (await userManager.FindByEmailAsync(address) is not null)
+            {
+                throw ProblemException.Conflict(ProblemTypes.EmailTaken, "An account with this e-mail address already exists.");
+            }
+
+            var user = new ApplicationUser { UserName = address, Email = address };
+            var result = await userManager.CreateAsync(user);
+            if (!result.Succeeded)
+            {
+                throw ProblemException.Validation("email", "The e-mail address is not valid.");
+            }
+
+            Check(await userManager.AddToRolesAsync(user, target));
+            db.UserProfiles.Add(new UserProfile
+            {
+                UserId = user.Id, FirstName = firstName.Trim(), LastName = lastName.Trim(), TimeZone = "UTC",
+            });
+            audit.Add(AuditActions.UserCreatedByAdmin, AuditWriter.UserEntity, user.Id.ToString(), actorId, new { roles = target });
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            created = user;
+        }, cancellationToken);
+
+        await auth.SendConfirmationAsync(created!, cancellationToken);
+        return (await GetUserAsync(created!.Id, cancellationToken))!;
     }
 
     public Task<OperationResult> SetRolesAsync(
@@ -229,7 +302,7 @@ public sealed class UserAdministrationService(
     }
 
     public Task<OperationResult> SetRolePermissionsAsync(
-        Guid actorId, Guid roleId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken = default) =>
+        Guid actorId, Guid roleId, IReadOnlyCollection<string> codes, string reason, CancellationToken cancellationToken = default) =>
         InAdminTransactionAsync(async ct =>
         {
             var role = await db.Roles.AsNoTracking().SingleOrDefaultAsync(r => r.Id == roleId, ct);
@@ -246,16 +319,15 @@ public sealed class UserAdministrationService(
                 return OperationResult.Invalid(FieldErrors.Of("permissions", $"Unknown permission(s): {string.Join(", ", unknown)}."));
             }
 
-            if (role.Name == ReferenceData.Roles.SystemAdministrator && AdministratorEssentials.Any(e => !target.Contains(e)))
-            {
-                return OperationResult.Conflict(
-                    $"SystemAdministrator must keep {string.Join(" and ", AdministratorEssentials)}.");
-            }
-
             var current = await (from rp in db.RolePermissions
                                  join p in db.Permissions on rp.PermissionId equals p.Id
                                  where rp.RoleId == roleId
                                  select p.Code).ToListAsync(ct);
+            if (role.Name == ReferenceData.Roles.SystemAdministrator && current.Except(target, StringComparer.Ordinal).Any())
+            {
+                return OperationResult.Conflict("The SystemAdministrator role's permissions cannot be reduced.");
+            }
+
             var added = target.Except(current, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
             var removed = current.Except(target, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
             if (added.Count == 0 && removed.Count == 0)
@@ -267,7 +339,7 @@ public sealed class UserAdministrationService(
             await db.RolePermissions.Where(rp => rp.RoleId == roleId && removedIds.Contains(rp.PermissionId)).ExecuteDeleteAsync(ct);
             db.RolePermissions.AddRange(added.Select(c => new RolePermission { RoleId = roleId, PermissionId = permissions[c] }));
             audit.Add(AuditActions.RolePermissionsChanged, AuditWriter.RoleEntity, roleId.ToString(), actorId,
-                new { role = role.Name, added, removed });
+                new { role = role.Name, added, removed, reason = reason.Trim() });
             await db.SaveChangesAsync(ct);
 
             // Access tokens carry permissions: outdate the tokens of everyone with this role, so their next refresh

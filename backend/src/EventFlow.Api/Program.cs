@@ -6,6 +6,7 @@ using EventFlow.Api.Notifications;
 using EventFlow.Api.Seeding;
 using EventFlow.Application;
 using EventFlow.Application.Common;
+using EventFlow.Infrastructure.Admin;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Jobs;
@@ -63,6 +64,7 @@ builder.Services.AddSignalR(options =>
         options.EnableDetailedErrors = false;
     })
     .AddJsonProtocol(options => JsonConfiguration.Apply(options.PayloadSerializerOptions));
+builder.Services.AddAdministration(builder.Configuration);           // staff screens (overview, audit, settings)
 builder.Services.AddBackgroundJobs(builder.Configuration);           // recurring jobs (Jobs:<Name>:Enabled)
 builder.Services.AddConfiguredJson();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
@@ -153,6 +155,7 @@ app.MapApprovalEndpoints();
 app.MapNotificationEndpoints();
 app.MapOrganizerEndpoints();
 app.MapAiEndpoints();
+app.MapStaffEndpoints();
 app.MapHub<NotificationsHub>(NotificationsHub.Path, options =>
     {
         // Long polling would put the token in many request URLs; WebSockets and SSE need one connection each.

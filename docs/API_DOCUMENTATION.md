@@ -159,13 +159,14 @@ API log (no e-mail is sent).
 
 ## Administration
 
-All need the stated permission (SystemAdministrator has both by default); otherwise **403**.
+All need the stated permission (SystemAdministrator has them all by default); otherwise **403**.
 
 ### Users: `users.manage`
 
 | Method & path | Body | Success | Errors |
 |---|---|---|---|
-| `GET /api/v1/users?page=1&pageSize=20&search=` | | **200** `{ items: [UserSummary], page, pageSize, totalCount }`; `search` matches e-mail, first or last name | 400 (`page` ≥ 1, `pageSize` 1–100) |
+| `GET /api/v1/users?page=1&pageSize=20&search=&role=&locked=` | | **200** `{ items: [UserSummary], page, pageSize, totalCount }`; `search` matches e-mail, first or last name; `role` is a role name; `locked` is `true`/`false` | 400 (`page` ≥ 1, `pageSize` 1–100) |
+| `POST /api/v1/users` | `{ email, firstName, lastName, roles: [..] }` | **201** `UserSummary`: a staff account without a password; the confirmation link is e-mailed (Development logs it) and the person then uses forgot-password | 400; 409 `email-taken`; 503 `email-not-configured` |
 | `GET /api/v1/users/{id}` | | **200** `UserSummary` | 404 |
 | `PUT /api/v1/users/{id}/roles` | `{ roles: ["EventOrganizer", …] }` (role names) | **204**; the user's sessions end | 400 (unknown role); 404; 409 (removing your own admin role, or the last admin) |
 | `POST /api/v1/users/{id}/lock` | | **204**: locked indefinitely, sessions end | 404; 409 (yourself, or the last admin) |
@@ -179,11 +180,59 @@ All need the stated permission (SystemAdministrator has both by default); otherw
 |---|---|---|---|
 | `GET /api/v1/roles` | | **200** `[{ id, name, description, isSystem, permissionCount, userCount }]` | |
 | `GET /api/v1/roles/{id}/permissions` | | **200** `{ roleId, roleName, permissions: [..] }` | 404 |
-| `PUT /api/v1/roles/{id}/permissions` | `{ permissions: ["events.create", …] }` (replaces the set) | **204**; members' current access tokens stop working within 60 s and their next refresh carries the new set | 400 (unknown code); 404; 409 (SystemAdministrator must keep `users.manage` and `roles.manage`) |
+| `PUT /api/v1/roles/{id}/permissions` | `{ permissions: ["events.create", …], reason }` (replaces the set; `reason` is 3–500 characters and audited) | **204**; members' current access tokens stop working within 60 s and their next refresh carries the new set | 400 (unknown code, missing reason); 404; 409 (SystemAdministrator cannot lose any permission) |
 | `GET /api/v1/permissions` | | **200** `[{ code, module, description }]` (41 codes) | |
 
 Roles are the six system roles from [DATABASE_DESIGN.md §7](DATABASE_DESIGN.md). They cannot be created, renamed or
 deleted through the API.
+
+### Overview and system health: `/api/v1/admin`
+
+| Method & path | Permission | Success |
+|---|---|---|
+| `GET /admin/overview` | any admin-area permission | **200** `{ usersByRole, eventsByStatus, pendingApprovals, holdsExpiring: { venue, equipment }, activeShortages, outbox: { pending, deadLetter }, recentActivity, generatedAt }`. A section the caller has no permission for is `null`. `holdsExpiring` counts holds expiring within 48 hours |
+| `GET /admin/system-health` | `settings.manage` or `ai.monitor` | **200** `{ version, databaseHealthy, outbox, jobs: [{ name, enabled, intervalSeconds, lastStartedAt, lastFinishedAt, lastOutcome, itemsProcessed }], note, checkedAt }`. Job runs are those of the answering instance only |
+
+### Audit logs: `audit.read`
+
+| Method & path | Query | Success | Errors |
+|---|---|---|---|
+| `GET /audit-logs` | `actorId`, `actorType`, `action`, `entityType`, `entityId` (exact), `from`/`to` (UTC, `to` exclusive), `sort=occurredAt[:asc\|desc]`, paging | **200** page of `{ id, occurredAt, actorId, actorName, actorType, action, entityType, entityId }`, newest first | 400 |
+| `GET /audit-logs/{id}` | | **200** the entry with `changes`, `ipAddress`, `correlationId` | 404 |
+| `GET /audit-logs/export` | the same filters; `from` and `to` required | **200** streamed `text/csv`, oldest first; the export itself is audited (`audit.exported`) | 400 (range over `Audit:MaxExportDays`, 31); 429 (more than `RateLimiting:AuditExportsPerMinute`, 3, per IP) |
+
+### Settings: `settings.manage`
+
+`GET /settings` returns `[{ key, type, value, label, description, readOnly, min, max, updatedAt }]`.
+`PUT /settings` takes `{ changes: [{ key, value }] }`; settings not listed stay. It has no ETag / `If-Match`: the last
+write wins per key, and every change is audited with the value before and after. Unknown, read-only, repeated or
+invalid values are **400**.
+
+| Key | Type | Effect |
+|---|---|---|
+| `platform.name` | string, 2–60 | Footer of notification e-mails |
+| `contact.email` | e-mail or empty | Contact address in notification e-mails |
+| `approvals.reminder_hours` | integer, 1–168 | How long a request waits before approvers are reminded |
+| `notifications.email_enabled` | boolean | Turns notification e-mails on or off platform-wide (account e-mails are always sent) |
+| `currency.default` | read-only | LKR |
+
+### Budget list: `GET /api/v1/budgets` (`budgets.read_any`)
+
+`status`, `overLimit`, `hasBlockingFailures`, `q` (event title), paging. Each item is `{ budgetId, eventId, eventTitle,
+eventStatus, status, totalLimit, planned, currency, overLimit, hasBlockingFailures, warningCount, updatedAt }`, with the
+active rules run at request time.
+
+### All events: `GET /api/v1/events` (`events.read_any`)
+
+`q` (title), `status`, `category` (slug), `organizerId`, `from`/`to` (start, UTC),
+`sort=updatedAt|startsAt|title[:asc|desc]`, paging.
+
+### Contact messages: `contact_messages.manage`
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /contact-messages?handled=true\|false` | **200** page, newest first | 400 |
+| `POST /contact-messages/{id}/handle` | **200** the message (idempotent) | 404 |
 
 ## Event categories: `/api/v1/event-categories`
 
@@ -817,5 +866,5 @@ pushes `unreadCountChanged` to the user's other tabs.
 |---|---|---|
 | `{ name, email, subject, message, website }` (`website` must be left empty) | **202** `{ status: "received" }` | 400 (validation), 429 (more than 3 a minute per IP) |
 
-The message is stored for staff (`contact_messages`, read in the admin portal in Phase 11); no e-mail is sent. A
+The message is stored for staff (`contact_messages`, read in the admin portal); no e-mail is sent. A
 filled `website` field (a honeypot hidden from people) gets the same 202 but nothing is stored.

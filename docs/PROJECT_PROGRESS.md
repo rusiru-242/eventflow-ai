@@ -13,8 +13,8 @@ Status values: Not started · In progress · In review · Done.
 | 07 | Equipment & Resource Management | Done | Global lock order (event → venues → equipment rows → booking rows) in `LockOrder`, equipment catalogue (categories, items with SKU suggestions, serialized units, audited stock adjustments with shortage warnings), exact peak-demand availability (SQL sweep, single and batch), all-or-nothing allocations (hold/confirm/extend/release, cost estimates, event cancel/delete cascade, `ReleaseExpiredAllocationHolds` job), movement ledger (check-out/return/damaged/lost), shortage report, deadlock-checked concurrency tests, web API types and hooks. No migration. |
 | 08 | Budget & Approval Management | Done | Money rounding half away from zero (matches PostgreSQL), budgets with lines, suggestions from reservations and allocations, expenses (Idempotency-Key), configurable budget rule engine (`/budget-rules`, Warning/Blocking), approval policies with a condition DSL (`/approval-policies`), submit for approval (holds extended for the review), decisions with quorum, audited overrides and separation of duties, atomic schedule that locks the budget, `ApprovalReminders` job, web API types and hooks. One migration (`BudgetItemRemovalAndSource`: soft-removed lines and suggestion source; see DATABASE_DESIGN.md §8). |
 | 09 | Public Website & Attendee Portal | Done | Outbox dispatcher (SKIP LOCKED, savepoint per message, retry with backoff, dead letters with a Degraded health check, kicked on commit, every instance shares the work), handlers for every Phase 05–08 message, per-recipient e-mail messages, `CleanupProcessedOutbox` retention job; notifications API, preferences (channel × type), SignalR hub `/hubs/notifications` (user groups, query token on the hub path only); attendee dashboard, contact form (honeypot, 3/min), organizer `GET /events/{id}/approvals`, venue city / seats / price on `/events/public`. Web: public home, events (filters in the URL), event details with registration and waitlist, features, about, contact; attendee dashboard, discover, registrations, tickets with on-device QR and `.ics`, notifications, profile with the preferences matrix; live bell. SEO/Open Graph tags, CSP WebSocket origin. Lighthouse accessibility 100 on Home, Events and Event details. One migration (`OutboxIndexes`; see DATABASE_DESIGN.md §8). |
-| 10 | Organizer Portal | In review | Organizer dashboard, event readiness and attendee CSV export endpoints; AI API contract v1 (planning requests stored, everything else 501 until Phases 13–17, [ADR 0004](adr/0004-ai-api-contract-v1.md)); web portal: dashboard, my events, new-event wizard, event workspace (overview, tickets, venue, resources, budget, approvals, attendees, AI planning). Lighthouse accessibility 100 on the dashboard and event details. No migration. |
-| 11 | Admin Dashboard | Not started | |
+| 10 | Organizer Portal | Done | Organizer dashboard, event readiness and attendee CSV export endpoints; AI API contract v1 (planning requests stored, everything else 501 until Phases 13–17, [ADR 0004](adr/0004-ai-api-contract-v1.md)); web portal: dashboard, my events, new-event wizard, event workspace (overview, tickets, venue, resources, budget, approvals, attendees, AI planning). Lighthouse accessibility 100 on the dashboard and event details. No migration. |
+| 11 | Admin Dashboard | In review | Staff screens for approvers, venue and resource managers and administrators (overview and system health, users and staff accounts, role matrix, events, venues and reservation calendar, resources, movements and shortages, budgets and rules, approval center and policy builder, audit logs with CSV export, settings, contact messages); admin API for them; shortage notifications; charts lazy-loaded. Lighthouse accessibility 100 on the overview, approval center and reservation calendar. No migration. |
 | 12 | Flutter Mobile Application | Not started | |
 | 13 | AI Planning & Coordination Agent | Not started | |
 | 14 | AI Venue Scheduling Agent | Not started | |
@@ -46,21 +46,26 @@ Status values: Not started · In progress · In review · Done.
 - Line endings: done in Phase 06 (`.gitattributes` with `eol=lf`, Prettier `endOfLine: lf`).
 - Apply the schema to the Neon production branch in Phase 19 (same wizard, `scripts/db/neon-setup.ps1`; see NEON_SETUP.md).
 - Background jobs run in every API instance (only one runs each job at a time). If the API is scaled out a lot, move them to a dedicated worker (Phase 19).
-- Venue manager UI (venues, reservation calendar, blocks): Phase 11. Organizers search and hold venues since Phase 10.
-- Resource manager UI (catalogue, allocations, movements, shortage report): Phase 11. Organizers hold equipment since Phase 10.
+- Venue manager UI (venues, reservation calendar, blocks): done in Phase 11. Organizers search and hold venues since Phase 10.
+- Resource manager UI (catalogue, allocations, movements, shortage report): done in Phase 11.
 - Allocation cost estimates use the item's current daily rate when read; freeze the rate on the allocation if
   budgets (Phase 08) need the price at booking time (a migration would add the column).
-- The shortage report has no notification yet: send one through the outbox when stock drops below allocated demand
-  (not done in Phase 09; the dispatcher is ready, it needs a producer and a handler).
+- Shortage notifications: done in Phase 11 for stock adjustments, Lost movements and unit retirements. Moving units to
+  Maintenance or Damaged does not notify yet.
 - Approval reminders read earlier reminders from the outbox: done in Phase 09 (expression index in migration 4,
   and `CleanupProcessedOutbox` keeps processed rows at least 7 days).
 - Organizer view of approval requests: done in Phase 10.
-- Web UI for budget rules, approval policies and the approval inbox: Phase 11. Organizer budgets done in Phase 10.
+- Web UI for budget rules, approval policies and the approval inbox: done in Phase 11.
 - Allocation and reservation costs in budget suggestions are priced when read; accepting one snapshots the cost.
-- Contact messages are stored but nobody can read them in the UI yet (`contact_messages.manage`, admin portal, Phase 11).
+- Contact messages can be read and marked handled in the admin portal (Phase 11).
 - Notification preferences show only the types for the user's permissions: done in Phase 10.
 - SignalR across several API instances needs a backplane (Redis or Azure SignalR) so a notification created on one
   instance reaches a connection on another (Phase 19). Until then each instance pushes only to its own connections;
   the REST endpoints stay correct.
 - A sitemap for the public site (`robots.txt` done in Phase 10) (Phase 19).
 - The attendee export rate limit counts per IP, not per user (the limiter runs before authentication).
+- Run the real-API Playwright specs (`playwright.real-api.config.ts`) in CI against a throwaway Postgres (Phase 18).
+- System health job status is kept in memory per API instance; persist it if a fleet-wide view is needed (Phase 19).
+- `GET /budgets` runs the budget rules and filters in memory; move to stored outcomes if the number of budgets grows (Phase 18).
+- `PUT /settings` has no `If-Match`: concurrent edits of the same key are last-write-wins (both are audited).
+- Readiness details from the API show raw UTC timestamps in the approval and organizer checklists (Phase 18).

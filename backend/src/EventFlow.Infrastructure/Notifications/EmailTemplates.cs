@@ -1,4 +1,5 @@
 using System.Net;
+using EventFlow.Infrastructure.Common;
 
 namespace EventFlow.Infrastructure.Notifications;
 
@@ -8,11 +9,13 @@ namespace EventFlow.Infrastructure.Notifications;
 /// </summary>
 public static class EmailTemplates
 {
-    public static EmailMessage Render(string to, string title, string body, string? link, string webBaseUrl)
+    public static EmailMessage Render(string to, string title, string body, string? link, string webBaseUrl,
+        string platformName = PlatformSettings.DefaultPlatformName, string? contactEmail = null)
     {
         var url = AbsoluteLink(link, webBaseUrl);
-        var footer = "You receive this because of your notification settings in EventFlow AI. " +
-                     "Change them under Profile → Notifications.";
+        var footer = $"You receive this because of your notification settings in {platformName}. " +
+                     "Change them under Profile → Notifications." +
+                     (string.IsNullOrWhiteSpace(contactEmail) ? "" : $" Questions? Write to {contactEmail}.");
         var text = url is null
             ? $"{title}\n\n{body}\n\n--\n{footer}\n"
             : $"{title}\n\n{body}\n\nOpen in EventFlow AI: {url}\n\n--\n{footer}\n";

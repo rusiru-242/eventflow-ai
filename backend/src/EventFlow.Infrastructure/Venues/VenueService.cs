@@ -58,6 +58,17 @@ public sealed class VenueService(
             query = query.Where(v => v.IsActive == active);
         }
 
+        if (filter.ManagerId is { } managerId)
+        {
+            query = query.Where(v => v.ManagerId == managerId);
+        }
+
+        if (filter.Manageable)
+        {
+            var mine = access.Manageable().Select(v => v.Id);
+            query = access.Has(EventFlow.Application.Authorization.Permissions.Venues.Manage) ? query.Where(v => mine.Contains(v.Id)) : query.Where(v => false);
+        }
+
         query = await WithAllFeaturesAsync(query, filter.FeatureCodes, ct);
         query = (sort.Field.ToLowerInvariant(), sort.Descending) switch
         {

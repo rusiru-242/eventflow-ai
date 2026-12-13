@@ -89,6 +89,17 @@ public static class PeakDemand
     }
 
     /// <summary>
+    /// Whether <paramref name="after"/> is short somewhere by more than <paramref name="before"/> was: a new shortage, or
+    /// a worse one. Segments may be cut differently on the two sides, so every boundary inside the new segment is checked.
+    /// </summary>
+    public static bool IsWorse(DateTime from, DateTime to, int shortfall, IReadOnlyCollection<(DateTime From, DateTime To, int Shortfall)> before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        return before.SelectMany(b => new[] { b.From, b.To }).Where(p => p > from && p < to).Append(from)
+            .Any(p => shortfall > before.Where(b => b.From <= p && p < b.To).Select(b => b.Shortfall).DefaultIfEmpty(0).Max());
+    }
+
+    /// <summary>
     /// The segments of <c>[from, to)</c> where demand exceeds <paramref name="capacity"/>, each with the allocations
     /// (those with an <see cref="DemandInterval.AllocationId"/>) that overlap it.
     /// </summary>

@@ -115,6 +115,51 @@ public sealed class EquipmentStock(EventFlowDbContext db)
         return result.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.EquipmentId).ToList();
     }
 
+    /// <summary>Shortage segments of one item from <paramref name="now"/> until its last active allocation ends.</summary>
+    public async Task<IReadOnlyList<ShortageSegmentResponse>> FutureAsync(Guid equipmentId, DateTime now, CancellationToken ct)
+    {
+        var last = await RawSql.QueryAsync(db,
+            $"""
+             SELECT max(upper(a.during)) FROM resource_allocations a
+              WHERE a.equipment_id = @p0 AND upper(a.during) > @p1 AND {ActiveCondition.Replace("@p3", "@p1", StringComparison.Ordinal)}
+             """, [equipmentId, now], r => r.IsDBNull(0) ? (DateTime?)null : VenueConflicts.Utc(r.GetDateTime(0)), ct);
+        if (last is not [{ } until])
+        {
+            return [];
+        }
+
+        var shortages = await ShortagesAsync([equipmentId], now, until, now, ct);
+        return shortages.SelectMany(s => s.Segments).ToList();
+    }
+
+    /// <summary>
+    /// Writes <c>resource.shortage_detected</c> in the caller's transaction when a change (stock adjustment, loss, unit
+    /// retirement) created or worsened a shortage. <paramref name="before"/> is <see cref="FutureAsync"/> read under the
+    /// same row lock before the change.
+    /// </summary>
+    public async Task NotifyIfWorseAsync(
+        Guid equipmentId, IReadOnlyList<ShortageSegmentResponse> before, DateTime now, CancellationToken ct)
+    {
+        var earlier = before.Select(s => (s.From, s.To, s.Shortfall)).ToList();
+        var worse = (await FutureAsync(equipmentId, now, ct))
+            .Where(s => PeakDemand.IsWorse(s.From, s.To, s.Shortfall, earlier))
+            .ToList();
+        if (worse.Count == 0)
+        {
+            return;
+        }
+
+        Outbox.Add(db, OutboxTypes.ResourceShortageDetected, new
+        {
+            equipmentId,
+            shortfall = worse.Max(s => s.Shortfall),
+            from = worse.Min(s => s.From),
+            to = worse.Max(s => s.To),
+            eventIds = worse.SelectMany(s => s.Allocations).Select(a => a.EventId).Distinct().ToArray(),
+        }, now);
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>For serialized items: total_quantity = the count of units that are not Retired. Run under the equipment row lock.</summary>
     public async Task RecomputeSerializedTotalAsync(Guid equipmentId, DateTime now, Guid? actorId, CancellationToken ct) =>
         await RawSql.QueryAsync(db,

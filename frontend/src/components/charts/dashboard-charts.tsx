@@ -56,8 +56,18 @@ function TableView({ caption, head, rows }: { caption: string; head: string[]; r
   )
 }
 
-export function EventsByStatusChart({ data }: { data: OrganizerDashboard['eventsByStatus'] }) {
-  const rows = data.filter((row) => row.count > 0).map((row) => ({ name: statusLabel(row.status), count: row.count }))
+/** One series of counts per category, drawn as horizontal bars. */
+export function CountBarChart({
+  rows,
+  caption,
+  head,
+  unit,
+}: {
+  rows: { name: string; count: number }[]
+  caption: string
+  head: [string, string]
+  unit: string
+}) {
   return (
     <figure className="flex flex-col gap-2">
       <div role="img" aria-label={rows.map((row) => `${row.name}: ${String(row.count)}`).join(', ')}>
@@ -65,12 +75,12 @@ export function EventsByStatusChart({ data }: { data: OrganizerDashboard['events
           <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 32, bottom: 0, left: 0 }}>
             <CartesianGrid horizontal={false} stroke="var(--border)" />
             <XAxis type="number" allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-            <YAxis type="category" dataKey="name" width={130} tick={AXIS_TICK} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="name" width={140} tick={AXIS_TICK} axisLine={false} tickLine={false} />
             <Tooltip
               cursor={{ fill: 'var(--muted)' }}
               content={({ active, payload }) => {
                 const row = active ? (payload[0]?.payload as (typeof rows)[number] | undefined) : undefined
-                return row ? <TooltipBox title={row.name} lines={[`${String(row.count)} events`]} /> : null
+                return row ? <TooltipBox title={row.name} lines={[`${String(row.count)} ${unit}`]} /> : null
               }}
             />
             <Bar dataKey="count" fill="var(--chart-1)" barSize={BAR} radius={[0, 4, 4, 0]} isAnimationActive={false}>
@@ -79,13 +89,14 @@ export function EventsByStatusChart({ data }: { data: OrganizerDashboard['events
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <TableView
-        caption="Events by status"
-        head={['Status', 'Events']}
-        rows={rows.map((row) => [row.name, String(row.count)])}
-      />
+      <TableView caption={caption} head={head} rows={rows.map((row) => [row.name, String(row.count)])} />
     </figure>
   )
+}
+
+export function EventsByStatusChart({ data }: { data: OrganizerDashboard['eventsByStatus'] }) {
+  const rows = data.filter((row) => row.count > 0).map((row) => ({ name: statusLabel(row.status), count: row.count }))
+  return <CountBarChart rows={rows} caption="Events by status" head={['Status', 'Events']} unit="events" />
 }
 
 export function RegistrationsChart({ events }: { events: DashboardEvent[] }) {

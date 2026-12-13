@@ -59,6 +59,37 @@ export const RouteModules = {
   EventWorkspacePage: lazyPage(() =>
     import('@/features/organizer/event-workspace-page').then((m) => ({ default: m.EventWorkspacePage })),
   ),
+  // Staff screens (Phase 11)
+  OverviewPage: lazyPage(() => import('@/features/admin/overview-page').then((m) => ({ default: m.OverviewPage }))),
+  UsersPage: lazyPage(() => import('@/features/admin/users-page').then((m) => ({ default: m.UsersPage }))),
+  UserDetailPage: lazyPage(() =>
+    import('@/features/admin/user-detail-page').then((m) => ({ default: m.UserDetailPage })),
+  ),
+  RolesPage: lazyPage(() => import('@/features/admin/roles-page').then((m) => ({ default: m.RolesPage }))),
+  AllEventsPage: lazyPage(() => import('@/features/admin/events-page').then((m) => ({ default: m.AllEventsPage }))),
+  AdminEventPage: lazyPage(() =>
+    import('@/features/admin/event-detail-page').then((m) => ({ default: m.AdminEventPage })),
+  ),
+  AdminVenuesPage: lazyPage(() => import('@/features/admin/venues-page').then((m) => ({ default: m.AdminVenuesPage }))),
+  ReservationCalendarPage: lazyPage(() =>
+    import('@/features/admin/calendar-page').then((m) => ({ default: m.ReservationCalendarPage })),
+  ),
+  VenuePage: lazyPage(() => import('@/features/admin/venue-page').then((m) => ({ default: m.VenuePage }))),
+  ResourcesPage: lazyPage(() => import('@/features/admin/resources-page').then((m) => ({ default: m.ResourcesPage }))),
+  AllocationsPage: lazyPage(() =>
+    import('@/features/admin/allocations-page').then((m) => ({ default: m.AllocationsPage })),
+  ),
+  ShortagesPage: lazyPage(() => import('@/features/admin/shortages-page').then((m) => ({ default: m.ShortagesPage }))),
+  EquipmentPage: lazyPage(() => import('@/features/admin/equipment-page').then((m) => ({ default: m.EquipmentPage }))),
+  BudgetsPage: lazyPage(() => import('@/features/admin/budgets-page').then((m) => ({ default: m.BudgetsPage }))),
+  ApprovalsPage: lazyPage(() => import('@/features/admin/approvals-page').then((m) => ({ default: m.ApprovalsPage }))),
+  ApprovalPage: lazyPage(() => import('@/features/admin/approval-page').then((m) => ({ default: m.ApprovalPage }))),
+  PoliciesPage: lazyPage(() => import('@/features/admin/policies-page').then((m) => ({ default: m.PoliciesPage }))),
+  AuditLogsPage: lazyPage(() => import('@/features/admin/audit-page').then((m) => ({ default: m.AuditLogsPage }))),
+  SettingsPage: lazyPage(() => import('@/features/admin/settings-page').then((m) => ({ default: m.SettingsPage }))),
+  ContactMessagesPage: lazyPage(() =>
+    import('@/features/admin/contact-page').then((m) => ({ default: m.ContactMessagesPage })),
+  ),
 }
 
 /** The built pages of each portal, by page path; the others are still placeholders (see navigation.ts). */
@@ -80,6 +111,27 @@ export const PORTAL_PAGES: Partial<Record<string, (typeof RouteModules)['Dashboa
   ),
   'organizer:notifications': RouteModules.NotificationsPage,
   'organizer:profile': RouteModules.ProfilePage,
+  'admin:': RouteModules.OverviewPage,
+  'admin:users': RouteModules.UsersPage,
+  'admin:users/:id': RouteModules.UserDetailPage,
+  'admin:roles': RouteModules.RolesPage,
+  'admin:events': RouteModules.AllEventsPage,
+  'admin:events/:id': RouteModules.AdminEventPage,
+  'admin:venues': RouteModules.AdminVenuesPage,
+  'admin:venues/reservations': RouteModules.ReservationCalendarPage,
+  'admin:resources': RouteModules.ResourcesPage,
+  'admin:resources/allocations': RouteModules.AllocationsPage,
+  'admin:resources/shortages': RouteModules.ShortagesPage,
+  'admin:resources/:id': RouteModules.EquipmentPage,
+  'admin:budgets': RouteModules.BudgetsPage,
+  'admin:approvals': RouteModules.ApprovalsPage,
+  'admin:approvals/:id': RouteModules.ApprovalPage,
+  'admin:approvals/policies': RouteModules.PoliciesPage,
+  'admin:audit-logs': RouteModules.AuditLogsPage,
+  'admin:settings': RouteModules.SettingsPage,
+  'admin:contact-messages': RouteModules.ContactMessagesPage,
+  'admin:venues/new': RouteModules.VenuePage,
+  'admin:venues/:id': RouteModules.VenuePage,
 }
 
 /** After sign-in: fetch the portal shell and page chunks while the redirect runs. */

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import { homePortal } from '@/app/navigation'
+import { homePath } from '@/app/navigation'
 import { ErrorState, LoadingState } from '@/components/states'
 import { useCurrentUser, usePermissions } from '@/features/auth/session'
 import { hasAnyPermission } from '@/lib/permissions'
@@ -33,5 +33,5 @@ export function HomePortalRedirect() {
   const granted = usePermissions()
   if (me.isPending) return <LoadingState label="Opening your portal…" className="mx-auto max-w-3xl p-10" />
   if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} retrying={me.isFetching} />
-  return <Navigate to={homePortal(granted).basePath} replace />
+  return <Navigate to={homePath(granted)} replace />
 }
