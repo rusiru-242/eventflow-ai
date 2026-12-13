@@ -12,9 +12,11 @@ namespace EventFlow.Infrastructure.Approvals;
 /// <summary>
 /// One line of the readiness checklist. <see cref="RequiredFor"/> names the commands (<c>submit</c>, <c>schedule</c>,
 /// <c>publish</c>) that refuse to run while it is not <see cref="Ok"/>. <see cref="ExpiresAt"/> is a hold expiry, if any.
+/// <see cref="Detail"/> never contains times: they are the separate UTC fields, which clients show in the event's time zone.
 /// </summary>
 public sealed record ReadinessItem(
-    string Key, string Label, bool Ok, string Detail, string? Link, IReadOnlyList<string> RequiredFor, DateTime? ExpiresAt = null);
+    string Key, string Label, bool Ok, string Detail, string? Link, IReadOnlyList<string> RequiredFor, DateTime? ExpiresAt = null,
+    DateTime? StartsAt = null, DateTime? EndsAt = null);
 
 /// <summary>
 /// A command that applies to the event in its current status. <see cref="Allowed"/> is what the command would do now:
@@ -24,7 +26,7 @@ public sealed record ReadinessAction(string Action, bool Allowed, IReadOnlyList<
 
 public sealed record ReadinessResponse(
     Guid EventId, EventStatus Status, IReadOnlyList<ReadinessAction> Actions, IReadOnlyList<ReadinessItem> Items,
-    IReadOnlyList<RuleResultResponse> Warnings, DateTime EvaluatedAt, string Version);
+    IReadOnlyList<RuleResultResponse> Warnings, DateTime EvaluatedAt, string Version, string TimeZone);
 
 /// <summary>
 /// GET /events/{id}/readiness: the checklist the organizer portal shows before submit, schedule and publish, and the
@@ -86,7 +88,7 @@ public sealed class EventReadinessService(
 
         var actions = Actions(ev, facts, submit, schedule, publish, policy, submittable);
         return new ReadinessResponse(eventId, ev.Status, actions, items, facts.Warnings, now,
-            ev.RowVersion.ToString(CultureInfo.InvariantCulture));
+            ev.RowVersion.ToString(CultureInfo.InvariantCulture), ev.TimeZone);
     }
 
     private List<ReadinessAction> Actions(
@@ -153,19 +155,19 @@ public sealed class EventReadinessService(
         return actions;
     }
 
-    private static ReadinessItem DatesItem(EventFacts facts, string link) =>
-        new("dates", "Start and end time", EventPreconditions.HasDates(facts),
-            EventPreconditions.HasDates(facts)
-                ? $"{Utc(facts.Event.StartsAt!.Value)} to {Utc(facts.Event.EndsAt!.Value)} ({facts.Event.TimeZone})."
-                : EventPreconditions.NeedsDates,
-            link, [Submit, Schedule, Publish]);
+    private static ReadinessItem DatesItem(EventFacts facts, string link)
+    {
+        var set = EventPreconditions.HasDates(facts);
+        return new ReadinessItem("dates", "Start and end time", set, set ? "Set." : EventPreconditions.NeedsDates, link,
+            [Submit, Schedule, Publish], StartsAt: facts.Event.StartsAt, EndsAt: facts.Event.EndsAt);
+    }
 
     private static ReadinessItem VenueItem(EventFacts facts, string link)
     {
         var reservation = facts.CoveringReservation;
         var detail = !EventPreconditions.HasDates(facts) ? "Set the dates first."
             : reservation is null ? EventPreconditions.NeedsActiveReservation
-            : reservation.Status == BookingStatus.Held ? $"Held until {Utc(reservation.HoldExpiresAt!.Value)}."
+            : reservation.Status == BookingStatus.Held ? "Held until the hold expires or the venue confirms it."
             : "Confirmed by the venue.";
         return new ReadinessItem("venue-reservation", "Venue reservation covering the dates", reservation is not null, detail,
             $"{link}/venues", [Submit, Schedule], reservation?.Status == BookingStatus.Held ? reservation.HoldExpiresAt : null);
@@ -226,6 +228,4 @@ public sealed class EventReadinessService(
             : $"{facts.TicketTypes.Count} ticket type(s) on sale before the event ends.";
         return new ReadinessItem("ticket-types", "Ticket types ready for publishing", problems.Count == 0, detail, $"{link}/tickets", [Publish]);
     }
-
-    private static string Utc(DateTime value) => value.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 }

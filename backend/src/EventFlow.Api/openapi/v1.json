@@ -13416,6 +13416,16 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -13427,6 +13437,7 @@
           "eventId",
           "items",
           "status",
+          "timeZone",
           "version",
           "warnings"
         ],
@@ -13462,6 +13473,9 @@
             "format": "date-time"
           },
           "version": {
+            "type": "string"
+          },
+          "timeZone": {
             "type": "string"
           }
         },

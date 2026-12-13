@@ -3472,6 +3472,10 @@ export interface components {
             requiredFor: string[];
             /** Format: date-time */
             expiresAt?: string | null;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
         };
         ReadinessResponse: {
             /** Format: uuid */
@@ -3483,6 +3487,7 @@ export interface components {
             /** Format: date-time */
             evaluatedAt: string;
             version: string;
+            timeZone: string;
         };
         RecordedMovementResponse: {
             movement: components["schemas"]["MovementResponse"];

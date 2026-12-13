@@ -133,8 +133,8 @@ public sealed class EquipmentStock(EventFlowDbContext db)
     }
 
     /// <summary>
-    /// Writes <c>resource.shortage_detected</c> in the caller's transaction when a change (stock adjustment, loss, unit
-    /// retirement) created or worsened a shortage. <paramref name="before"/> is <see cref="FutureAsync"/> read under the
+    /// Writes <c>resource.shortage_detected</c> in the caller's transaction when a change (stock adjustment, loss,
+    /// damage, a unit sent to Maintenance or retired) created or worsened a shortage. <paramref name="before"/> is <see cref="FutureAsync"/> read under the
     /// same row lock before the change.
     /// </summary>
     public async Task NotifyIfWorseAsync(

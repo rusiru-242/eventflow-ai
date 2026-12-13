@@ -298,6 +298,7 @@ export function createOrganizerMock(options: {
       items,
       warnings: [],
       evaluatedAt: new Date().toISOString(),
+      timeZone: 'Asia/Colombo',
       version: e.version,
     }
   }

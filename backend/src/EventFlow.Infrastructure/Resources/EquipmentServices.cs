@@ -418,16 +418,18 @@ public sealed class EquipmentUnitService(
             }
 
             var previous = new { unit.SerialNumber, Status = unit.Status.ToString() };
-            var retiring = status == EquipmentUnitStatus.Retired && unit.Status != EquipmentUnitStatus.Retired;
+            // Moving a usable unit to Maintenance or Retired lowers the item's capacity.
+            var leaving = unit.Status is EquipmentUnitStatus.Available or EquipmentUnitStatus.InUse
+                          && status is EquipmentUnitStatus.Maintenance or EquipmentUnitStatus.Retired;
             var now = timeProvider.GetUtcNow().UtcDateTime;
-            var shortBefore = retiring ? await stock.FutureAsync(unit.EquipmentId, now, c) : [];
+            var shortBefore = leaving ? await stock.FutureAsync(unit.EquipmentId, now, c) : [];
             unit.SerialNumber = serialNumber.Trim();
             unit.Status = status;
             audit.Add(ResourceAuditActions.UnitChanged, ResourceAuditActions.UnitEntity, id.ToString(), actorId,
                 new { unit.EquipmentId, previous, serialNumber = unit.SerialNumber, status = status.ToString() });
             await SaveAsync(c);
             await stock.RecomputeSerializedTotalAsync(unit.EquipmentId, now, actorId, c);
-            if (retiring)
+            if (leaving)
             {
                 await stock.NotifyIfWorseAsync(unit.EquipmentId, shortBefore, now, c);
             }
