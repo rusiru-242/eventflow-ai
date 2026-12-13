@@ -95,3 +95,6 @@ public sealed record PendingConfirmation(string Kind, Guid Id, BookingStatus Sta
 public sealed record ScheduleResponse(
     Guid EventId, EventStatus Status, Guid BudgetId, BudgetStatus BudgetStatus, DateTime LockedAt, Guid ReservationId,
     IReadOnlyList<Guid> AllocationIds);
+
+/// <summary>One approval request of an event as its organizer sees it (GET /events/{id}/approvals).</summary>
+public sealed record EventApprovalResponse(ApprovalSummary Request, IReadOnlyList<ApprovalDecisionResponse> Decisions);

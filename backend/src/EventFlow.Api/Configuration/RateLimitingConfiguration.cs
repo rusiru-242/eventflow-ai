@@ -12,6 +12,8 @@ internal static class RateLimitPolicies
     public const string Register = "auth-register";
     public const string ForgotPassword = "auth-forgot-password";
     public const string Refresh = "auth-refresh";
+    public const string Contact = "contact";
+    public const string NotificationsHub = "notifications-hub";
 }
 
 internal static class RateLimitingConfiguration
@@ -38,6 +40,9 @@ internal static class RateLimitingConfiguration
             AddPerMinute(options, RateLimitPolicies.Register, auth.GetValue("RegisterPerMinute", 5));
             AddPerMinute(options, RateLimitPolicies.ForgotPassword, auth.GetValue("ForgotPasswordPerMinute", 3));
             AddPerMinute(options, RateLimitPolicies.Refresh, auth.GetValue("RefreshPerMinute", 30));
+            AddPerMinute(options, RateLimitPolicies.Contact, configuration.GetValue("RateLimiting:ContactPerMinute", 3));
+            // Hub negotiations and connections per IP (a reconnect loop or a misbehaving client cannot open thousands).
+            AddPerMinute(options, RateLimitPolicies.NotificationsHub, configuration.GetValue("RateLimiting:HubConnectionsPerMinute", 60));
 
             options.OnRejected = async (context, cancellationToken) =>
             {

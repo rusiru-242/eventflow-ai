@@ -281,9 +281,21 @@ public sealed class EventService(
         var rows = await query.Skip(page.Skip).Take(page.PageSize)
             .Join(db.EventCategories, e => e.CategoryId, c => c.Id, (e, c) => new { e, c })
             .ToListAsync(ct);
-        var items = rows.Select(r => new PublicEventSummary(
-            r.e.Id, r.e.Title, r.e.Slug, r.e.Description, new CategoryRef(r.c.Id, r.c.Name, r.c.Slug),
-            r.e.StartsAt!.Value, r.e.EndsAt!.Value, r.e.TimeZone)).ToList();
+        var ids = rows.Select(r => r.e.Id).ToList();
+        var cities = await VenueCitiesAsync(ids, ct);
+        var tickets = (await db.TicketTypes.AsNoTracking().Where(t => ids.Contains(t.EventId))
+                .Select(t => new { t.EventId, t.Capacity, t.Sold, t.Price, t.Currency }).ToListAsync(ct))
+            .ToLookup(t => t.EventId);
+        var items = rows.Select(r =>
+        {
+            var types = tickets[r.e.Id].ToList();
+            var cheapest = types.OrderBy(t => t.Price).FirstOrDefault();
+            return new PublicEventSummary(
+                r.e.Id, r.e.Title, r.e.Slug, r.e.Description, new CategoryRef(r.c.Id, r.c.Name, r.c.Slug),
+                r.e.StartsAt!.Value, r.e.EndsAt!.Value, r.e.TimeZone, cities.GetValueOrDefault(r.e.Id),
+                types.Count == 0 ? null : types.Sum(t => Math.Max(0, t.Capacity - t.Sold)),
+                cheapest is null ? null : Money.Format(cheapest.Price), cheapest?.Currency);
+        }).ToList();
         return PagedResponse<PublicEventSummary>.Create(items, page, total);
     }
 
@@ -302,10 +314,19 @@ public sealed class EventService(
         return new PublicEventResponse(
             ev.Id, ev.Title, ev.Slug, ev.Description, new CategoryRef(category.Id, category.Name, category.Slug),
             ev.StartsAt!.Value, ev.EndsAt!.Value, ev.TimeZone, ev.Visibility,
+            (await VenueCitiesAsync([ev.Id], ct)).GetValueOrDefault(ev.Id),
             ticketTypes.Select(t => new PublicTicketType(
                 t.Id, t.Name, Money.Format(t.Price), t.Currency, t.Capacity - t.Sold, t.SalesStartsAt, t.SalesEndsAt,
                 TicketTypeService.SalesOpen(t, now), t.Sold >= t.Capacity)).ToList());
     }
+
+    /// <summary>The city of each event's Confirmed venue reservation (held venues are not public yet).</summary>
+    private async Task<Dictionary<Guid, string>> VenueCitiesAsync(IReadOnlyList<Guid> eventIds, CancellationToken ct) =>
+        (await (from r in db.VenueReservations.AsNoTracking()
+                join v in db.Venues.IgnoreQueryFilters() on r.VenueId equals v.Id
+                where eventIds.Contains(r.EventId) && r.Status == Domain.Common.BookingStatus.Confirmed
+                select new { r.EventId, v.City }).ToListAsync(ct))
+        .GroupBy(x => x.EventId).ToDictionary(g => g.Key, g => g.First().City);
 
     internal EventResponse ToResponse(Event ev, EventCategory category) => new(
         ev.Id, ev.Title, ev.Slug, ev.Description, ev.Status, new CategoryRef(category.Id, category.Name, category.Slug),

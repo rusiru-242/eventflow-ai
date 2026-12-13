@@ -22,3 +22,12 @@ public sealed record AttendeeResponse(
     TicketStatus? TicketStatus, DateTime? CheckedInAt);
 
 public sealed record AttendeeQuery(string? Q, RegistrationStatus? Status);
+
+/// <summary>
+/// The attendee dashboard in one call: upcoming registrations (the next five by start time), how many tickets are valid,
+/// active waitlist entries and unread notifications, with the latest notifications.
+/// </summary>
+public sealed record DashboardResponse(
+    int UpcomingRegistrations, IReadOnlyList<RegistrationResponse> NextRegistrations, int ValidTickets, int WaitlistEntries,
+    int UnreadNotifications, IReadOnlyList<Notifications.NotificationResponse> RecentNotifications);
+

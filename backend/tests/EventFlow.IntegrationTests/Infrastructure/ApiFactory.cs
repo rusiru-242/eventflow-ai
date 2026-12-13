@@ -57,6 +57,8 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
             builder.UseSetting("RateLimiting:Auth:RegisterPerMinute", "10000");
             builder.UseSetting("RateLimiting:Auth:ForgotPasswordPerMinute", "10000");
             builder.UseSetting("RateLimiting:Auth:RefreshPerMinute", "10000");
+            builder.UseSetting("RateLimiting:ContactPerMinute", "10000");
+            builder.UseSetting("RateLimiting:HubConnectionsPerMinute", "10000");
         }
 
         // Background jobs never run on their own in tests; a test enables one through Settings or runs it directly.

@@ -32,6 +32,18 @@ internal static class AuthenticationSetup
                 options.TokenValidationParameters = AccessTokenService.ValidationParameters(jwt);
                 options.Events = new JwtBearerEvents
                 {
+                    // Browsers cannot send headers on a WebSocket, so the SignalR client sends the access token as
+                    // ?access_token=. Accepted for the notifications hub only; every other path needs the header.
+                    OnMessageReceived = context =>
+                    {
+                        if (context.HttpContext.Request.Path.StartsWithSegments(Notifications.NotificationsHub.Path) &&
+                            context.Request.Query.TryGetValue("access_token", out var token) && !string.IsNullOrEmpty(token))
+                        {
+                            context.Token = token;
+                        }
+
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = async context =>
                     {
                         var principal = context.Principal;

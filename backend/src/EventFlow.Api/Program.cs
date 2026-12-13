@@ -2,12 +2,14 @@ using Asp.Versioning;
 using EventFlow.Api.Auth;
 using EventFlow.Api.Configuration;
 using EventFlow.Api.Endpoints;
+using EventFlow.Api.Notifications;
 using EventFlow.Api.Seeding;
 using EventFlow.Application;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Jobs;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using FluentValidation;
 using Microsoft.OpenApi;
@@ -52,6 +54,15 @@ builder.Services.AddEventManagement(builder.Configuration);          // fails at
 builder.Services.AddVenueManagement(builder.Configuration);
 builder.Services.AddResourceManagement(builder.Configuration);
 builder.Services.AddBudgetsAndApprovals(builder.Configuration);
+builder.Services.AddNotifications(builder.Configuration, builder.Environment.IsDevelopment());
+builder.Services.AddSingleton<INotificationPublisher, SignalRNotificationPublisher>();
+builder.Services.AddSignalR(options =>
+    {
+        // Server → client only: clients never send hub messages, so a tiny receive limit is enough.
+        options.MaximumReceiveMessageSize = 4 * 1024;
+        options.EnableDetailedErrors = false;
+    })
+    .AddJsonProtocol(options => JsonConfiguration.Apply(options.PayloadSerializerOptions));
 builder.Services.AddBackgroundJobs(builder.Configuration);           // recurring jobs (Jobs:<Name>:Enabled)
 builder.Services.AddConfiguredJson();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
@@ -63,7 +74,8 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddConfiguredCors(builder.Configuration);
 builder.Services.AddConfiguredRateLimiting(builder.Configuration);
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name, tags: [DatabaseHealthCheck.Tag]);
+    .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name, tags: [DatabaseHealthCheck.Tag])
+    .AddCheck<OutboxHealth>(OutboxHealth.Name);
 
 // Migrations are never applied at startup, in any environment: see docs/NEON_SETUP.md.
 
@@ -138,6 +150,15 @@ app.MapReservationEndpoints();
 app.MapResourceEndpoints();
 app.MapBudgetEndpoints();
 app.MapApprovalEndpoints();
+app.MapNotificationEndpoints();
+app.MapHub<NotificationsHub>(NotificationsHub.Path, options =>
+    {
+        // Long polling would put the token in many request URLs; WebSockets and SSE need one connection each.
+        options.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets |
+                             Microsoft.AspNetCore.Http.Connections.HttpTransportType.ServerSentEvents;
+    })
+    .RequireAuthorization()
+    .RequireRateLimiting(RateLimitPolicies.NotificationsHub);
 
 await app.RunAsync();
 return 0;

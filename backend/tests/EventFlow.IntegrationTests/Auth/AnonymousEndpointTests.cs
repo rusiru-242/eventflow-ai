@@ -26,6 +26,7 @@ public class AnonymousEndpointTests : IClassFixture<ApiFactory>
         "/api/v{version:apiVersion}/event-categories/",
         "/api/v{version:apiVersion}/events/public/",
         "/api/v{version:apiVersion}/events/public/{slug}",
+        "/api/v{version:apiVersion}/contact/",
     ];
 
     private readonly ApiFactory _factory;
