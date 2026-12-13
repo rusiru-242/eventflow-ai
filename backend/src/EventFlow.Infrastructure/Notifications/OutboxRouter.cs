@@ -131,9 +131,47 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
                     $"{title}{when} is scheduled and its budget is locked. Add ticket types and publish it when you are ready.",
                     EventLink(ev), p);
 
+            case OutboxTypes.ResourceShortageDetected:
+                return await ShortageAsync(p, ct);
+
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Resource managers (everyone who confirms allocations) get one note about the item; the organizer of each affected
+    /// event gets one about their own event, unless they already got the manager's note.
+    /// </summary>
+    private async Task<IReadOnlyList<PlannedNotification>> ShortageAsync(JsonElement p, CancellationToken ct)
+    {
+        var item = await EquipmentNameAsync(Guid(p, "equipmentId"), ct);
+        var shortfall = Int(p, "shortfall");
+        var window = Window(p, null);
+        var eventIds = p.TryGetProperty("eventIds", out var ids) && ids.ValueKind == JsonValueKind.Array
+            ? ids.EnumerateArray().Select(i => i.GetGuid()).ToList()
+            : [];
+        var managers = await UsersWithPermissionAsync(Permissions.Allocations.Confirm, ct);
+        var planned = Many(managers, $"Equipment shortage: {item}",
+            $"Demand for {item} is now up to {shortfall} more than the stock between {window}. {eventIds.Count} event(s) are affected.",
+            "/admin/resources/shortages", p).ToList();
+
+        var events = await db.Events.IgnoreQueryFilters().AsNoTracking().Where(e => eventIds.Contains(e.Id))
+            .OrderBy(e => e.StartsAt).ThenBy(e => e.Id)
+            .Select(e => new EventInfo(e.Id, e.Title, e.OrganizerId, e.StartsAt, e.TimeZone))
+            .ToListAsync(ct);
+        foreach (var organizer in events.GroupBy(e => e.OrganizerId).Where(g => !managers.Contains(g.Key)))
+        {
+            var first = organizer.First();
+            var others = organizer.Count() > 1 ? $" and {organizer.Count() - 1} more of your events" : "";
+            var link = $"/organizer/events/{first.Id}/resources";
+            var data = Data(p, link);
+            data["eventId"] = first.Id.ToString();
+            planned.Add(new PlannedNotification(organizer.Key, $"Equipment shortage: {first.Title}",
+                $"There is not enough {item} for {first.Title}{others}. Check the equipment with the resource manager.", link, data));
+        }
+
+        return planned;
     }
 
     private static IReadOnlyList<PlannedNotification> One(Guid? userId, string title, string body, string? link, JsonElement payload) =>

@@ -84,6 +84,7 @@ public sealed class MovementService(
                         new Dictionary<string, object?> { ["allocated"] = current.Quantity, ["outstanding"] = tally.Outstanding });
             }
 
+            var shortBefore = command.Type == MovementType.Lost ? await stock.FutureAsync(equipment.Id, now, c) : [];
             var movement = new ResourceMovement
             {
                 AllocationId = allocationId, EquipmentUnitId = unit?.Id, Type = command.Type, Quantity = command.Quantity, OccurredAt = now,
@@ -112,6 +113,8 @@ public sealed class MovementService(
                     await db.Database.ExecuteSqlAsync(
                         $"UPDATE equipment SET total_quantity = greatest(total_quantity - {command.Quantity}, 0), updated_at = {now}, updated_by = {userId} WHERE id = {equipment.Id}", c);
                 }
+
+                await stock.NotifyIfWorseAsync(equipment.Id, shortBefore, now, c);
             }
 
             var summary = Summary(current.Quantity, tally.With(command.Type, command.Quantity));

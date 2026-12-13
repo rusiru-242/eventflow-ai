@@ -266,10 +266,13 @@ public sealed class EquipmentService(
                     new Dictionary<string, object?> { ["totalQuantity"] = previous, ["delta"] = delta });
             }
 
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            var shortBefore = await stock.FutureAsync(id, now, c);
             equipment.TotalQuantity = previous + delta;
             audit.Add(ResourceAuditActions.StockAdjusted, ResourceAuditActions.EquipmentEntity, id.ToString(), actorId,
                 new { previous, delta, totalQuantity = equipment.TotalQuantity, reason = reason.Trim() });
             await db.SaveChangesAsync(c);
+            await stock.NotifyIfWorseAsync(id, shortBefore, now, c);
 
             var warnings = await FutureShortagesAsync(id, c);
             return new StockAdjustmentResponse(await ToResponseAsync(equipment, c), delta, warnings);
@@ -277,23 +280,9 @@ public sealed class EquipmentService(
     }
 
     /// <summary>Shortage segments of one item from now until its last active allocation ends.</summary>
-    internal async Task<IReadOnlyList<ShortageWarning>> FutureShortagesAsync(Guid id, CancellationToken ct)
-    {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        var last = await RawSql.QueryAsync(db,
-            """
-            SELECT max(upper(during)) FROM resource_allocations
-             WHERE equipment_id = @p0 AND upper(during) > @p1 AND (status = 'Confirmed' OR (status = 'Held' AND hold_expires_at > @p1))
-            """, [id, now], r => r.IsDBNull(0) ? (DateTime?)null : VenueConflicts.Utc(r.GetDateTime(0)), ct);
-        if (last is not [{ } until])
-        {
-            return [];
-        }
-
-        var shortages = await stock.ShortagesAsync([id], now, until, now, ct);
-        return shortages.SelectMany(s => s.Segments)
+    internal async Task<IReadOnlyList<ShortageWarning>> FutureShortagesAsync(Guid id, CancellationToken ct) =>
+        (await stock.FutureAsync(id, timeProvider.GetUtcNow().UtcDateTime, ct))
             .Select(s => new ShortageWarning(s.From, s.To, s.Capacity, s.Demand, s.Shortfall)).ToList();
-    }
 
     internal async Task<Equipment> FindAsync(Guid id, CancellationToken ct, bool track = false)
     {
@@ -429,12 +418,20 @@ public sealed class EquipmentUnitService(
             }
 
             var previous = new { unit.SerialNumber, Status = unit.Status.ToString() };
+            var retiring = status == EquipmentUnitStatus.Retired && unit.Status != EquipmentUnitStatus.Retired;
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            var shortBefore = retiring ? await stock.FutureAsync(unit.EquipmentId, now, c) : [];
             unit.SerialNumber = serialNumber.Trim();
             unit.Status = status;
             audit.Add(ResourceAuditActions.UnitChanged, ResourceAuditActions.UnitEntity, id.ToString(), actorId,
                 new { unit.EquipmentId, previous, serialNumber = unit.SerialNumber, status = status.ToString() });
             await SaveAsync(c);
-            await stock.RecomputeSerializedTotalAsync(unit.EquipmentId, timeProvider.GetUtcNow().UtcDateTime, actorId, c);
+            await stock.RecomputeSerializedTotalAsync(unit.EquipmentId, now, actorId, c);
+            if (retiring)
+            {
+                await stock.NotifyIfWorseAsync(unit.EquipmentId, shortBefore, now, c);
+            }
+
             return ToResponse(unit);
         }, ct);
     }
