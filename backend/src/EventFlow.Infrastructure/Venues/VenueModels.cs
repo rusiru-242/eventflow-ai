@@ -25,7 +25,8 @@ public sealed record VenueCommand(
     string? PostalCode, string Country, int Capacity, decimal HourlyRate, decimal? DailyRate, string? Currency,
     string TimeZone, bool IsActive, IReadOnlyList<VenueFeatureLinkCommand> Features);
 
-public sealed record VenueListQuery(string? City, int? MinCapacity, IReadOnlyList<string> FeatureCodes, bool? Active);
+public sealed record VenueListQuery(
+    string? City, int? MinCapacity, IReadOnlyList<string> FeatureCodes, bool? Active, Guid? ManagerId = null, bool Manageable = false);
 
 public sealed record VenueFeatureResponse(Guid Id, string Code, string Name, int VenueCount);
 

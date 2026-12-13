@@ -401,7 +401,8 @@ public sealed partial class AuthService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task SendConfirmationAsync(ApplicationUser user, CancellationToken cancellationToken)
+    /// <summary>E-mails the confirmation link (registration, and staff accounts created by an administrator).</summary>
+    internal async Task SendConfirmationAsync(ApplicationUser user, CancellationToken cancellationToken)
     {
         var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
         var link = BuildLink("confirm-email", user.Id, token);

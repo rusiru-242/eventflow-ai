@@ -157,10 +157,18 @@ public sealed partial class OutboxDispatcherJob(
             return; // the account is gone or has no address: nothing to send
         }
 
+        var settings = new PlatformSettings(db);
+        if (await settings.ValueAsync<bool?>(PlatformSettings.EmailEnabledKey, ct) == false)
+        {
+            return; // an administrator turned notification e-mails off: the message is done, nothing is sent
+        }
+
         var link = p.TryGetProperty("link", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
         await email.SendAsync(
             EmailTemplates.Render(address, p.GetProperty("title").GetString() ?? "", p.GetProperty("body").GetString() ?? "", link,
-                links.Value.PublicWebUrl),
+                links.Value.PublicWebUrl,
+                await settings.ValueAsync<string>(PlatformSettings.PlatformNameKey, ct) ?? PlatformSettings.DefaultPlatformName,
+                await settings.ValueAsync<string>(PlatformSettings.ContactEmailKey, ct)),
             ct);
     }
 

@@ -102,9 +102,30 @@ public readonly record struct JobRunSummary(bool Skipped, int Batches, int Proce
 /// One run of a job: batches under the lock until a batch is not full or <see cref="JobOptions.MaxBatchesPerRun"/> is
 /// reached. Separate from the hosted service so it can be tested with a fake lock and called directly by tests.
 /// </summary>
-public sealed partial class JobRunner(IServiceScopeFactory scopes, IJobLock jobLock, ILogger<JobRunner> logger)
+public sealed partial class JobRunner(
+    IServiceScopeFactory scopes, IJobLock jobLock, ILogger<JobRunner> logger, JobStatusRegistry? status = null)
 {
     public async Task<JobRunSummary> RunOnceAsync(IRecurringJob job, JobOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var startedAt = DateTime.UtcNow;
+        status?.Set(job.Name, new JobRunStatus(startedAt, null, JobOutcome.Running, 0));
+        var outcome = JobOutcome.Failed;
+        var items = 0;
+        try
+        {
+            var summary = await RunBatchesAsync(job, options, cancellationToken);
+            outcome = summary.Skipped ? JobOutcome.Skipped : JobOutcome.Succeeded;
+            items = summary.Processed;
+            return summary;
+        }
+        finally
+        {
+            status?.Set(job.Name, new JobRunStatus(startedAt, DateTime.UtcNow, outcome, items));
+        }
+    }
+
+    private async Task<JobRunSummary> RunBatchesAsync(IRecurringJob job, JobOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(options);

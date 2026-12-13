@@ -22,7 +22,8 @@ public sealed class ApprovalReminderJob(TimeProvider timeProvider, IOptions<Appr
     {
         var db = services.GetRequiredService<EventFlowDbContext>();
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var cutoff = now - options.Value.ReminderAfter;
+        var hours = await new PlatformSettings(db).ValueAsync<int?>(PlatformSettings.ReminderHoursKey, cancellationToken);
+        var cutoff = now - (hours is { } h ? TimeSpan.FromHours(h) : options.Value.ReminderAfter);
         var due = await RawSql.QueryAsync(db,
             """
             SELECT r.id, r.event_id, r.required_role_id, r.requested_at,

@@ -4,6 +4,125 @@
  */
 
 export interface paths {
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit entries, newest first. actorId, actorType, action, entityType, entityId (exact), from/to (UTC), sort=occurredAt[:asc|desc]. */
+        get: operations["ListAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One audit entry with its changes, IP address and correlation id. */
+        get: operations["GetAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV of the matching entries, oldest first, streamed. from and to are required and at most Audit:MaxExportDays (31) apart. Audited (audit.exported). 3 a minute per IP (RateLimiting:AuditExportsPerMinute). */
+        get: operations["ExportAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contact-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages from the public contact form, newest first. handled=true|false. */
+        get: operations["ListContactMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contact-messages/{id}/handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks a message handled (idempotent). */
+        post: operations["HandleContactMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts for the staff overview. Any admin-area permission; each section is null without its permission. */
+        get: operations["GetAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/system-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Background jobs (last run of this instance), outbox pending and dead letters, database health and version. settings.manage or ai.monitor. */
+        get: operations["GetSystemHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -28,7 +147,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetRolePermissions"];
-        /** Replaces the role's permissions. Members get the new set at their next refresh. */
+        /** Replaces the role's permissions; a reason is required and audited. SystemAdministrator cannot lose any (409). Members get the new set at their next refresh. */
         put: operations["SetRolePermissions"];
         post?: never;
         delete?: never;
@@ -53,6 +172,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The editable platform settings and the read-only currency, with their types and limits. */
+        get: operations["ListSettings"];
+        /** Changes the given settings (others stay). Unknown, read-only or invalid values are a 400. Audited with before and after. */
+        put: operations["UpdateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -60,10 +197,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists users (paged; search matches e-mail, first or last name). */
+        /** Lists users (paged; search matches e-mail, first or last name; role=Name; locked=true|false). */
         get: operations["ListUsers"];
         put?: never;
-        post?: never;
+        /** Creates a staff account without a password and e-mails the confirmation link; the person then sets a password with forgot-password. 409 email-taken; 503 email-not-configured. Audited. */
+        post: operations["CreateUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -706,6 +844,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every event's budget with the active rules run now. status, overLimit, hasBlockingFailures, q (event title). */
+        get: operations["ListBudgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checkins/scan": {
         parameters: {
             query?: never;
@@ -1062,7 +1217,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Every event (events.read_any): q (title), status, category (slug), organizerId, from/to (start, UTC); sort=updatedAt|startsAt|title[:asc|desc]. */
+        get: operations["ListAllEvents"];
         put?: never;
         /** Creates a Draft event owned by the caller. The slug is made from the title and is unique among live events. */
         post: operations["CreateEvent"];
@@ -1784,7 +1940,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Venues. city (case-insensitive), minCapacity, features=CODE,CODE (venues having all of them), active; sort=name|city|capacity|createdAt[:asc|desc] (default name). */
+        /** Venues. city (case-insensitive), minCapacity, features=CODE,CODE (venues having all of them), active, managerId, manageable=true (only venues the caller may edit); sort=name|city|capacity|createdAt[:asc|desc] (default name). */
         get: operations["ListVenues"];
         put?: never;
         /** Creates a venue. A venue manager who is not a system administrator becomes its manager; otherwise it starts unassigned. The slug is made from the name and is unique among live venues. Rates must be in the platform currency (422 currency-not-allowed). */
@@ -1871,6 +2027,21 @@ export interface components {
     schemas: {
         AcceptSuggestionsRequest: {
             keys: string[];
+        };
+        /** @enum {string} */
+        ActorType: "User" | "System" | "AIService";
+        AdminOverviewResponse: {
+            usersByRole?: components["schemas"]["RoleUserCount"][] | null;
+            eventsByStatus?: components["schemas"]["EventStatusCount"][] | null;
+            /** Format: int32 */
+            pendingApprovals?: number | null;
+            holdsExpiring?: components["schemas"]["ExpiringHolds"];
+            /** Format: int32 */
+            activeShortages?: number | null;
+            outbox?: components["schemas"]["OutboxCounts"];
+            recentActivity?: components["schemas"]["AuditLogItem"][] | null;
+            /** Format: date-time */
+            generatedAt: string;
         };
         AffectedAllocation: {
             /** Format: uuid */
@@ -2170,6 +2341,46 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        AuditLogDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            actorId?: string | null;
+            actorName?: string | null;
+            actorType: components["schemas"]["ActorType"];
+            action: string;
+            entityType: string;
+            entityId: string;
+            changes: unknown;
+            ipAddress?: string | null;
+            correlationId?: string | null;
+        };
+        AuditLogItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            actorId?: string | null;
+            actorName?: string | null;
+            actorType: components["schemas"]["ActorType"];
+            action: string;
+            entityType: string;
+            entityId: string;
+        };
+        AuditLogItemPagedResponse: {
+            items: components["schemas"]["AuditLogItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         AvailabilityResponse: {
             /** Format: uuid */
             venueId: string;
@@ -2232,6 +2443,35 @@ export interface components {
         };
         /** @enum {string} */
         BudgetItemSource: "Manual" | "AIProposal";
+        BudgetListItem: {
+            /** Format: uuid */
+            budgetId: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            eventStatus: components["schemas"]["EventStatus"];
+            status: components["schemas"]["BudgetStatus"];
+            totalLimit: string;
+            planned: string;
+            currency: string;
+            overLimit: boolean;
+            hasBlockingFailures: boolean;
+            /** Format: int32 */
+            warningCount: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BudgetListItemPagedResponse: {
+            items: components["schemas"]["BudgetListItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         BudgetResponse: {
             /** Format: uuid */
             id: string;
@@ -2376,6 +2616,32 @@ export interface components {
             message: string;
             website?: string | null;
         };
+        ContactMessageResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            subject: string;
+            message: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handledAt?: string | null;
+            /** Format: uuid */
+            handledBy?: string | null;
+            handledByName?: string | null;
+        };
+        ContactMessageResponsePagedResponse: {
+            items: components["schemas"]["ContactMessageResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         ContactReceivedResponse: {
             status: string;
         };
@@ -2387,6 +2653,12 @@ export interface components {
             days: number;
             /** Format: int32 */
             quantity: number;
+        };
+        CreateUserRequest: {
+            email: string;
+            firstName: string;
+            lastName: string;
+            roles: string[];
         };
         DashboardEvent: {
             /** Format: uuid */
@@ -2587,6 +2859,36 @@ export interface components {
             /** Format: int32 */
             quantity: number;
         };
+        EventAdminSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            slug: string;
+            status: components["schemas"]["EventStatus"];
+            category: components["schemas"]["CategoryRef"];
+            /** Format: uuid */
+            organizerId: string;
+            organizerName?: string | null;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            timeZone: string;
+            visibility: components["schemas"]["EventVisibility"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EventAdminSummaryPagedResponse: {
+            items: components["schemas"]["EventAdminSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         EventApprovalResponse: {
             request: components["schemas"]["ApprovalSummary"];
             decisions: components["schemas"]["ApprovalDecisionResponse"][];
@@ -2685,6 +2987,11 @@ export interface components {
         };
         /** @enum {string} */
         EventStatus: "Draft" | "Submitted" | "Planning" | "PlanningFailed" | "ProposalReady" | "UnderReview" | "ChangesRequested" | "Approved" | "Scheduled" | "Published" | "Completed" | "Cancelled" | "Rejected";
+        EventStatusCount: {
+            status: components["schemas"]["EventStatus"];
+            /** Format: int32 */
+            count: number;
+        };
         EventSummary: {
             /** Format: uuid */
             id: string;
@@ -2753,6 +3060,12 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        ExpiringHolds: {
+            /** Format: int32 */
+            venue?: number | null;
+            /** Format: int32 */
+            equipment?: number | null;
+        };
         ExtendHoldRequest: {
             /** Format: date-time */
             holdExpiresAt: string;
@@ -2799,6 +3112,21 @@ export interface components {
             available: number;
             fits: boolean;
         };
+        JobHealth: {
+            name: string;
+            enabled: boolean;
+            /** Format: double */
+            intervalSeconds: number;
+            /** Format: date-time */
+            lastStartedAt?: string | null;
+            /** Format: date-time */
+            lastFinishedAt?: string | null;
+            lastOutcome?: components["schemas"]["JobOutcome"];
+            /** Format: int32 */
+            itemsProcessed?: number | null;
+        };
+        /** @enum {string} */
+        JobOutcome: "Running" | "Succeeded" | "Failed" | "Skipped";
         LoginRequest: {
             email: string;
             password: string;
@@ -2923,6 +3251,12 @@ export interface components {
             registrations: components["schemas"]["RegistrationTotals"];
             /** Format: date-time */
             generatedAt: string;
+        };
+        OutboxCounts: {
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            deadLetter: number;
         };
         PendingAction: {
             kind: string;
@@ -3330,6 +3664,11 @@ export interface components {
             /** Format: int32 */
             userCount: number;
         };
+        RoleUserCount: {
+            role: string;
+            /** Format: int32 */
+            count: number;
+        };
         RuleResultResponse: {
             ruleCode: string;
             ruleName: string;
@@ -3358,9 +3697,28 @@ export interface components {
         };
         SetRolePermissionsRequest: {
             permissions: string[];
+            reason: string;
         };
         SetUserRolesRequest: {
             roles: string[];
+        };
+        SettingChange: {
+            key: string;
+            value: unknown;
+        };
+        SettingResponse: {
+            key: string;
+            type: string;
+            value: unknown;
+            label: string;
+            description: string;
+            readOnly: boolean;
+            /** Format: int32 */
+            min?: number | null;
+            /** Format: int32 */
+            max?: number | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
         };
         ShortageReport: {
             /** Format: date-time */
@@ -3414,6 +3772,15 @@ export interface components {
             request: components["schemas"]["ApprovalSummary"];
             warnings: components["schemas"]["RuleResultResponse"][];
             holdsExtended: components["schemas"]["HoldExtension"][];
+        };
+        SystemHealthResponse: {
+            version: string;
+            databaseHealthy: boolean;
+            outbox: components["schemas"]["OutboxCounts"];
+            jobs: components["schemas"]["JobHealth"][];
+            note: string;
+            /** Format: date-time */
+            checkedAt: string;
         };
         TicketQrResponse: {
             /** Format: uuid */
@@ -3521,6 +3888,9 @@ export interface components {
             firstName: string;
             lastName: string;
             timeZone: string;
+        };
+        UpdateSettingsRequest: {
+            changes: components["schemas"]["SettingChange"][];
         };
         UserSummary: {
             /** Format: uuid */
@@ -3733,6 +4103,216 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ListAuditLogs: {
+        parameters: {
+            query?: {
+                actorId?: string;
+                actorType?: string;
+                action?: string;
+                entityType?: string;
+                entityId?: string;
+                from?: string;
+                to?: string;
+                sort?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogItemPagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAuditLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportAuditLogs: {
+        parameters: {
+            query?: {
+                actorId?: string;
+                actorType?: string;
+                action?: string;
+                entityType?: string;
+                entityId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListContactMessages: {
+        parameters: {
+            query?: {
+                handled?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageResponsePagedResponse"];
+                };
+            };
+        };
+    };
+    HandleContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverviewResponse"];
+                };
+            };
+        };
+    };
+    GetSystemHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHealthResponse"];
+                };
+            };
+        };
+    };
     ListRoles: {
         parameters: {
             query?: never;
@@ -3828,12 +4408,67 @@ export interface operations {
             };
         };
     };
+    ListSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingResponse"][];
+                };
+            };
+        };
+    };
+    UpdateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     ListUsers: {
         parameters: {
             query?: {
                 page?: number;
                 pageSize?: number;
                 search?: string;
+                role?: string;
+                locked?: boolean;
             };
             header?: never;
             path?: never;
@@ -3848,6 +4483,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSummaryPagedResult"];
+                };
+            };
+        };
+    };
+    CreateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5795,6 +6481,42 @@ export interface operations {
             };
         };
     };
+    ListBudgets: {
+        parameters: {
+            query?: {
+                status?: string;
+                overLimit?: boolean;
+                hasBlockingFailures?: boolean;
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetListItemPagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     ScanTicket: {
         parameters: {
             query?: never;
@@ -7109,6 +7831,45 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAllEvents: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                category?: string;
+                organizerId?: string;
+                from?: string;
+                to?: string;
+                sort?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAdminSummaryPagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
@@ -9122,6 +9883,8 @@ export interface operations {
                 minCapacity?: number;
                 features?: string;
                 active?: boolean;
+                managerId?: string;
+                manageable?: boolean;
                 sort?: string;
                 page?: number;
                 pageSize?: number;

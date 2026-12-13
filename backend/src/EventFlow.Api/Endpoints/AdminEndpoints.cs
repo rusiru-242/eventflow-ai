@@ -12,7 +12,8 @@ internal static class AdminEndpoints
     {
         var users = app.MapV1("/users").WithTags("Admin: users").RequireAuthorization(Permissions.Users.Manage);
 
-        users.MapGet("/", async (int? page, int? pageSize, string? search, UserAdministrationService service, CancellationToken ct) =>
+        users.MapGet("/", async (int? page, int? pageSize, string? search, string? role, bool? locked, UserAdministrationService service,
+                CancellationToken ct) =>
             {
                 var p = page ?? 1;
                 var size = pageSize ?? 20;
@@ -21,11 +22,25 @@ internal static class AdminEndpoints
                     return Problems.Validation(FieldErrors.Of("query", "page must be 1 or more, pageSize 1 to 100, search at most 256 characters."));
                 }
 
-                return TypedResults.Ok(await service.ListUsersAsync(p, size, search, ct));
+                return TypedResults.Ok(await service.ListUsersAsync(p, size, search, role, locked, ct));
             })
             .WithName("ListUsers")
-            .WithSummary("Lists users (paged; search matches e-mail, first or last name).")
+            .WithSummary("Lists users (paged; search matches e-mail, first or last name; role=Name; locked=true|false).")
             .Produces<PagedResult<UserSummary>>();
+
+        users.MapPost("/", async (CreateUserRequest request, HttpContext http, UserAdministrationService service, CancellationToken ct) =>
+            {
+                var user = await service.CreateStaffAsync(http.User.UserId(), request.Email, request.FirstName, request.LastName,
+                    request.Roles, ct);
+                return TypedResults.Created($"/api/v1/users/{user.Id}", user);
+            })
+            .Validate<CreateUserRequest>()
+            .WithName("CreateUser")
+            .WithSummary("Creates a staff account without a password and e-mails the confirmation link; the person then sets a password with forgot-password. 409 email-taken; 503 email-not-configured. Audited.")
+            .Produces<UserSummary>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         users.MapGet("/{id:guid}", async (Guid id, UserAdministrationService service, CancellationToken ct) =>
                 await service.GetUserAsync(id, ct) is { } user ? TypedResults.Ok(user) : Problems.NotFound("The user does not exist."))
@@ -67,10 +82,10 @@ internal static class AdminEndpoints
 
         roles.MapPut("/{id:guid}/permissions", async (Guid id, SetRolePermissionsRequest request, HttpContext http,
                 UserAdministrationService service, CancellationToken ct) =>
-                Problems.From(await service.SetRolePermissionsAsync(http.User.UserId(), id, request.Permissions, ct)))
+                Problems.From(await service.SetRolePermissionsAsync(http.User.UserId(), id, request.Permissions, request.Reason, ct)))
             .Validate<SetRolePermissionsRequest>()
             .WithName("SetRolePermissions")
-            .WithSummary("Replaces the role's permissions. Members get the new set at their next refresh.")
+            .WithSummary("Replaces the role's permissions; a reason is required and audited. SystemAdministrator cannot lose any (409). Members get the new set at their next refresh.")
             .Produces(StatusCodes.Status204NoContent);
 
         app.MapV1("/permissions").WithTags("Admin: roles").RequireAuthorization(Permissions.Roles.Manage)

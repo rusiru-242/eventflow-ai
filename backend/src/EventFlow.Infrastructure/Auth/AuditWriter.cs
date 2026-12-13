@@ -23,6 +23,7 @@ public static class AuditActions
     public const string UserLocked = "user.locked";
     public const string UserUnlocked = "user.unlocked";
     public const string RolePermissionsChanged = "role.permissions_changed";
+    public const string UserCreatedByAdmin = "user.created_by_admin";
 }
 
 /// <summary>Reason categories for <see cref="AuditActions.LoginFailed"/>. Never the password or the attempted value.</summary>

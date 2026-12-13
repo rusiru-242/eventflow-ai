@@ -21,17 +21,17 @@ internal static class VenueEndpoints
     {
         var venues = app.MapV1("/venues").WithTags("Venues");
 
-        venues.MapGet("/", async (string? city, int? minCapacity, string? features, bool? active, string? sort, int? page,
-                int? pageSize, VenueService service, CancellationToken ct) =>
+        venues.MapGet("/", async (string? city, int? minCapacity, string? features, bool? active, Guid? managerId, bool? manageable,
+                string? sort, int? page, int? pageSize, VenueService service, CancellationToken ct) =>
             {
                 var order = QueryParams.Sort(sort, VenueService.SortFields, new SortRequest("name", false));
                 var filter = new VenueListQuery(QueryParams.Search(city, "city"), MinCapacity(minCapacity),
-                    VenueRules.FeatureCodes(features), active);
+                    VenueRules.FeatureCodes(features), active, managerId, manageable ?? false);
                 return TypedResults.Ok(await service.ListAsync(filter, QueryParams.Page(page, pageSize), order, ct));
             })
             .RequireAuthorization(Permissions.Venues.Read)
             .WithName("ListVenues")
-            .WithSummary("Venues. city (case-insensitive), minCapacity, features=CODE,CODE (venues having all of them), active; sort=name|city|capacity|createdAt[:asc|desc] (default name).")
+            .WithSummary("Venues. city (case-insensitive), minCapacity, features=CODE,CODE (venues having all of them), active, managerId, manageable=true (only venues the caller may edit); sort=name|city|capacity|createdAt[:asc|desc] (default name).")
             .Produces<PagedResponse<VenueSummary>>()
             .ProducesValidationProblem();
 

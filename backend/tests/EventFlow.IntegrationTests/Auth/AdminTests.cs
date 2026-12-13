@@ -56,7 +56,7 @@ public class AdminTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         var current = await (await AuthApi.GetAsync(_client, $"/api/v1/roles/{approverRole}/permissions", adminToken))
             .Content.ReadFromJsonAsync<RolePermissionsBody>(AuthApi.Json);
         (await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/roles/{approverRole}/permissions",
-            new { permissions = current!.Permissions.Append("users.manage").ToArray() }, adminToken)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            new { permissions = current!.Permissions.Append("users.manage").ToArray(), reason = "test change" }, adminToken)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/users/{managerId}/roles",
             new { roles = new[] { "Attendee", "ResourceManager" } }, adminToken)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var managerToken = (await AuthApi.LoginAsync(_client, email, password)).AccessToken;
@@ -92,7 +92,7 @@ public class AdminTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         var adminRole = await RoleIdAsync("SystemAdministrator");
 
         var response = await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/roles/{adminRole}/permissions",
-            new { permissions = new[] { "audit.read" } }, token);
+            new { permissions = new[] { "audit.read" }, reason = "test change" }, token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await fixture.Database.ScalarAsync<long>($"SELECT count(*) FROM role_permissions WHERE role_id = '{adminRole}'"))
@@ -106,19 +106,19 @@ public class AdminTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         var attendee = await RoleIdAsync("Attendee");
 
         (await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/roles/{attendee}/permissions",
-            new { permissions = new[] { "no.such_permission" } }, token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            new { permissions = new[] { "no.such_permission" }, reason = "test change" }, token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/roles/{Guid.NewGuid()}/permissions",
-            new { permissions = Array.Empty<string>() }, token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            new { permissions = Array.Empty<string>(), reason = "test change" }, token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         (await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/roles/{attendee}/permissions",
-            new { permissions = new[] { "registrations.create", "registrations.manage_own", "venues.read" } }, token))
+            new { permissions = new[] { "registrations.create", "registrations.manage_own", "venues.read" }, reason = "test change" }, token))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var body = await (await AuthApi.GetAsync(_client, $"/api/v1/roles/{attendee}/permissions", token))
             .Content.ReadFromJsonAsync<RolePermissionsBody>(AuthApi.Json);
         body!.Permissions.Should().Equal("registrations.create", "registrations.manage_own", "venues.read");
 
         (await AuthApi.SendAsync(_client, HttpMethod.Put, $"/api/v1/roles/{attendee}/permissions",
-            new { permissions = new[] { "registrations.create", "registrations.manage_own" } }, token))
+            new { permissions = new[] { "registrations.create", "registrations.manage_own" }, reason = "test change" }, token))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await fixture.Database.ScalarAsync<long>(
             $"SELECT count(*) FROM audit_logs WHERE action = 'role.permissions_changed' AND entity_id = '{attendee}'")).Should().Be(2);

@@ -58,6 +58,7 @@ public static class JobsDependencyInjection
     public static IServiceCollection AddJobFramework(this IServiceCollection services)
     {
         services.TryAddSingleton<IJobLock, PostgresJobLock>();
+        services.TryAddSingleton<JobStatusRegistry>();
         services.TryAddSingleton<JobRunner>();
         return services;
     }

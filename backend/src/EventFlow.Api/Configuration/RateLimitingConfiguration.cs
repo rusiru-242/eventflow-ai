@@ -15,6 +15,7 @@ internal static class RateLimitPolicies
     public const string Contact = "contact";
     public const string NotificationsHub = "notifications-hub";
     public const string AttendeeExport = "attendee-export";
+    public const string AuditExport = "audit-export";
 }
 
 internal static class RateLimitingConfiguration
@@ -47,6 +48,8 @@ internal static class RateLimitingConfiguration
             // Attendee exports per IP (a CSV of every registration is the costliest read we serve). The limiter runs before
             // authentication, so it cannot partition by user.
             AddPerMinute(options, RateLimitPolicies.AttendeeExport, configuration.GetValue("RateLimiting:AttendeeExportsPerMinute", 5));
+
+            AddPerMinute(options, RateLimitPolicies.AuditExport, configuration.GetValue("RateLimiting:AuditExportsPerMinute", 3));
 
             options.OnRejected = async (context, cancellationToken) =>
             {

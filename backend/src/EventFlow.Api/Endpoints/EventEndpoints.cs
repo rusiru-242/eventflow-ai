@@ -105,6 +105,20 @@ internal static class EventEndpoints
             .WithSummary("Creates a Draft event owned by the caller. The slug is made from the title and is unique among live events.")
             .Produces<EventResponse>(StatusCodes.Status201Created);
 
+        events.MapGet("/", async (string? q, string? status, string? category, Guid? organizerId, string? from, string? to, string? sort,
+                int? page, int? pageSize, EventService service, CancellationToken ct) =>
+            {
+                var order = QueryParams.Sort(sort, ["updatedAt", "startsAt", "title"], new SortRequest("updatedAt", true));
+                var filter = new EventListQuery(QueryParams.Search(q), QueryParams.Enum<EventStatus>(status, "status"),
+                    QueryParams.Search(category, "category"), organizerId, QueryParams.Utc(from, "from"), QueryParams.Utc(to, "to"));
+                return TypedResults.Ok(await service.ListAllAsync(filter, QueryParams.Page(page, pageSize), order, ct));
+            })
+            .RequireAuthorization(Permissions.Events.ReadAny)
+            .WithName("ListAllEvents")
+            .WithSummary("Every event (events.read_any): q (title), status, category (slug), organizerId, from/to (start, UTC); sort=updatedAt|startsAt|title[:asc|desc].")
+            .Produces<PagedResponse<EventAdminSummary>>()
+            .ProducesValidationProblem();
+
         events.MapGet("/mine", async (string? status, string? sort, int? page, int? pageSize, EventService service, CancellationToken ct) =>
             {
                 var order = QueryParams.Sort(sort, EventService.MineSortFields, new SortRequest("updatedAt", true));

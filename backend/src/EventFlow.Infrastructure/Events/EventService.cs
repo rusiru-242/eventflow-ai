@@ -105,6 +105,66 @@ public sealed class EventService(
         return PagedResponse<EventSummary>.Create(items, page, total);
     }
 
+    /// <summary>Every event, for staff with events.read_any.</summary>
+    public async Task<PagedResponse<EventAdminSummary>> ListAllAsync(
+        EventListQuery filter, PageRequest page, SortRequest sort, CancellationToken ct)
+    {
+        var query = db.Events.AsNoTracking();
+        if (filter.Status is { } status)
+        {
+            query = query.Where(e => e.Status == status);
+        }
+
+        if (filter.OrganizerId is { } organizer)
+        {
+            query = query.Where(e => e.OrganizerId == organizer);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Category))
+        {
+            var categories = db.EventCategories.Where(c => c.Slug == filter.Category).Select(c => c.Id);
+            query = query.Where(e => categories.Contains(e.CategoryId));
+        }
+
+        if (filter.From is { } from)
+        {
+            query = query.Where(e => e.StartsAt >= from);
+        }
+
+        if (filter.To is { } to)
+        {
+            query = query.Where(e => e.StartsAt < to);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var pattern = $"%{EscapeLike(filter.Search.Trim())}%";
+            query = query.Where(e => EF.Functions.ILike(e.Title, pattern, "\\"));
+        }
+
+        query = (sort.Field.ToLowerInvariant(), sort.Descending) switch
+        {
+            ("startsat", false) => query.OrderBy(e => e.StartsAt).ThenBy(e => e.Id),
+            ("startsat", true) => query.OrderByDescending(e => e.StartsAt).ThenBy(e => e.Id),
+            ("title", false) => query.OrderBy(e => e.Title).ThenBy(e => e.Id),
+            ("title", true) => query.OrderByDescending(e => e.Title).ThenBy(e => e.Id),
+            (_, false) => query.OrderBy(e => e.UpdatedAt).ThenBy(e => e.Id),
+            _ => query.OrderByDescending(e => e.UpdatedAt).ThenBy(e => e.Id),
+        };
+
+        var total = await query.CountAsync(ct);
+        var rows = await query.Skip(page.Skip).Take(page.PageSize)
+            .Join(db.EventCategories, e => e.CategoryId, c => c.Id, (e, c) => new { e, c })
+            .ToListAsync(ct);
+        var ids = rows.Select(r => r.e.OrganizerId).Distinct().ToList();
+        var names = await db.UserProfiles.IgnoreQueryFilters().AsNoTracking().Where(p => ids.Contains(p.UserId))
+            .ToDictionaryAsync(p => p.UserId, p => (p.FirstName + " " + p.LastName).Trim(), ct);
+        var items = rows.Select(r => new EventAdminSummary(
+            r.e.Id, r.e.Title, r.e.Slug, r.e.Status, new CategoryRef(r.c.Id, r.c.Name, r.c.Slug), r.e.OrganizerId,
+            names.GetValueOrDefault(r.e.OrganizerId), r.e.StartsAt, r.e.EndsAt, r.e.TimeZone, r.e.Visibility, r.e.UpdatedAt)).ToList();
+        return PagedResponse<EventAdminSummary>.Create(items, page, total);
+    }
+
     public async Task<EventResponse> GetAsync(Guid id, CancellationToken ct)
     {
         var ev = await access.ForReadAsync(id, ct);
