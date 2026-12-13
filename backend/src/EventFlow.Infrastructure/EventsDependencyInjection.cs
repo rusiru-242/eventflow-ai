@@ -1,4 +1,6 @@
+using EventFlow.Infrastructure.Approvals;
 using EventFlow.Infrastructure.Attendance;
+using EventFlow.Infrastructure.Budgeting;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Events;
 using EventFlow.Infrastructure.Platform;
@@ -71,6 +73,21 @@ public static class EventsDependencyInjection
         services.AddScoped<ShortageService>();
         services.AddOptions<ResourceOptions>().Bind(configuration.GetSection(ResourceOptions.SectionName))
             .Validate(o => ResourceOptions.Validate(o) is null, "Resources:HoldDuration and Resources:MaxHoldDuration are invalid.")
+            .ValidateOnStart();
+        return services;
+    }
+
+    /// <summary>Budgets, budget rules, approval policies, the manual approval path and scheduling (Phase 08).</summary>
+    public static IServiceCollection AddBudgetsAndApprovals(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<PlatformSettings>();
+        services.AddScoped<BudgetService>();
+        services.AddScoped<BudgetRuleService>();
+        services.AddScoped<ApprovalPolicyService>();
+        services.AddScoped<ApprovalService>();
+        services.AddScoped<SchedulingService>();
+        services.AddOptions<ApprovalOptions>().Bind(configuration.GetSection(ApprovalOptions.SectionName))
+            .Validate(o => ApprovalOptions.Validate(o) is null, "Approvals:ReviewHoldDuration and Approvals:ReminderAfter must be at least 1 minute.")
             .ValidateOnStart();
         return services;
     }

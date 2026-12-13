@@ -17,6 +17,9 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
     public const string Issuer = "eventflow-tests";
     public const string Audience = "eventflow-tests-clients";
 
+    /// <summary>The global per-IP limit of the test host (the API's own default is 1000 a minute).</summary>
+    public const int TestHostPermitLimit = 100_000;
+
     /// <summary>Random per factory; never leaves the test process.</summary>
     public string SigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 
@@ -25,6 +28,12 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
 
     /// <summary>Extra settings (applied last, so they win).</summary>
     public Dictionary<string, string?> Settings { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// False (default): the test host raises the rate limits so the concurrency tests can send thousands of requests a
+    /// minute from one client. True: the API's own limits from appsettings.json apply unchanged.
+    /// </summary>
+    public bool KeepApiRateLimits { get; set; }
 
     /// <summary>Extra service registrations (applied after the API's own).</summary>
     public Action<IServiceCollection>? ConfigureServices { get; set; }
@@ -40,13 +49,15 @@ public abstract class ApiFactoryBase(string defaultConnection) : WebApplicationF
         builder.UseSetting("Jwt:SigningKey", SigningKey);
         builder.UseSetting("Qr:SigningKey", QrSigningKey);
 
-        // Generous limits by default (the concurrency tests send thousands of requests a minute from one client);
-        // the rate-limiting tests set the real auth limits.
-        builder.UseSetting("RateLimiting:PermitLimit", "100000");
-        builder.UseSetting("RateLimiting:Auth:LoginPerMinute", "10000");
-        builder.UseSetting("RateLimiting:Auth:RegisterPerMinute", "10000");
-        builder.UseSetting("RateLimiting:Auth:ForgotPasswordPerMinute", "10000");
-        builder.UseSetting("RateLimiting:Auth:RefreshPerMinute", "10000");
+        // Generous limits for the test host only (see KeepApiRateLimits); the rate-limiting tests set the real ones.
+        if (!KeepApiRateLimits)
+        {
+            builder.UseSetting("RateLimiting:PermitLimit", TestHostPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting("RateLimiting:Auth:LoginPerMinute", "10000");
+            builder.UseSetting("RateLimiting:Auth:RegisterPerMinute", "10000");
+            builder.UseSetting("RateLimiting:Auth:ForgotPasswordPerMinute", "10000");
+            builder.UseSetting("RateLimiting:Auth:RefreshPerMinute", "10000");
+        }
 
         // Background jobs never run on their own in tests; a test enables one through Settings or runs it directly.
         foreach (var job in EventFlow.Infrastructure.Jobs.JobsDependencyInjection.JobNames)

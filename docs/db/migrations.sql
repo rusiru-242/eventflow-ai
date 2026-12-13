@@ -2337,3 +2337,63 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    ALTER TABLE budget_items ADD removed_at timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    ALTER TABLE budget_items ADD removed_by uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    ALTER TABLE budget_items ADD source_ref character varying(100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    CREATE INDEX ix_budget_items_removed_by ON budget_items (removed_by);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    CREATE UNIQUE INDEX ux_budget_items_budget_id_source_ref ON budget_items (budget_id, source_ref) WHERE source_ref IS NOT NULL AND removed_at IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    ALTER TABLE budget_items ADD CONSTRAINT ck_budget_items_removed CHECK ((removed_at IS NULL) = (removed_by IS NULL));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    ALTER TABLE budget_items ADD CONSTRAINT fk_budget_items_users_removed_by FOREIGN KEY (removed_by) REFERENCES users (id) ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261212115607_BudgetItemRemovalAndSource') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261212115607_BudgetItemRemovalAndSource', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

@@ -504,8 +504,8 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
         };
         lines.AddRange(allocations.Select(a => (BudgetCategory.Equipment, a.Item.Name, (decimal)a.Quantity, a.Item.DailyRate)));
         lines.Add((BudgetCategory.Catering, "Catering per guest", demo.Attendance, 2_500m));
-        var subtotal = lines.Sum(l => Math.Round(l.Quantity * l.UnitCost, 2));
-        lines.Add((BudgetCategory.Other, "Contingency (5%)", 1m, Math.Round(subtotal * 0.05m, 2)));
+        var subtotal = lines.Sum(l => MoneyMath.LineAmount(l.Quantity, l.UnitCost));
+        lines.Add((BudgetCategory.Other, "Contingency (5%)", 1m, MoneyMath.Round(subtotal * 0.05m)));
 
         foreach (var line in lines)
         {
@@ -516,7 +516,7 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
                 Description = line.Description,
                 Quantity = line.Quantity,
                 UnitCost = line.UnitCost,
-                Amount = Math.Round(line.Quantity * line.UnitCost, 2),
+                Amount = MoneyMath.LineAmount(line.Quantity, line.UnitCost),
             });
         }
 

@@ -1,0 +1,137 @@
+### EventFlow AI: submit for approval, approval inbox and decisions, schedule, approval policies
+#
+# Same setup as auth.http. The manual path: Draft --submit--> UnderReview --approve--> Approved --schedule--> Scheduled.
+# Before submitting, the event needs dates, a venue reservation covering them (venues.http) and a budget with at
+# least one line and no Blocking failures (budgets.http). Set @eventId below to that event.
+# approver@eventflow.test holds the EventApprover role the seeded "manual event" policy routes to.
+# The organizer can never decide their own event (403 self-approval), not even as an admin with override.
+
+@baseUrl = http://localhost:5000
+@api = {{baseUrl}}/api/v1
+@eventId = 00000000-0000-0000-0000-000000000000
+
+### Sign in as the demo organizer
+# @name organizer
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "organizer@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@organizerToken = {{organizer.response.body.$.accessToken}}
+
+### Sign in as the demo approver
+# @name approver
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "approver@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@approverToken = {{approver.response.body.$.accessToken}}
+
+### Sign in as the demo administrator (policies, overrides)
+# @name admin
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "admin@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@adminToken = {{admin.response.body.$.accessToken}}
+
+### ---------------------------------------------------------------- Submit
+
+### Submit (409 not-ready-for-approval lists problems and ruleFailures; holds are extended for the review)
+# @name submitted
+POST {{api}}/events/{{eventId}}/submit-for-approval
+Authorization: Bearer {{organizerToken}}
+
+###
+@approvalId = {{submitted.response.body.$.request.id}}
+
+### The old route answers 409 transition-not-available with "use"
+POST {{api}}/events/{{eventId}}/transitions
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "to": "UnderReview" }
+
+### ---------------------------------------------------------------- Inbox and decisions
+
+### The approver's inbox (requests routed to their roles, never their own events)
+GET {{api}}/approvals?status=Pending&page=1&pageSize=20
+Authorization: Bearer {{approverToken}}
+
+### Every request (mine=false needs approvals.override)
+GET {{api}}/approvals?mine=false
+Authorization: Bearer {{adminToken}}
+
+### One request: decisions, event, budget summary, reservation and allocations
+GET {{api}}/approvals/{{approvalId}}
+Authorization: Bearer {{approverToken}}
+
+### Approve (the seeded policy needs 1 approval). Send again: 409 already-decided or approval-closed.
+# Alternatives (a comment is required):
+#   { "decision": "RequestChanges", "comment": "Please add a contingency line." }  → event ChangesRequested
+#   { "decision": "Reject", "comment": "Out of scope." }                           → event Rejected, holds released
+# An admin override (audited as approval.overridden), sent with the admin token:
+#   { "decision": "Approve", "comment": "Urgent sponsor deadline.", "override": true }
+POST {{api}}/approvals/{{approvalId}}/decisions
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{ "decision": "Approve", "comment": "Budget and venue look fine." }
+
+### ---------------------------------------------------------------- Schedule
+
+### Schedule (409 not-ready-to-schedule lists the holds still to confirm; a second call answers 409 invalid-state)
+# Confirm the reservation and allocations first: POST /reservations/{id}/confirm, POST /allocations/{id}/confirm.
+POST {{api}}/events/{{eventId}}/schedule
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Approval policies (admin)
+
+### Every policy
+GET {{api}}/approval-policies
+Authorization: Bearer {{adminToken}}
+
+### Large events need two approvers (422 invalid-condition for bad DSL; 400 for an unknown role)
+# @name policy
+POST {{api}}/approval-policies
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Large manual events",
+  "appliesTo": "ManualEvent",
+  "condition": { "any": [
+    { "field": "event.expectedAttendance", "op": "gte", "value": 500 },
+    { "field": "budget.total", "op": "gt", "value": 1000000 }
+  ] },
+  "requiredRole": "EventApprover",
+  "minApprovals": 2,
+  "sortOrder": 10
+}
+
+### Deactivate it (policies are never deleted; If-Match is optional)
+PUT {{api}}/approval-policies/{{policy.response.body.$.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+If-Match: "{{policy.response.body.$.version}}"
+
+{
+  "name": "Large manual events",
+  "appliesTo": "ManualEvent",
+  "condition": { "any": [
+    { "field": "event.expectedAttendance", "op": "gte", "value": 500 },
+    { "field": "budget.total", "op": "gt", "value": 1000000 }
+  ] },
+  "requiredRole": "EventApprover",
+  "minApprovals": 2,
+  "sortOrder": 10,
+  "isActive": false
+}

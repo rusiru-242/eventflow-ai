@@ -136,6 +136,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every approval policy, active and inactive, by path and sort order. */
+        get: operations["ListApprovalPolicies"];
+        put?: never;
+        /** Adds a policy. The condition is {} or {"all"|"any": [{field, op, value}]} (422 invalid-condition with the path of each error); requiredRole is a role name. */
+        post: operations["CreateApprovalPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An approval policy. The ETag header is the version for If-Match. */
+        get: operations["GetApprovalPolicy"];
+        /** Replaces a policy (deactivate with isActive=false; policies are never deleted). Requests already created keep the role and quorum they copied. If-Match is optional (412 if stale). */
+        put: operations["UpdateApprovalPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/submit-for-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft or ChangesRequested → UnderReview with a new approval request routed by the first matching ManualEvent policy (409 no-approval-policy). Needs dates, an active venue reservation covering them, a budget with at least one item and no Blocking rule failures (409 not-ready-for-approval lists problems and ruleFailures); Warnings are returned and recorded. Venue and equipment holds are extended to cover the review (Approvals:ReviewHoldDuration, capped by each hold's maximum). */
+        post: operations["SubmitForApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approved → Scheduled in one transaction: re-checks that the venue reservation and every active allocation are Confirmed and the budget has no Blocking failures (409 not-ready-to-schedule lists pending confirmations, problems and ruleFailures), locks the budget and writes event.scheduled. A second call answers 409 invalid-state. */
+        post: operations["ScheduleEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approval requests for a role you hold, oldest first, never for events you organize. status filters; mine=false (with approvals.override) lists every request. */
+        get: operations["ListApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A request with its decisions, the event, the budget with the rules run now, the venue reservation and the allocations (the required role or approvals.override; else 404). */
+        get: operations["GetApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, Reject or RequestChanges (the last two need a comment). Needs the request's role, or override: true with approvals.override and a comment (an override completes an approval). Nobody decides for an event they organize (403 self-approval). Reject releases the reservation and allocations; RequestChanges keeps them; Approve closes the request once min_approvals is reached. 409 approval-closed or already-decided. */
+        post: operations["DecideApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/attendees": {
         parameters: {
             query?: never;
@@ -283,6 +404,165 @@ export interface paths {
         put?: never;
         /** Sets a new password with the token from the reset link and ends every session. */
         post: operations["ResetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budget-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every budget rule, active and inactive, by code (budget_rules.manage or budgets.read_any). */
+        get: operations["ListBudgetRules"];
+        put?: never;
+        /** Adds a rule. Parameters are checked for the rule type (422 invalid-rule-parameters with field errors); 409 duplicate-code. */
+        post: operations["CreateBudgetRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budget-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A budget rule. The ETag header is the version for If-Match. */
+        get: operations["GetBudgetRule"];
+        /** Changes a rule's name, type, parameters, severity or isActive (rules are deactivated, never deleted). 422 invalid-rule-parameters. If-Match is optional (412 if stale). */
+        put: operations["UpdateBudgetRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The budget with its active items, planned/actual/variance per category and overall, the latest 20 expenses and the rule evaluation run now (the organizer with budgets.manage_own, budgets.read_any or budgets.manage_any). The ETag header is the version for If-Match. */
+        get: operations["GetBudget"];
+        /** Changes the total limit. Needs If-Match (428/412). 409 budget-locked once scheduled; 409 not-editable while under review, approved or closed. */
+        put: operations["UpdateBudget"];
+        /** Creates the event's budget in the platform currency (one per event: 409 budget-exists). 409 not-editable while the event is under review, approved or closed. */
+        post: operations["CreateBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs the active budget rules now against the budget's active items: each rule's result, message and details. */
+        get: operations["EvaluateBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggested lines from the event's active venue reservation (its price) and active allocations (the item's current daily rate × quantity × days), each with its key and the line created when it was last accepted. */
+        get: operations["GetBudgetSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget/suggestions/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates Manual items from the given suggestion keys with the unit cost as it is now (a snapshot). A key accepted before updates its line. 400 for unknown keys; 409 budget-locked or not-editable. */
+        post: operations["AcceptBudgetSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds a line; amount = round(quantity × unitCost, 2), half away from zero. 409 budget-locked once scheduled; 409 not-editable while under review, approved or closed. */
+        post: operations["AddBudgetItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces a line (the amount is recomputed). Needs If-Match with the item's version (428/412). 409 budget-locked or not-editable. */
+        put: operations["UpdateBudgetItem"];
+        post?: never;
+        /** Removes a line from a Draft budget: it is kept for the record (removed_at/by, audited) but no longer counts. 409 budget-locked once scheduled; 409 not-editable while under review, approved or closed. If-Match is optional. */
+        delete: operations["RemoveBudgetItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The budget's expenses, latest first, with the category of the linked line. */
+        get: operations["ListExpenses"];
+        put?: never;
+        /** Records an actual cost in the budget's currency, optionally linked to a budget line; audited. Needs Idempotency-Key. Allowed once the event is Scheduled, Published or Completed (409 expenses-not-allowed), also when the budget is locked. Receipts come with file uploads later. */
+        post: operations["RecordExpense"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1281,6 +1561,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptSuggestionsRequest: {
+            keys: string[];
+        };
         AffectedAllocation: {
             /** Format: uuid */
             allocationId: string;
@@ -1376,6 +1659,139 @@ export interface components {
             totalCost: string;
             currency: string;
         };
+        /** @enum {string} */
+        ApprovalAppliesTo: "Proposal" | "ManualEvent";
+        ApprovalBudgetSummary: {
+            /** Format: uuid */
+            id: string;
+            currency: string;
+            totalLimit: string;
+            planned: string;
+            status: components["schemas"]["BudgetStatus"];
+            items: components["schemas"]["BudgetItemResponse"][];
+            evaluation: components["schemas"]["BudgetEvaluationResponse"];
+        };
+        ApprovalDecisionResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            approverId: string;
+            approverName?: string | null;
+            /** Format: uuid */
+            roleId: string;
+            roleName: string;
+            decision: components["schemas"]["ApprovalDecisionType"];
+            comment?: string | null;
+            isOverride: boolean;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        /** @enum {string} */
+        ApprovalDecisionType: "Approve" | "Reject" | "RequestChanges";
+        ApprovalDetail: {
+            request: components["schemas"]["ApprovalSummary"];
+            decisions: components["schemas"]["ApprovalDecisionResponse"][];
+            event: components["schemas"]["ApprovalEventSummary"];
+            budget?: components["schemas"]["ApprovalBudgetSummary"];
+            reservation?: components["schemas"]["ReservationResponse"];
+            allocations: components["schemas"]["AllocationResponse"][];
+        };
+        ApprovalEventSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: components["schemas"]["EventStatus"];
+            /** Format: uuid */
+            organizerId: string;
+            organizerName?: string | null;
+            categoryName: string;
+            categorySlug: string;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            timeZone: string;
+            /** Format: int32 */
+            expectedAttendance: number;
+        };
+        ApprovalPolicyInput: {
+            name: string;
+            appliesTo: components["schemas"]["ApprovalAppliesTo"];
+            condition: unknown;
+            requiredRole: string;
+            /** Format: int32 */
+            minApprovals: number;
+            /** Format: int32 */
+            sortOrder?: number | null;
+            isActive?: boolean | null;
+        };
+        ApprovalPolicyResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            appliesTo: components["schemas"]["ApprovalAppliesTo"];
+            condition: unknown;
+            /** Format: uuid */
+            requiredRoleId: string;
+            requiredRole: string;
+            /** Format: int32 */
+            minApprovals: number;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        /** @enum {string} */
+        ApprovalRequestStatus: "Pending" | "Approved" | "Rejected" | "ChangesRequested" | "Cancelled";
+        ApprovalSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            eventStatus: components["schemas"]["EventStatus"];
+            /** Format: uuid */
+            organizerId: string;
+            organizerName?: string | null;
+            /** Format: date-time */
+            eventStartsAt?: string | null;
+            /** Format: date-time */
+            eventEndsAt?: string | null;
+            status: components["schemas"]["ApprovalRequestStatus"];
+            /** Format: uuid */
+            policyId?: string | null;
+            policyName?: string | null;
+            /** Format: uuid */
+            requiredRoleId: string;
+            requiredRole: string;
+            /** Format: int32 */
+            minApprovals: number;
+            /** Format: int32 */
+            approvals: number;
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            closedAt?: string | null;
+            budgetPlanned?: string | null;
+            currency?: string | null;
+        };
+        ApprovalSummaryPagedResponse: {
+            items: components["schemas"]["ApprovalSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         AttendeeResponse: {
             /** Format: uuid */
             registrationId: string;
@@ -1427,6 +1843,128 @@ export interface components {
         };
         /** @enum {string} */
         BookingStatus: "Held" | "Confirmed" | "Released" | "Cancelled";
+        /** @enum {string} */
+        BudgetCategory: "Venue" | "Equipment" | "Catering" | "Staffing" | "Marketing" | "Other";
+        BudgetEvaluationResponse: {
+            total: string;
+            limit: string;
+            currency: string;
+            hasBlockingFailures: boolean;
+            /** Format: int32 */
+            warningCount: number;
+            results: components["schemas"]["RuleResultResponse"][];
+            /** Format: date-time */
+            evaluatedAt: string;
+        };
+        BudgetInput: {
+            totalLimit: string;
+        };
+        BudgetItemInput: {
+            category: components["schemas"]["BudgetCategory"];
+            description: string;
+            /** Format: double */
+            quantity: number;
+            unitCost: string;
+        };
+        BudgetItemResponse: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["BudgetCategory"];
+            description: string;
+            /** Format: double */
+            quantity: number;
+            unitCost: string;
+            amount: string;
+            source: components["schemas"]["BudgetItemSource"];
+            sourceRef?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        /** @enum {string} */
+        BudgetItemSource: "Manual" | "AIProposal";
+        BudgetResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            currency: string;
+            totalLimit: string;
+            status: components["schemas"]["BudgetStatus"];
+            /** Format: date-time */
+            lockedAt?: string | null;
+            /** Format: uuid */
+            lockedBy?: string | null;
+            planned: string;
+            actual: string;
+            variance: string;
+            remaining: string;
+            unassignedActual: string;
+            items: components["schemas"]["BudgetItemResponse"][];
+            categories: components["schemas"]["CategoryTotal"][];
+            /** Format: int32 */
+            expenseCount: number;
+            recentExpenses: components["schemas"]["ExpenseResponse"][];
+            evaluation: components["schemas"]["BudgetEvaluationResponse"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        BudgetRuleCreateInput: {
+            code: string;
+            name: string;
+            ruleType: components["schemas"]["BudgetRuleType"];
+            parameters: unknown;
+            severity: components["schemas"]["RuleSeverity"];
+            isActive?: boolean | null;
+        };
+        BudgetRuleResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            ruleType: components["schemas"]["BudgetRuleType"];
+            parameters: unknown;
+            severity: components["schemas"]["RuleSeverity"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        /** @enum {string} */
+        BudgetRuleType: "TotalWithinLimit" | "CategoryShareMax" | "ItemAmountMax" | "ContingencyMin";
+        BudgetRuleUpdateInput: {
+            name: string;
+            ruleType: components["schemas"]["BudgetRuleType"];
+            parameters: unknown;
+            severity: components["schemas"]["RuleSeverity"];
+            isActive: boolean;
+        };
+        /** @enum {string} */
+        BudgetStatus: "Draft" | "Locked";
+        BudgetSuggestion: {
+            key: string;
+            category: components["schemas"]["BudgetCategory"];
+            description: string;
+            /** Format: double */
+            quantity: number;
+            unitCost: string;
+            amount: string;
+            /** Format: uuid */
+            existingItemId?: string | null;
+            existingAmount?: string | null;
+            upToDate: boolean;
+        };
+        BudgetSuggestionsResponse: {
+            currency: string;
+            items: components["schemas"]["BudgetSuggestion"][];
+        };
         BusyInterval: {
             kind: components["schemas"]["BusyKind"];
             /** Format: date-time */
@@ -1449,6 +1987,12 @@ export interface components {
             id: string;
             name: string;
             slug: string;
+        };
+        CategoryTotal: {
+            category: components["schemas"]["BudgetCategory"];
+            planned: string;
+            actual: string;
+            variance: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -1481,6 +2025,15 @@ export interface components {
             days: number;
             /** Format: int32 */
             quantity: number;
+        };
+        DecisionInput: {
+            decision: components["schemas"]["ApprovalDecisionType"];
+            comment?: string | null;
+            override?: boolean | null;
+        };
+        DecisionResult: {
+            request: components["schemas"]["ApprovalSummary"];
+            decision: components["schemas"]["ApprovalDecisionResponse"];
         };
         DemandSegmentResponse: {
             /** Format: date-time */
@@ -1741,6 +2294,41 @@ export interface components {
         };
         /** @enum {string} */
         EventVisibility: "Public" | "Private";
+        ExpenseInput: {
+            amount: string;
+            /** Format: date-time */
+            incurredAt: string;
+            description: string;
+            /** Format: uuid */
+            budgetItemId?: string | null;
+        };
+        ExpenseResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            budgetItemId?: string | null;
+            category?: components["schemas"]["BudgetCategory"];
+            amount: string;
+            currency: string;
+            /** Format: date-time */
+            incurredAt: string;
+            description: string;
+            /** Format: uuid */
+            recordedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ExpenseResponsePagedResponse: {
+            items: components["schemas"]["ExpenseResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         ExtendHoldRequest: {
             /** Format: date-time */
             holdExpiresAt: string;
@@ -1750,6 +2338,15 @@ export interface components {
         };
         HealthResponse: {
             status: string;
+        };
+        HoldExtension: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            from?: string | null;
+            /** Format: date-time */
+            to: string;
         };
         HttpValidationProblemDetails: {
             type?: string | null;
@@ -2073,6 +2670,32 @@ export interface components {
             /** Format: int32 */
             userCount: number;
         };
+        RuleResultResponse: {
+            ruleCode: string;
+            ruleName: string;
+            ruleType: components["schemas"]["BudgetRuleType"];
+            severity: components["schemas"]["RuleSeverity"];
+            passed: boolean;
+            message: string;
+            details: {
+                [key: string]: string;
+            };
+        };
+        /** @enum {string} */
+        RuleSeverity: "Warning" | "Blocking";
+        ScheduleResponse: {
+            /** Format: uuid */
+            eventId: string;
+            status: components["schemas"]["EventStatus"];
+            /** Format: uuid */
+            budgetId: string;
+            budgetStatus: components["schemas"]["BudgetStatus"];
+            /** Format: date-time */
+            lockedAt: string;
+            /** Format: uuid */
+            reservationId: string;
+            allocationIds: string[];
+        };
         SetRolePermissionsRequest: {
             permissions: string[];
         };
@@ -2121,6 +2744,11 @@ export interface components {
             /** Format: int32 */
             delta: number;
             warnings: components["schemas"]["ShortageWarning"][];
+        };
+        SubmissionResponse: {
+            request: components["schemas"]["ApprovalSummary"];
+            warnings: components["schemas"]["RuleResultResponse"][];
+            holdsExtended: components["schemas"]["HoldExtension"][];
         };
         TicketQrResponse: {
             /** Format: uuid */
@@ -2625,6 +3253,368 @@ export interface operations {
             };
         };
     };
+    ListApprovalPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyResponse"][];
+                };
+            };
+        };
+    };
+    CreateApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitForApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ScheduleEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListApprovals: {
+        parameters: {
+            query?: {
+                status?: string;
+                mine?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalSummaryPagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListAttendees: {
         parameters: {
             query?: {
@@ -2927,6 +3917,790 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListBudgetRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetRuleResponse"][];
+                };
+            };
+        };
+    };
+    CreateBudgetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetRuleCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetRuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBudgetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetRuleResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateBudgetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetRuleUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetRuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag from your last read of this record, for example "1234". */
+                "If-Match": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EvaluateBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetEvaluationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBudgetSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetSuggestionsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptBudgetSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptSuggestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddBudgetItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetItemInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateBudgetItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag from your last read of this record, for example "1234". */
+                "If-Match": string;
+            };
+            path: {
+                eventId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveBudgetItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListExpenses: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseResponsePagedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordExpense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique value per operation (for example a UUID). Retries with the same key and body replay the first response. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

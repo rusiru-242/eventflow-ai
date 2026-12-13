@@ -1,0 +1,190 @@
+### EventFlow AI: budgets, budget lines, suggestions, evaluation, expenses and budget rules
+#
+# Same setup as auth.http: start the API, seed the demo data (`seed --demo`, Development only) and put the demo
+# password in a git-ignored http-client.private.env.json ({ "dev": { "demoPassword": "..." } }).
+# Money is a 2-decimal string in LKR. Budget and item PUTs need If-Match; expense POSTs need an Idempotency-Key.
+# The budget can change while the event is Draft or ChangesRequested; expenses once it is Scheduled.
+# Walk through venues.http and resources.http first if you want suggestions from a reservation and allocations.
+
+@baseUrl = http://localhost:5000
+@api = {{baseUrl}}/api/v1
+
+### Sign in as the demo organizer
+# @name organizer
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "organizer@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@organizerToken = {{organizer.response.body.$.accessToken}}
+
+### Sign in as the demo administrator (budget rules)
+# @name admin
+POST {{api}}/auth/login
+Content-Type: application/json
+X-Client: mobile
+
+{ "email": "admin@eventflow.test", "password": "{{demoPassword}}" }
+
+###
+@adminToken = {{admin.response.body.$.accessToken}}
+
+### ---------------------------------------------------------------- A draft event
+
+# @name categories
+GET {{api}}/event-categories
+
+###
+# @name created
+POST {{api}}/events
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Harbour Jazz Night",
+  "description": "An evening of jazz by the harbour.",
+  "categoryId": "{{categories.response.body.$[0].id}}",
+  "timeZone": "Asia/Colombo",
+  "expectedAttendance": 100,
+  "visibility": "Public",
+  "startsAt": "2027-03-01T13:30:00Z",
+  "endsAt": "2027-03-01T17:30:00Z"
+}
+
+###
+@eventId = {{created.response.body.$.id}}
+
+### ---------------------------------------------------------------- Budget
+
+### Create the budget (409 budget-exists the second time)
+# @name budget
+POST {{api}}/events/{{eventId}}/budget
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "totalLimit": "500000.00" }
+
+###
+@budgetVersion = {{budget.response.body.$.version}}
+
+### Raise the limit (If-Match is the budget's version; a stale one answers 412)
+# @name raised
+PUT {{api}}/events/{{eventId}}/budget
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+If-Match: "{{budgetVersion}}"
+
+{ "totalLimit": "600000.00" }
+
+### Read it: planned, actual, variance, remaining, category totals and the rule evaluation
+GET {{api}}/events/{{eventId}}/budget
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Lines
+
+### Add a line: amount = round(quantity x unitCost, 2), half away from zero
+# @name item
+POST {{api}}/events/{{eventId}}/budget/items
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "category": "Catering", "description": "Dinner buffet", "quantity": 100, "unitCost": "2450.00" }
+
+###
+@itemId = {{item.response.body.$.id}}
+@itemVersion = {{item.response.body.$.version}}
+
+### Change it (If-Match is the item's version)
+PUT {{api}}/events/{{eventId}}/budget/items/{{itemId}}
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+If-Match: "{{itemVersion}}"
+
+{ "category": "Catering", "description": "Dinner buffet", "quantity": 120, "unitCost": "2450.00" }
+
+### A contingency line (the CONTINGENCY_MIN rule wants Other at 5% or more)
+POST {{api}}/events/{{eventId}}/budget/items
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "category": "Other", "description": "Contingency", "quantity": 1, "unitCost": "20000.00" }
+
+### A line to remove: it stays on record (removed_at) but no longer counts
+# @name spare
+POST {{api}}/events/{{eventId}}/budget/items
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "category": "Marketing", "description": "Flyers", "quantity": 500, "unitCost": "12.50" }
+
+###
+DELETE {{api}}/events/{{eventId}}/budget/items/{{spare.response.body.$.id}}
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Suggestions and evaluation
+
+### Lines suggested from the venue reservation and equipment allocations (empty without them)
+# @name suggestions
+GET {{api}}/events/{{eventId}}/budget/suggestions
+Authorization: Bearer {{organizerToken}}
+
+### Accept suggestions by key (400 for an unknown key; send a real key from the call above)
+POST {{api}}/events/{{eventId}}/budget/suggestions/accept
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{ "keys": ["{{suggestions.response.body.$.items[0].key}}"] }
+
+### Evaluate the active rules (Blocking failures stop submission)
+GET {{api}}/events/{{eventId}}/budget/evaluation
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Expenses
+
+### Record an expense (409 expenses-not-allowed until the event is Scheduled; see approvals.http)
+POST {{api}}/events/{{eventId}}/expenses
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+Idempotency-Key: 0b7f3c1e-5d0a-4b8e-9a51-7d2c6f4e8a90
+
+{ "amount": "15000.00", "incurredAt": "2027-03-01T10:00:00Z", "description": "Sound check crew", "budgetItemId": null }
+
+### Expenses, newest first
+GET {{api}}/events/{{eventId}}/expenses?page=1&pageSize=20
+Authorization: Bearer {{organizerToken}}
+
+### ---------------------------------------------------------------- Budget rules (admin)
+
+### Every rule
+GET {{api}}/budget-rules
+Authorization: Bearer {{adminToken}}
+
+### Add a rule (422 invalid-rule-parameters for a bad shape, 409 duplicate-code)
+# @name rule
+POST {{api}}/budget-rules
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CATERING_SHARE_MAX",
+  "name": "Catering at most 60%",
+  "ruleType": "CategoryShareMax",
+  "parameters": { "category": "Catering", "maxPercent": 60 },
+  "severity": "Warning"
+}
+
+### Deactivate it (rules are never deleted; If-Match is optional)
+PUT {{api}}/budget-rules/{{rule.response.body.$.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+If-Match: "{{rule.response.body.$.version}}"
+
+{
+  "name": "Catering at most 60%",
+  "ruleType": "CategoryShareMax",
+  "parameters": { "category": "Catering", "maxPercent": 60 },
+  "severity": "Warning",
+  "isActive": false
+}

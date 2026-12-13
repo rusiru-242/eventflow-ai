@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EventFlow.IntegrationTests.Events;
 
 /// <summary>
-/// Every feature endpoint (Phases 05–07), the permissions that let a caller in, and a sweep of all six demo roles against them:
+/// Every feature endpoint (Phases 05–08), the permissions that let a caller in, and a sweep of all six demo roles against them:
 /// a role is refused with 403 exactly when it holds none of the endpoint's permissions (DATABASE_DESIGN.md §7).
 /// Ownership (404 for other people's records) and venue scoping (403) are tested per feature in the other test classes.
 /// </summary>
@@ -112,6 +112,34 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("POST", "allocations/{id:guid}/movements", [Permissions.Movements.Record]),
         ("GET", "allocations/{id:guid}/movements", [Permissions.Movements.Record, Permissions.Allocations.ReadAny]),
         ("GET", "resources/shortages", [Permissions.Allocations.ReadAny]),
+
+        // Phase 08: budgets, items, suggestions, expenses, rules, policies, approvals and scheduling
+        ("GET", "events/{eventId:guid}/budget/", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ReadAny, Permissions.Budgets.ManageAny]),
+        ("POST", "events/{eventId:guid}/budget/", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("PUT", "events/{eventId:guid}/budget/", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("GET", "events/{eventId:guid}/budget/evaluation",
+            [Permissions.Budgets.ManageOwn, Permissions.Budgets.ReadAny, Permissions.Budgets.ManageAny]),
+        ("GET", "events/{eventId:guid}/budget/suggestions",
+            [Permissions.Budgets.ManageOwn, Permissions.Budgets.ReadAny, Permissions.Budgets.ManageAny]),
+        ("POST", "events/{eventId:guid}/budget/suggestions/accept", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("POST", "events/{eventId:guid}/budget/items/", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("PUT", "events/{eventId:guid}/budget/items/{itemId:guid}", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("DELETE", "events/{eventId:guid}/budget/items/{itemId:guid}", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("POST", "events/{eventId:guid}/expenses/", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ManageAny]),
+        ("GET", "events/{eventId:guid}/expenses/", [Permissions.Budgets.ManageOwn, Permissions.Budgets.ReadAny, Permissions.Budgets.ManageAny]),
+        ("GET", "budget-rules/", [Permissions.BudgetRules.Manage, Permissions.Budgets.ReadAny]),
+        ("GET", "budget-rules/{id:guid}", [Permissions.BudgetRules.Manage, Permissions.Budgets.ReadAny]),
+        ("POST", "budget-rules/", [Permissions.BudgetRules.Manage]),
+        ("PUT", "budget-rules/{id:guid}", [Permissions.BudgetRules.Manage]),
+        ("GET", "approval-policies/", [Permissions.ApprovalPolicies.Manage]),
+        ("GET", "approval-policies/{id:guid}", [Permissions.ApprovalPolicies.Manage]),
+        ("POST", "approval-policies/", [Permissions.ApprovalPolicies.Manage]),
+        ("PUT", "approval-policies/{id:guid}", [Permissions.ApprovalPolicies.Manage]),
+        ("POST", "events/{eventId:guid}/submit-for-approval", [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny]),
+        ("POST", "events/{eventId:guid}/schedule", [Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny]),
+        ("GET", "approvals/", [Permissions.Approvals.DecideAssigned]),
+        ("GET", "approvals/{id:guid}", [Permissions.Approvals.DecideAssigned]),
+        ("POST", "approvals/{id:guid}/decisions", [Permissions.Approvals.DecideAssigned, Permissions.Approvals.Override]),
     ];
 
     private static readonly string[] FeaturePrefixes =
@@ -119,6 +147,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         "event-categories", "events", "registrations", "waitlist", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins",
         "venues", "venue-features", "reservations",
         "equipment", "equipment-categories", "equipment-units", "allocations", "resources",
+        "budget-rules", "approval-policies", "approvals",
     ];
 
     [Fact]
@@ -165,6 +194,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         var token = (await fixture.DemoLoginAsync(DemoUserByRole[role])).AccessToken;
         var url = "/api/v1/" + route.Replace("{id:guid}", Id, StringComparison.Ordinal)
             .Replace("{eventId:guid}", Id, StringComparison.Ordinal).Replace("{blockId:guid}", Id, StringComparison.Ordinal)
+            .Replace("{itemId:guid}", Id, StringComparison.Ordinal)
             .Replace("{slug}", "no-such-event", StringComparison.Ordinal);
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(url, UriKind.Relative));
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
