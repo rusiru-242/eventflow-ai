@@ -51,6 +51,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      // Tests read docs/DATABASE_DESIGN.md (src/test/roles.test.ts), which is outside the project root. Only
+      // Vitest gets the extra folder; the dev server keeps Vite's default allow list.
+      ...(process.env.VITEST ? { fs: { allow: ['.', '../docs'] } } : {}),
       port: DEV_PORT,
       strictPort: true,
       headers: {
