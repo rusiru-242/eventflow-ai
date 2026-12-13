@@ -103,6 +103,9 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `hold-extension-limit` | 422 | The new expiry is past `Venues:MaxHoldDuration` or `Resources:MaxHoldDuration` (14 days) after the hold was created (`maxHoldExpiresAt`) |
 | `invalid-rule-parameters` | 422 | Budget rule parameters do not fit the rule type (`errors`, e.g. `parameters.maxPercent`) |
 | `invalid-condition` | 422 | Approval policy condition is not valid DSL (`errors`, e.g. `condition.all[0].field`) |
+| `invalid-state` | 409 | A planning request for an event that is not Draft, ChangesRequested or PlanningFailed |
+| `currency-not-allowed` | 422 | A planning request's budget limit is not in the platform currency |
+| `ai-not-enabled` | 501 | AI workflows and proposals are defined but not built yet (Phases 13–17) |
 
 ## Anonymous endpoints (the complete list)
 
@@ -151,8 +154,8 @@ API log (no e-mail is sent).
 | `PUT /me/profile` | `{ firstName, lastName, timeZone }` | **204** | 400 |
 | `POST /me/change-password` | `{ currentPassword, newPassword }` | **204**: every session ends (sign in again) | 400 (wrong current password, policy, same as current) |
 | `GET /me/dashboard` | | **200** `{ upcomingRegistrations, nextRegistrations: [registration, at most 5], validTickets, waitlistEntries, unreadNotifications, recentNotifications: [notification, at most 5] }` | 401 |
-| `GET /me/notification-preferences` | | **200** `{ channels: ["InApp","Email"], types: [..], items: [{ channel, type, enabled, isDefault }] }`: every channel × type with its effective setting; `isDefault` when no stored preference overrides it (the default is on) | 401 |
-| `PUT /me/notification-preferences` | `{ items: [{ channel, type, enabled }] }` (`type` `*` = every type of the channel) | **200** the same shape as `GET`. Only the given pairs change | 400 (unknown channel or type) |
+| `GET /me/notification-preferences` | | **200** `{ channels: ["InApp","Email"], types: [..], items: [{ channel, type, enabled, isDefault }] }`: every channel × type that applies to the caller (attendee types for everyone, staff types by permission) with its effective setting; `isDefault` when no stored preference overrides it (the default is on) | 401 |
+| `PUT /me/notification-preferences` | `{ items: [{ channel, type, enabled }] }` (`type` `*` = every type of the channel) | **200** the same shape as `GET`. Only the given pairs change | 400 (unknown channel or type, or a type that does not apply to the caller) |
 
 ## Administration
 
@@ -263,6 +266,7 @@ No organizer ids, sold counts or internal fields are returned.
 | `DELETE /api/v1/waitlist/{id}` | `registrations.manage_own` (yours only) | | **204** (deleted, audited) | 404; 409 `not-cancellable` (already promoted) |
 | `GET /api/v1/me/registrations` | `registrations.manage_own` | paging | **200** page of `RegistrationResponse`, newest first | 400 |
 | `GET /api/v1/me/tickets` | `registrations.manage_own` | paging | **200** page of `{ id, registrationId, event, ticketTypeName, status, issuedAt }` (never the code) | 400 |
+| `GET /api/v1/me/tickets/{id}` | `registrations.manage_own` | | **200** one ticket, same shape (never the code) | 404 (missing or another user's) |
 | `GET /api/v1/me/waitlist` | `registrations.manage_own` | paging | **200** page of waitlist entries, promoted ones with `promotedAt` | 400 |
 | `GET /api/v1/tickets/{id}/qr` | `registrations.manage_own` (ticket owner only) | | **200** `{ ticketId, eventId, status, payload }`, `Cache-Control: no-store`; render `payload` as a QR code | 404; 409 `ticket-not-valid` (cancelled) |
 
@@ -751,6 +755,38 @@ requested or last reminded. Phase 09 delivers them.
 The event's approval requests, newest first, each `{ request: <approval summary>, decisions: [..] }`. Allowed for
 the event's organizer (`events.read_own`) and for `events.read_any`; anyone else gets **404**. The organizer portal
 (Phase 10) uses it to show where a request stands.
+
+## Organizer portal
+
+| Method & path | Permission | Success | Errors |
+|---|---|---|---|
+| `GET /api/v1/organizer/dashboard` | `events.read_own` | **200** `{ totalEvents, eventsByStatus: [{ status, count }], upcoming: [dashboard event], pendingActions: [{ kind, eventId, eventTitle, message, dueAt, link }], registrations: { registered, checkedIn, byEvent }, generatedAt }`, the caller's own events only | |
+| `GET /api/v1/events/{eventId}/readiness` | `events.read_own` (organizer) or `events.read_any` | **200** `{ eventId, status, actions: [{ action, allowed, reasons }], items: [{ key, label, ok, detail, link, requiredFor, expiresAt }], warnings, evaluatedAt, version }` | 404 |
+| `GET /api/v1/events/{eventId}/attendees/export` | `attendees.read_own_events` or `attendees.read_any` | **200** `text/csv` file `attendees-{slug}.csv` | 404; 429 (more than 5 a minute per IP) |
+
+A dashboard event is `{ id, title, slug, status, startsAt, endsAt, timeZone, registered, capacity }`. Pending action
+kinds: `hold-expiring` (within 48 h), `changes-requested`, `awaiting-approval`, `awaiting-confirmations`,
+`ready-to-schedule`, `ready-to-publish`.
+
+Readiness uses the same checks the submit, schedule and publish commands run. It is read without locks, so it is a
+snapshot: the command still decides.
+
+The CSV is UTF-8 with a BOM: name, ticket type, status, registered at and checked in at (UTC). The e-mail column is
+there only for `attendees.read_any`. Cells a spreadsheet would run as a formula get a leading apostrophe. Each export
+is audited (`attendees.exported`).
+
+## AI planning: contract v1
+
+The shapes are frozen ([ADR 0004](adr/0004-ai-api-contract-v1.md)). Only planning requests work today. **AI is not
+enabled until Phase 13.**
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `POST /api/v1/events/{eventId}/planning-requests` | `planning.submit_own` (owner only) | `{ objectives, requirements: { expectedAttendance, preferredWindow?, durationHours?, format, requiredVenueFeatures?, equipmentWishes?, budgetLimit?, currency?, notes? } }` | **201** `{ eventRequest, aiStatus: "not-enabled", workflowId: null }`: a new stored version; no workflow starts and the status does not change | 400; 404; 409 `invalid-state`; 422 `currency-not-allowed` |
+| `GET /api/v1/events/{eventId}/planning-requests` | `events.read_own` or `events.read_any` | | **200** every version, newest first | 404 |
+| `GET /api/v1/ai/workflows/{id}`, `.../steps` | `proposals.read_own` or `read_any` | | | **501** `ai-not-enabled` |
+| `GET /api/v1/proposals/{id}`, `.../validation` | `proposals.read_own` or `read_any` | | | **501** `ai-not-enabled` |
+| `POST /api/v1/proposals/{id}/execute` | `proposals.execute_own` or `execute_any` | `{ proposalVersion }` + `Idempotency-Key` | | **501** `ai-not-enabled` |
 
 ## Notifications: `/api/v1/notifications` (any signed-in user, own notifications only)
 

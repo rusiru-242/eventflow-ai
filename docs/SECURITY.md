@@ -131,6 +131,7 @@ A locked or deleted user fails the check.
 | `POST /api/v1/auth/forgot-password` (and `reset-password`) | 3 / minute |
 | `POST /api/v1/auth/refresh` | 30 / minute |
 | `POST /api/v1/contact` (anonymous) | 3 / minute (`RateLimiting:ContactPerMinute`) |
+| `GET /api/v1/events/{eventId}/attendees/export` | 5 / minute (`RateLimiting:AttendeeExportsPerMinute`) |
 | `/hubs/notifications` (negotiate and connect) | 60 / minute (`RateLimiting:HubConnectionsPerMinute`) |
 | Everything else | global limit (`RateLimiting:PermitLimit` per `RateLimiting:WindowSeconds`) |
 
@@ -148,7 +149,7 @@ proxies, a client cannot spoof its IP to escape the rate limit. Configure them w
   `Cors__AllowedOrigins` variable: `appsettings.Development.json` lists two origins, so in Development override them
   with indexed variables (`Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`). `appsettings.json` has an empty
   array, so Docker and Production can use the comma-separated form.
-- Exposed response headers: `ETag`, `Location`, `Idempotent-Replayed`. Request headers `If-Match` and
+- Exposed response headers: `ETag`, `Location`, `Idempotent-Replayed`, `Content-Disposition`, `Retry-After`. Request headers `If-Match` and
   `Idempotency-Key` are allowed.
 - The web client sends cookies only to `/api/v1/auth/*`. Every other call carries only the Bearer token, and the
   cookie path limits the cookie to the auth endpoints anyway.
@@ -168,6 +169,7 @@ Explicit audit events (`audit_logs`, with IP and correlation id):
 | Events | `event.status_changed` (from, to, actor, reason), `event.cancelled` (counts of cancelled registrations and tickets, cleared waitlist) |
 | Attendance | `registration.created`, `registration.cancelled`, `registration.promoted`, `waitlist.joined`, `waitlist.left` |
 | Check-in | `checkin.scan` for **every** scan, with the event and an outcome category only: `accepted`, `invalid`, `wrong_event`, `not_valid`, `window_closed`, `duplicate` |
+| Organizer | `attendees.exported` (event, row count, whether e-mails were included; never the data), `planning.request_saved` |
 
 The audit interceptor (`Persistence:AuditEnabled=true`) also records entity changes with the acting user. Identity
 tokens (`user_tokens`) and `refresh_tokens` are excluded, so no token or hash reaches `audit_logs`. Delivery records
@@ -391,3 +393,13 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   inline script, so the CSP stays unchanged). The ticket code itself still never leaves the API (§11).
 - **Public pages** show only Published events and only the fields of the public contract (no organizer details, no
   internal notes); Private events are reachable by their link but never listed.
+
+## 17. Organizer portal and AI contract
+
+- The attendee export omits e-mail addresses unless the caller has `attendees.read_any`, neutralizes spreadsheet
+  formulas, is rate limited per IP and audited. The limiter runs before authentication, so it cannot count per user.
+- Readiness and the dashboard only report; every command checks again inside its transaction.
+- AI endpoints other than planning requests answer 501. Authorization runs first, so 401 and 403 behave as they
+  will once the agents exist. No agent can change data.
+- Notification preferences list and accept only the types that apply to the caller's permissions.
+
