@@ -15,6 +15,9 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 async function shot(page: Page, name: string) {
   await page.waitForLoadState('networkidle')
+  await page.evaluate(() => {
+    window.scrollTo(0, 0)
+  })
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
 }
 

@@ -5,6 +5,13 @@ import { StatusBadge } from '@/components/status-badge'
 import { useEventApprovals } from '@/features/organizer/api'
 import type { TabProps } from '@/features/organizer/event-workspace-page'
 import { formatDateTime } from '@/lib/dates'
+import type { ApprovalDecisionType } from '@/lib/api/types'
+
+const DECISION_LABELS: Record<ApprovalDecisionType, string> = {
+  Approve: 'Approved',
+  Reject: 'Rejected',
+  RequestChanges: 'Changes requested',
+}
 
 export function ApprovalsTab({ event, readiness }: TabProps) {
   const approvals = useEventApprovals(event.id)
@@ -58,8 +65,7 @@ export function ApprovalsTab({ event, readiness }: TabProps) {
                     {decisions.map((decision) => (
                       <li key={decision.id} className="flex flex-col gap-1 pt-3 text-sm [&:not(:first-child)]:pb-0">
                         <span className="font-medium">
-                          {decision.decision === 'RequestChanges' ? 'Changes requested' : decision.decision} by{' '}
-                          {decision.approverName ?? decision.roleName}
+                          {DECISION_LABELS[decision.decision]} by {decision.approverName ?? decision.roleName}
                           {decision.isOverride ? ' (override)' : ''}
                         </span>
                         {decision.comment ? (
