@@ -1,0 +1,246 @@
+using System.Globalization;
+using System.Text.Json;
+using EventFlow.Application.Authorization;
+using EventFlow.Infrastructure.Common;
+using EventFlow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EventFlow.Infrastructure.Notifications;
+
+/// <summary>One notification for one user, before preferences are applied.</summary>
+internal sealed record PlannedNotification(Guid UserId, string Title, string Body, string? Link, IReadOnlyDictionary<string, object?> Data);
+
+/// <summary>
+/// Maps an outbox message to its recipients and text (the handler map of docs/SYSTEM_ARCHITECTURE.md). Read-only: the
+/// dispatcher writes the rows. Returns null for a type it does not know, which the dispatcher marks failed.
+/// </summary>
+internal sealed class OutboxRouter(EventFlowDbContext db)
+{
+    private sealed record EventInfo(Guid Id, string Title, Guid OrganizerId, DateTime? StartsAt, string TimeZone);
+
+    public async Task<IReadOnlyList<PlannedNotification>?> RouteAsync(string type, string payload, CancellationToken ct)
+    {
+        using var document = JsonDocument.Parse(payload);
+        var p = document.RootElement;
+        var ev = Guid(p, "eventId") is { } eventId ? await EventAsync(eventId, ct) : null;
+        var title = ev?.Title ?? "your event";
+        var when = ev is null ? "" : When(ev);
+
+        switch (type)
+        {
+            case OutboxTypes.EventCancelled:
+            {
+                var waitlist = Text(p, "kind") == "waitlist";
+                return One(Guid(p, "userId"), $"Event cancelled: {title}",
+                    waitlist
+                        ? $"{title}{when} has been cancelled, so your place on its waitlist has been removed."
+                        : $"{title}{when} has been cancelled. Your registration and ticket are no longer valid.",
+                    "/app/registrations", p);
+            }
+
+            case OutboxTypes.RegistrationCancelled:
+                return One(Guid(p, "userId"), $"Registration cancelled: {title}",
+                    $"Your registration for {title}{when} has been cancelled.", "/app/registrations", p);
+
+            case OutboxTypes.RegistrationPromoted:
+                return One(Guid(p, "userId"), $"You have a seat: {title}",
+                    $"A seat opened up for {title}{when}. Your waitlist place is now a registration and your ticket is ready.",
+                    "/app/tickets", p);
+
+            case OutboxTypes.ReservationHeld:
+            {
+                var venue = await VenueAsync(Guid(p, "venueId"), ct);
+                List<Guid> recipients = venue?.ManagerId is { } manager
+                    ? [manager]
+                    : await UsersWithPermissionAsync(Permissions.Reservations.Confirm, ct);
+                return Many(recipients, $"Venue hold to confirm: {venue?.Name ?? "a venue"}",
+                    $"{title} holds {venue?.Name ?? "a venue"} for {Window(p, ev)}. Confirm or release the hold before it expires.",
+                    "/admin/venues", p);
+            }
+
+            case OutboxTypes.ReservationConfirmed:
+            case OutboxTypes.ReservationReleased:
+            case OutboxTypes.ReservationExpired:
+            case OutboxTypes.ReservationCancelled:
+            {
+                var venue = await VenueAsync(Guid(p, "venueId"), ct);
+                var (verb, detail) = type switch
+                {
+                    OutboxTypes.ReservationConfirmed => ("confirmed", "The venue is booked for your event."),
+                    OutboxTypes.ReservationExpired => ("expired", "The hold ran out before it was confirmed; hold the venue again if you still need it."),
+                    OutboxTypes.ReservationCancelled => ("cancelled", "The event was cancelled, so the venue booking ended."),
+                    _ => ("released", "The venue is no longer held for your event."),
+                };
+                return One(ev?.OrganizerId, $"Venue {verb}: {venue?.Name ?? "venue"}", $"{venue?.Name ?? "The venue"} for {title}: {detail}",
+                    EventLink(ev), p);
+            }
+
+            case OutboxTypes.AllocationHeld:
+            {
+                var item = await EquipmentNameAsync(Guid(p, "equipmentId"), ct);
+                var quantity = Int(p, "quantity");
+                return Many(await UsersWithPermissionAsync(Permissions.Allocations.Confirm, ct), $"Equipment hold to confirm: {item}",
+                    $"{title} holds {quantity} × {item} for {Window(p, ev)}. Confirm or release the hold before it expires.",
+                    "/admin/resources", p);
+            }
+
+            case OutboxTypes.AllocationConfirmed:
+            case OutboxTypes.AllocationReleased:
+            case OutboxTypes.AllocationExpired:
+            {
+                var item = await EquipmentNameAsync(Guid(p, "equipmentId"), ct);
+                var verb = type switch
+                {
+                    OutboxTypes.AllocationConfirmed => "confirmed",
+                    OutboxTypes.AllocationExpired => "expired",
+                    _ => "released",
+                };
+                return One(ev?.OrganizerId, $"Equipment {verb}: {item}",
+                    $"{Int(p, "quantity")} × {item} for {title} was {verb}.", EventLink(ev), p);
+            }
+
+            case OutboxTypes.ApprovalRequested:
+            case OutboxTypes.ApprovalReminder:
+            {
+                var reviewers = await UsersWithRoleAsync(Guid(p, "requiredRoleId"), ev?.OrganizerId, ct);
+                var reminder = type == OutboxTypes.ApprovalReminder;
+                return Many(reviewers,
+                    reminder ? $"Reminder: {title} is waiting for approval" : $"Approval requested: {title}",
+                    reminder
+                        ? $"{title}{when} has been waiting for a decision since {Date(p, "pendingSince")}."
+                        : $"{title}{when} was submitted for approval. Review its budget, venue and equipment and record a decision.",
+                    "/admin/approvals", p);
+            }
+
+            case OutboxTypes.ApprovalDecided:
+            {
+                var decision = Text(p, "decision");
+                var requestStatus = Text(p, "requestStatus");
+                var (subject, body) = (decision, requestStatus) switch
+                {
+                    ("Reject", _) => ($"Rejected: {title}", $"{title} was rejected. Its venue and equipment holds were released."),
+                    ("RequestChanges", _) => ($"Changes requested: {title}", $"A reviewer asked for changes to {title}. Edit it and submit it again."),
+                    (_, "Approved") => ($"Approved: {title}", $"{title} was approved. Confirm its holds, then schedule it."),
+                    _ => ($"Approval recorded: {title}", $"A reviewer approved {title}; more approvals are needed."),
+                };
+                return One(ev?.OrganizerId, subject, body, ev is null ? null : $"/organizer/events/{ev.Id}/approvals", p);
+            }
+
+            case OutboxTypes.EventScheduled:
+                return One(ev?.OrganizerId, $"Scheduled: {title}",
+                    $"{title}{when} is scheduled and its budget is locked. Add ticket types and publish it when you are ready.",
+                    EventLink(ev), p);
+
+            default:
+                return null;
+        }
+    }
+
+    private static IReadOnlyList<PlannedNotification> One(Guid? userId, string title, string body, string? link, JsonElement payload) =>
+        userId is { } id ? [new PlannedNotification(id, title, body, link, Data(payload, link))] : [];
+
+    private static IReadOnlyList<PlannedNotification> Many(
+        IEnumerable<Guid> users, string title, string body, string? link, JsonElement payload) =>
+        [.. users.Distinct().Select(u => new PlannedNotification(u, title, body, link, Data(payload, link)))];
+
+    /// <summary>Deep-link ids only (every <c>…Id</c> of the payload) plus the link; never free text.</summary>
+    private static Dictionary<string, object?> Data(JsonElement payload, string? link)
+    {
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var property in payload.EnumerateObject())
+        {
+            if (property.Name.EndsWith("Id", StringComparison.Ordinal) && property.Value.ValueKind == JsonValueKind.String)
+            {
+                data[property.Name] = property.Value.GetString();
+            }
+        }
+
+        if (link is not null)
+        {
+            data["link"] = link;
+        }
+
+        return data;
+    }
+
+    private static string? EventLink(EventInfo? ev) => ev is null ? null : $"/organizer/events/{ev.Id}";
+
+    private async Task<EventInfo?> EventAsync(Guid id, CancellationToken ct) =>
+        await db.Events.IgnoreQueryFilters().AsNoTracking().Where(e => e.Id == id)
+            .Select(e => new EventInfo(e.Id, e.Title, e.OrganizerId, e.StartsAt, e.TimeZone))
+            .FirstOrDefaultAsync(ct);
+
+    private async Task<(string Name, Guid? ManagerId)?> VenueAsync(Guid? id, CancellationToken ct)
+    {
+        if (id is null)
+        {
+            return null;
+        }
+
+        var venue = await db.Venues.IgnoreQueryFilters().AsNoTracking().Where(v => v.Id == id)
+            .Select(v => new { v.Name, v.ManagerId }).FirstOrDefaultAsync(ct);
+        return venue is null ? null : (venue.Name, venue.ManagerId);
+    }
+
+    private async Task<string> EquipmentNameAsync(Guid? id, CancellationToken ct) =>
+        id is null
+            ? "equipment"
+            : await db.Equipment.IgnoreQueryFilters().AsNoTracking().Where(e => e.Id == id).Select(e => e.Name).FirstOrDefaultAsync(ct)
+              ?? "equipment";
+
+    private async Task<List<Guid>> UsersWithPermissionAsync(string permission, CancellationToken ct) =>
+        await (from ur in db.UserRoles.AsNoTracking()
+               join rp in db.RolePermissions on ur.RoleId equals rp.RoleId
+               join perm in db.Permissions on rp.PermissionId equals perm.Id
+               where perm.Code == permission
+               select ur.UserId).Distinct().ToListAsync(ct);
+
+    /// <summary>Everyone holding the role, except the event's organizer (separation of duties).</summary>
+    private async Task<List<Guid>> UsersWithRoleAsync(Guid? roleId, Guid? organizerId, CancellationToken ct) =>
+        roleId is null
+            ? []
+            : await db.UserRoles.AsNoTracking().Where(ur => ur.RoleId == roleId && ur.UserId != organizerId)
+                .Select(ur => ur.UserId).Distinct().ToListAsync(ct);
+
+    private static Guid? Guid(JsonElement p, string name) =>
+        p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && System.Guid.TryParse(v.GetString(), out var g) ? g : null;
+
+    private static string? Text(JsonElement p, string name) =>
+        p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static string Int(JsonElement p, string name) =>
+        p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64().ToString(CultureInfo.InvariantCulture) : "?";
+
+    private static DateTime? Utc(JsonElement p, string name) =>
+        p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String &&
+        DateTime.TryParse(v.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d)
+            ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
+            : null;
+
+    private static string Date(JsonElement p, string name) => Utc(p, name) is { } d ? Format(d, "UTC") : "earlier";
+
+    /// <summary>" on Sat 1 Mar 2027, 19:00 (Asia/Colombo)" in the event's own time zone, or "" without dates.</summary>
+    private static string When(EventInfo ev) => ev.StartsAt is { } start ? $" on {Format(start, ev.TimeZone)}" : "";
+
+    private static string Window(JsonElement p, EventInfo? ev)
+    {
+        var zone = ev?.TimeZone ?? "UTC";
+        return Utc(p, "from") is { } from && Utc(p, "to") is { } to ? $"{Format(from, zone)} – {Format(to, zone)}" : "its window";
+    }
+
+    internal static string Format(DateTime utc, string timeZone)
+    {
+        var zone = TimeZoneInfo.Utc;
+        try
+        {
+            zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            timeZone = "UTC";
+        }
+
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+        return local.ToString("ddd d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + $" ({timeZone})";
+    }
+}

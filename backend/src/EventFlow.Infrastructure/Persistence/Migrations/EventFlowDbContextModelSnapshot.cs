@@ -2998,6 +2998,10 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_outbox_messages");
 
+                    b.HasIndex(new[] { "ProcessedAt" }, "ix_outbox_messages_processed_at")
+                        .HasDatabaseName("ix_outbox_messages_processed_at")
+                        .HasFilter("processed_at IS NOT NULL");
+
                     b.HasIndex(new[] { "NextAttemptAt" }, "ix_outbox_messages_unprocessed")
                         .HasDatabaseName("ix_outbox_messages_unprocessed")
                         .HasFilter("processed_at IS NULL");

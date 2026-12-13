@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using EventFlow.Infrastructure.Jobs;
+using EventFlow.Infrastructure.Notifications;
 using FluentAssertions;
 
 namespace EventFlow.UnitTests.Venues;
@@ -14,10 +15,12 @@ public class JobConfigurationTests
         JsonNode.Parse(File.ReadAllText(RepoPaths.File("backend", "src", "EventFlow.Api", file)))?["Jobs"];
 
     [Fact]
-    public void Every_job_is_disabled_in_Development()
+    public void Every_job_except_the_outbox_dispatcher_is_disabled_in_Development()
     {
         var jobs = Jobs("appsettings.Development.json");
-        foreach (var name in JobsDependencyInjection.JobNames)
+        jobs?[OutboxDispatcherJob.JobName]?["Enabled"]?.GetValue<bool>().Should()
+            .BeTrue("notifications are delivered locally; the dispatcher is kick-driven, so it rarely touches the database");
+        foreach (var name in JobsDependencyInjection.JobNames.Where(n => n != OutboxDispatcherJob.JobName))
         {
             jobs?[name]?["Enabled"]?.GetValue<bool>().Should().Be(false, $"{name} must be disabled in Development");
             jobs?[name]?["Enabled"].Should().NotBeNull($"appsettings.Development.json must list {name}");

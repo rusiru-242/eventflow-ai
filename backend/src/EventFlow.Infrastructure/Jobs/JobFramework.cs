@@ -51,6 +51,26 @@ public interface IRecurringJob
     Task<JobBatchResult> RunBatchAsync(IServiceProvider services, int batchSize, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// A job that runs without the cluster-wide lock: every API instance may run it at the same time. It manages its own
+/// transactions and must make concurrent batches safe itself (the outbox dispatcher claims rows with
+/// <c>FOR UPDATE SKIP LOCKED</c>, so instances share the work instead of waiting for each other).
+/// </summary>
+public interface IConcurrentJob : IRecurringJob;
+
+/// <summary>Wakes a job before its interval ends (an in-process signal; it does not reach other instances).</summary>
+public interface IJobTrigger
+{
+    /// <summary>Waits until the trigger fires or <paramref name="timeout"/> passes.</summary>
+    Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken);
+}
+
+/// <summary>A job that also runs when its <see cref="Trigger"/> fires; the interval becomes a fallback poll.</summary>
+public interface ITriggeredJob : IRecurringJob
+{
+    IJobTrigger Trigger { get; }
+}
+
 /// <summary>The result of trying to run a batch under the job lock.</summary>
 public readonly record struct JobLockOutcome(bool Acquired, JobBatchResult Result);
 
@@ -96,8 +116,10 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, IJobLock jobL
         while (batches < options.MaxBatchesPerRun)
         {
             await using var scope = scopes.CreateAsyncScope();
-            var outcome = await jobLock.RunExclusiveAsync(job.Name, scope.ServiceProvider,
-                ct => job.RunBatchAsync(scope.ServiceProvider, options.BatchSize, ct), cancellationToken);
+            var outcome = job is IConcurrentJob
+                ? new JobLockOutcome(true, await job.RunBatchAsync(scope.ServiceProvider, options.BatchSize, cancellationToken))
+                : await jobLock.RunExclusiveAsync(job.Name, scope.ServiceProvider,
+                    ct => job.RunBatchAsync(scope.ServiceProvider, options.BatchSize, ct), cancellationToken);
             if (!outcome.Acquired)
             {
                 skipped = batches == 0;
@@ -156,25 +178,31 @@ public sealed partial class RecurringJobService<TJob>(
         try
         {
             await Task.Delay(settings.InitialDelay, timeProvider, stoppingToken);
-            using var timer = new PeriodicTimer(settings.Interval, timeProvider);
-            do
+            if (job is ITriggeredJob triggered)
             {
-                try
+                // Run, then wait for the trigger or the interval (a fallback poll), whichever comes first.
+                while (!stoppingToken.IsCancellationRequested)
                 {
-                    await runner.RunOnceAsync(job, options.Get(job.Name), stoppingToken);
-                }
-                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-                {
-                    break;
-                }
-#pragma warning disable CA1031 // A job failure must never take the API down; it is logged and retried next interval.
-                catch (Exception ex)
-#pragma warning restore CA1031
-                {
-                    LogFailed(logger, ex, job.Name);
+                    if (!await RunSafelyAsync(stoppingToken))
+                    {
+                        break;
+                    }
+
+                    await triggered.Trigger.WaitAsync(options.Get(job.Name).Interval, stoppingToken);
                 }
             }
-            while (await timer.WaitForNextTickAsync(stoppingToken));
+            else
+            {
+                using var timer = new PeriodicTimer(settings.Interval, timeProvider);
+                do
+                {
+                    if (!await RunSafelyAsync(stoppingToken))
+                    {
+                        break;
+                    }
+                }
+                while (await timer.WaitForNextTickAsync(stoppingToken));
+            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -182,6 +210,27 @@ public sealed partial class RecurringJobService<TJob>(
         }
 
         LogStopped(logger, job.Name);
+    }
+
+    /// <summary>One run; false when shutting down. A failure is logged and the next run is attempted.</summary>
+    private async Task<bool> RunSafelyAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await runner.RunOnceAsync(job, options.Get(job.Name), stoppingToken);
+            return true;
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return false;
+        }
+#pragma warning disable CA1031 // A job failure must never take the API down; it is logged and retried next interval.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogFailed(logger, ex, job.Name);
+            return true;
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {Job} is disabled by configuration")]

@@ -37,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<AuthorshipInterceptor>();
         services.AddSingleton<UtcDateTimeInterceptor>();
         services.AddScoped<AuditInterceptor>();
+        services.TryAddSingleton<Common.OutboxSignal>();
+        services.AddScoped<Common.OutboxKickInterceptor>();
         services.AddScoped<DatabaseSeeder>();
 
         var connectionString = configuration.GetConnectionString(connectionName);
@@ -57,7 +59,8 @@ public static class DependencyInjection
                 sp.GetRequiredService<TimestampsInterceptor>(),
                 sp.GetRequiredService<AuthorshipInterceptor>(),
                 sp.GetRequiredService<UtcDateTimeInterceptor>(),
-                sp.GetRequiredService<AuditInterceptor>());
+                sp.GetRequiredService<AuditInterceptor>(),
+                sp.GetRequiredService<Common.OutboxKickInterceptor>());
         });
 
         return services;
