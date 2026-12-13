@@ -297,6 +297,443 @@
         }
       }
     },
+    "/api/v1/events/{eventId}/planning-requests": {
+      "post": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). Until Phase 13 aiStatus is not-enabled: no workflow starts and the event status does not change.",
+        "operationId": "SubmitPlanningRequest",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningRequestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "Every saved version of the event's planning request, newest first.",
+        "operationId": "ListPlanningRequests",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventRequestResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/workflows/{id}": {
+      "get": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "A planning workflow and its status. 501 ai-not-enabled until Phase 13.",
+        "operationId": "GetAiWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiWorkflowResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/workflows/{id}/steps": {
+      "get": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "The agent steps of a workflow, in order. 501 ai-not-enabled until Phase 13.",
+        "operationId": "ListAiWorkflowSteps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiWorkflowStepResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{id}": {
+      "get": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "A proposal (ProposalV1, schemaVersion 1.0). 501 ai-not-enabled until Phase 17.",
+        "operationId": "GetProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{id}/validation": {
+      "get": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "The backend's validation of a proposal. 501 ai-not-enabled until Phase 17.",
+        "operationId": "GetProposalValidation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalValidationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{id}/execute": {
+      "post": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "Runs an approved proposal through the same validated commands as the manual path (needs Idempotency-Key and the approved proposalVersion). 501 ai-not-enabled until Phase 17.",
+        "operationId": "ExecuteProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value per operation (for example a UUID). Retries with the same key and body replay the first response.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteProposalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalExecutionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/approval-policies": {
       "get": {
         "tags": [
@@ -7420,6 +7857,137 @@
         },
         "additionalProperties": false
       },
+      "AiProposalStatus": {
+        "enum": [
+          "Draft",
+          "Validated",
+          "Invalid",
+          "UnderReview",
+          "Approved",
+          "Rejected",
+          "Superseded",
+          "Executed"
+        ],
+        "type": "string"
+      },
+      "AiStepStatus": {
+        "enum": [
+          "Pending",
+          "Running",
+          "Succeeded",
+          "Failed",
+          "Skipped"
+        ],
+        "type": "string"
+      },
+      "AiWorkflowResponse": {
+        "required": [
+          "createdAt",
+          "eventId",
+          "eventRequestId",
+          "id",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiWorkflowStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AiWorkflowStatus": {
+        "enum": [
+          "Queued",
+          "Running",
+          "Succeeded",
+          "Failed",
+          "TimedOut",
+          "Cancelled"
+        ],
+        "type": "string"
+      },
+      "AiWorkflowStepResponse": {
+        "required": [
+          "agent",
+          "id",
+          "status",
+          "stepKey",
+          "summary",
+          "workflowId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stepKey": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiStepStatus"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "summary": {},
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AllocationCalendarItem": {
         "required": [
           "equipmentId",
@@ -8878,6 +9446,26 @@
         },
         "additionalProperties": false
       },
+      "ComplianceFlag": {
+        "required": [
+          "code",
+          "message",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/ValidationSeverity"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ConfirmEmailRequest": {
         "required": [
           "token",
@@ -9594,6 +10182,40 @@
         },
         "additionalProperties": false
       },
+      "EquipmentWish": {
+        "required": [
+          "categoryOrItem",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryOrItem": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EquipmentWishInput": {
+        "required": [
+          "categoryOrItem",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryOrItem": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "EventApprovalResponse": {
         "required": [
           "decisions",
@@ -9657,6 +10279,14 @@
           }
         },
         "additionalProperties": false
+      },
+      "EventFormat": {
+        "enum": [
+          "InPerson",
+          "Hybrid",
+          "Online"
+        ],
+        "type": "string"
       },
       "EventHistoryEntry": {
         "required": [
@@ -9761,6 +10391,47 @@
           },
           "timeZone": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EventRequestResponse": {
+        "required": [
+          "eventId",
+          "id",
+          "objectives",
+          "requirements",
+          "submittedAt",
+          "submittedBy",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "objectives": {
+            "type": "string"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/PlanningRequirements"
+          },
+          "submittedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -9972,6 +10643,19 @@
           "Private"
         ],
         "type": "string"
+      },
+      "ExecuteProposalInput": {
+        "required": [
+          "proposalVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "proposalVersion": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "ExpenseInput": {
         "required": [
@@ -10752,6 +11436,145 @@
         },
         "additionalProperties": false
       },
+      "PlanningRequestInput": {
+        "required": [
+          "objectives",
+          "requirements"
+        ],
+        "type": "object",
+        "properties": {
+          "objectives": {
+            "type": "string"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/PlanningRequirementsInput"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanningRequestResult": {
+        "required": [
+          "aiStatus",
+          "eventRequest"
+        ],
+        "type": "object",
+        "properties": {
+          "eventRequest": {
+            "$ref": "#/components/schemas/EventRequestResponse"
+          },
+          "aiStatus": {
+            "type": "string"
+          },
+          "workflowId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanningRequirements": {
+        "required": [
+          "equipmentWishes",
+          "expectedAttendance",
+          "format",
+          "requiredVenueFeatures"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedAttendance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "preferredWindow": {
+            "$ref": "#/components/schemas/TimeWindowDto"
+          },
+          "durationHours": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "format": {
+            "$ref": "#/components/schemas/EventFormat"
+          },
+          "requiredVenueFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "equipmentWishes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipmentWish"
+            }
+          },
+          "budgetLimit": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanningRequirementsInput": {
+        "required": [
+          "expectedAttendance",
+          "format"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedAttendance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "preferredWindow": {
+            "$ref": "#/components/schemas/TimeWindowInput"
+          },
+          "durationHours": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "format": {
+            "$ref": "#/components/schemas/EventFormat"
+          },
+          "requiredVenueFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "equipmentWishes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipmentWishInput"
+            },
+            "nullable": true
+          },
+          "budgetLimit": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "PriceEstimate": {
         "required": [
           "amount",
@@ -10815,6 +11638,242 @@
           }
         },
         "additionalProperties": {}
+      },
+      "ProposalCostEstimate": {
+        "required": [
+          "currency",
+          "lines",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalCostLine"
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalCostLine": {
+        "required": [
+          "amount",
+          "category",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/BudgetCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalExecutionResponse": {
+        "required": [
+          "eventId",
+          "eventStatus",
+          "executedAt",
+          "proposalId",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiProposalStatus"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventStatus": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "executedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalRisk": {
+        "required": [
+          "code",
+          "message",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/ValidationSeverity"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalV1": {
+        "required": [
+          "complianceFlags",
+          "costEstimate",
+          "createdAt",
+          "eventId",
+          "id",
+          "requiredApprovals",
+          "requirements",
+          "resourcePlan",
+          "risks",
+          "schemaVersion",
+          "status",
+          "venueOptions",
+          "version",
+          "workflowId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemaVersion": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiProposalStatus"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/RequirementsSummary"
+          },
+          "venueOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueOption"
+            }
+          },
+          "resourcePlan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourcePlanLine"
+            }
+          },
+          "costEstimate": {
+            "$ref": "#/components/schemas/ProposalCostEstimate"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalRisk"
+            }
+          },
+          "requiredApprovals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequiredApproval"
+            }
+          },
+          "complianceFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplianceFlag"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalValidationResponse": {
+        "required": [
+          "proposalId",
+          "proposalVersion",
+          "results",
+          "valid",
+          "validatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposalVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalValidationResult"
+            }
+          },
+          "validatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalValidationResult": {
+        "required": [
+          "message",
+          "passed",
+          "ruleCode",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/ValidationSeverity"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "PublicEventResponse": {
         "required": [
@@ -11329,6 +12388,71 @@
         },
         "additionalProperties": false
       },
+      "RequiredApproval": {
+        "required": [
+          "minApprovals",
+          "reason",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "minApprovals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequirementsSummary": {
+        "required": [
+          "expectedAttendance",
+          "format",
+          "requiredVenueFeatures",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedAttendance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "preferredWindow": {
+            "$ref": "#/components/schemas/TimeWindowDto"
+          },
+          "durationHours": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "format": {
+            "$ref": "#/components/schemas/EventFormat"
+          },
+          "requiredVenueFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "budgetLimit": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ReservationCalendarItem": {
         "required": [
           "currency",
@@ -11550,6 +12674,41 @@
           },
           "newPassword": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResourcePlanLine": {
+        "required": [
+          "alternatives",
+          "equipmentId",
+          "quantity",
+          "shortage",
+          "window"
+        ],
+        "type": "object",
+        "properties": {
+          "equipmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TimeWindowDto"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "shortage": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -12113,6 +13272,42 @@
         },
         "additionalProperties": false
       },
+      "TimeWindowDto": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TimeWindowInput": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "TokenResponse": {
         "required": [
           "accessToken",
@@ -12294,6 +13489,14 @@
           }
         },
         "additionalProperties": false
+      },
+      "ValidationSeverity": {
+        "enum": [
+          "Info",
+          "Warning",
+          "Blocking"
+        ],
+        "type": "string"
       },
       "VenueBlockInput": {
         "required": [
@@ -12517,6 +13720,50 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueOption": {
+        "required": [
+          "conflicts",
+          "currency",
+          "fitReasons",
+          "rank",
+          "venueId",
+          "window"
+        ],
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TimeWindowDto"
+          },
+          "fitReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priceEstimate": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -12887,6 +14134,9 @@
     },
     {
       "name": "Admin: users"
+    },
+    {
+      "name": "AI planning"
     },
     {
       "name": "Approval policies"

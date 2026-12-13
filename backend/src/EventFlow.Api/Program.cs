@@ -152,6 +152,7 @@ app.MapBudgetEndpoints();
 app.MapApprovalEndpoints();
 app.MapNotificationEndpoints();
 app.MapOrganizerEndpoints();
+app.MapAiEndpoints();
 app.MapHub<NotificationsHub>(NotificationsHub.Path, options =>
     {
         // Long polling would put the token in many request URLs; WebSockets and SSE need one connection each.

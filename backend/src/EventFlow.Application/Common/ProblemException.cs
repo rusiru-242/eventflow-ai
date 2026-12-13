@@ -155,4 +155,7 @@ public static class ProblemTypes
     public const string ApprovalClosed = "approval-closed";
     public const string AlreadyDecided = "already-decided";
     public const string SelfApproval = "self-approval";
+
+    // AI (contract v1, Phase 10): every AI endpoint except planning requests until Phases 13–17.
+    public const string AiNotEnabled = "ai-not-enabled";
 }
