@@ -65,10 +65,14 @@ public sealed class NotificationService(EventFlowDbContext db, ICurrentUserAcces
         return new MarkAllReadResponse(marked, unread);
     }
 
-    /// <summary>Every channel × type (and the channel wildcards) with its effective value.</summary>
+    /// <summary>
+    /// Every channel × type that applies to the caller (<see cref="NotificationCatalog.TypesFor"/>: attendee types for
+    /// everyone, the others by permission), and the channel wildcards, with the effective value.
+    /// </summary>
     public async Task<NotificationPreferencesResponse> PreferencesAsync(CancellationToken ct)
     {
         var userId = UserId;
+        var types = NotificationCatalog.TypesFor(currentUser.HasPermission);
         var rows = await db.NotificationPreferences.AsNoTracking().Where(p => p.UserId == userId).ToListAsync(ct);
         var items = new List<NotificationPreferenceItem>();
         foreach (var channel in NotificationCatalog.Channels)
@@ -79,21 +83,22 @@ public sealed class NotificationService(EventFlowDbContext db, ICurrentUserAcces
                 items.Add(new NotificationPreferenceItem(channel, NotificationCatalog.AnyType, wildcard.Enabled, false));
             }
 
-            foreach (var type in NotificationCatalog.Types)
+            foreach (var type in types)
             {
                 var exact = rows.Any(r => r.Channel == channel && r.Type == type);
                 items.Add(new NotificationPreferenceItem(channel, type, NotificationCatalog.IsEnabled(rows, channel, type), !exact && wildcard is null));
             }
         }
 
-        return new NotificationPreferencesResponse(NotificationCatalog.Channels, NotificationCatalog.Types, items);
+        return new NotificationPreferencesResponse(NotificationCatalog.Channels, types, items);
     }
 
-    /// <summary>Upserts the given preferences (others stay as they are). Types are validated against the catalog.</summary>
+    /// <summary>Upserts the given preferences (others stay as they are). Only the types that apply to the caller are accepted.</summary>
     public async Task<NotificationPreferencesResponse> UpdatePreferencesAsync(IReadOnlyList<NotificationPreferenceChange> changes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(changes);
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var allowed = NotificationCatalog.TypesFor(currentUser.HasPermission);
         if (changes.Count is 0 or > MaxPreferenceChanges)
         {
             errors["items"] = [$"Send between 1 and {MaxPreferenceChanges} preferences."];
@@ -110,6 +115,10 @@ public sealed class NotificationService(EventFlowDbContext db, ICurrentUserAcces
             if (c.Type != NotificationCatalog.AnyType && !NotificationCatalog.IsKnownType(c.Type))
             {
                 errors[$"items[{i}].type"] = ["Unknown notification type. Use * or one of the types GET returns."];
+            }
+            else if (c.Type != NotificationCatalog.AnyType && !allowed.Contains(c.Type, StringComparer.Ordinal))
+            {
+                errors[$"items[{i}].type"] = ["This notification type does not apply to your account. Use one of the types GET returns."];
             }
         }
 

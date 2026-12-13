@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EventFlow.Application.Authorization;
 using EventFlow.Domain.Platform;
 using EventFlow.Infrastructure.Common;
 
@@ -30,6 +31,39 @@ public static class NotificationCatalog
     public static IReadOnlyList<NotificationChannel> Channels { get; } = [NotificationChannel.InApp, NotificationChannel.Email];
 
     public static bool IsKnownType(string type) => Types.Contains(type, StringComparer.Ordinal);
+
+    // Who can receive each type (OutboxRouter's recipients): any one of the permissions; none = every user (attendee types).
+    private static readonly string[] Organizers = [Permissions.Events.Create, Permissions.Events.ReadOwn];
+    private static readonly string[] VenueConfirmers = [Permissions.Reservations.Confirm];
+    private static readonly string[] AllocationConfirmers = [Permissions.Allocations.Confirm];
+    private static readonly string[] Approvers = [Permissions.Approvals.DecideAssigned, Permissions.Approvals.Override];
+
+    public static IReadOnlyDictionary<string, string[]> Audience { get; } = new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        [OutboxTypes.EventCancelled] = [],
+        [OutboxTypes.RegistrationCancelled] = [],
+        [OutboxTypes.RegistrationPromoted] = [],
+        [OutboxTypes.ReservationHeld] = VenueConfirmers,
+        [OutboxTypes.ReservationConfirmed] = Organizers,
+        [OutboxTypes.ReservationReleased] = Organizers,
+        [OutboxTypes.ReservationExpired] = Organizers,
+        [OutboxTypes.ReservationCancelled] = Organizers,
+        [OutboxTypes.AllocationHeld] = AllocationConfirmers,
+        [OutboxTypes.AllocationConfirmed] = Organizers,
+        [OutboxTypes.AllocationReleased] = Organizers,
+        [OutboxTypes.AllocationExpired] = Organizers,
+        [OutboxTypes.ApprovalRequested] = Approvers,
+        [OutboxTypes.ApprovalReminder] = Approvers,
+        [OutboxTypes.ApprovalDecided] = Organizers,
+        [OutboxTypes.EventScheduled] = Organizers,
+    };
+
+    /// <summary>The types that apply to a user with these permissions, in catalog order (preferences show and accept only these).</summary>
+    public static IReadOnlyList<string> TypesFor(Func<string, bool> hasPermission)
+    {
+        ArgumentNullException.ThrowIfNull(hasPermission);
+        return [.. Types.Where(t => Audience[t] is var audience && (audience.Length == 0 || audience.Any(hasPermission)))];
+    }
 
     /// <summary>Defaults: in-app for everything; e-mail for approvals, registrations and event cancellations.</summary>
     public static bool DefaultEnabled(NotificationChannel channel, string type) => channel switch

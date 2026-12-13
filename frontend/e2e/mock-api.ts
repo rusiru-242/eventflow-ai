@@ -69,6 +69,28 @@ type WaitlistEntry = Schemas['WaitlistResponse']
 const HUB = '/hubs/notifications'
 const RS = '\u001e' // SignalR record separator
 
+const ORGANIZERS = ['events.create', 'events.read_own']
+
+/** Who can receive each notification type (the API's NotificationCatalog.Audience); [] = everyone. */
+const NOTIFICATION_AUDIENCE: Record<string, readonly string[]> = {
+  'event.cancelled': [],
+  'registration.cancelled': [],
+  'registration.promoted': [],
+  'reservation.held': ['reservations.confirm'],
+  'reservation.confirmed': ORGANIZERS,
+  'reservation.released': ORGANIZERS,
+  'reservation.expired': ORGANIZERS,
+  'reservation.cancelled': ORGANIZERS,
+  'allocation.held': ['allocations.confirm'],
+  'allocation.confirmed': ORGANIZERS,
+  'allocation.released': ORGANIZERS,
+  'allocation.expired': ORGANIZERS,
+  'approval.requested': ['approvals.decide_assigned', 'approvals.override'],
+  'approval.decided': ORGANIZERS,
+  'approval.reminder': ['approvals.decide_assigned', 'approvals.override'],
+  'event.scheduled': ORGANIZERS,
+}
+
 /**
  * Answers the EventFlow API from the test, like the real one would for a user holding `role`. Anything the
  * app calls that is not listed here gets a 404 ProblemDetails, so a test never reaches a real server.
@@ -124,12 +146,22 @@ export async function mockApi(page: Page, options: MockOptions) {
     endsAt: event.endsAt,
     timeZone: event.timeZone,
   })
+  // Like NotificationCatalog.TypesFor in the API: attendee types for everyone, the others by permission.
+  const permissions = new Set<string>(meFor(role).permissions)
+  const preferenceTypes = Object.entries(NOTIFICATION_AUDIENCE)
+    .filter(([, audience]) => audience.length === 0 || audience.some((p) => permissions.has(p)))
+    .map(([type]) => type)
   const preferences: NotificationPreferences = {
     channels: ['InApp', 'Email'],
-    types: ['event.cancelled', 'registration.cancelled', 'registration.promoted'],
-    items: ['event.cancelled', 'registration.cancelled', 'registration.promoted'].flatMap((type) => [
+    types: preferenceTypes,
+    items: preferenceTypes.flatMap((type) => [
       { channel: 'InApp' as const, type, enabled: true, isDefault: true },
-      { channel: 'Email' as const, type, enabled: true, isDefault: true },
+      {
+        channel: 'Email' as const,
+        type,
+        enabled: type.startsWith('approval.') || type.startsWith('registration.') || type === 'event.cancelled',
+        isDefault: true,
+      },
     ]),
   }
 
