@@ -136,6 +136,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/planning-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every saved version of the event's planning request, newest first. */
+        get: operations["ListPlanningRequests"];
+        put?: never;
+        /** Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). Until Phase 13 aiStatus is not-enabled: no workflow starts and the event status does not change. */
+        post: operations["SubmitPlanningRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/workflows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A planning workflow and its status. 501 ai-not-enabled until Phase 13. */
+        get: operations["GetAiWorkflow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/workflows/{id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agent steps of a workflow, in order. 501 ai-not-enabled until Phase 13. */
+        get: operations["ListAiWorkflowSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A proposal (ProposalV1, schemaVersion 1.0). 501 ai-not-enabled until Phase 17. */
+        get: operations["GetProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{id}/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The backend's validation of a proposal. 501 ai-not-enabled until Phase 17. */
+        get: operations["GetProposalValidation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{id}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs an approved proposal through the same validated commands as the manual path (needs Idempotency-Key and the approved proposalVersion). 501 ai-not-enabled until Phase 17. */
+        post: operations["ExecuteProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies": {
         parameters: {
             query?: never;
@@ -283,6 +386,23 @@ export interface paths {
         };
         /** The event's registrations with name, e-mail, ticket type and check-in time (organizer: attendees.read_own_events; staff: attendees.read_any). q searches name and e-mail. */
         get: operations["ListAttendees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/attendees/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The event's registrations as CSV: name, ticket type, status, registered at, checked in at (UTC). E-mail addresses only for attendees.read_any. Audited (attendees.exported). 5 a minute per IP (RateLimiting:AttendeeExportsPerMinute). */
+        get: operations["ExportAttendees"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1107,6 +1227,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of your tickets with its event. Another user's ticket answers 404. The QR payload comes from GET /tickets/{id}/qr. */
+        get: operations["GetMyTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/waitlist": {
         parameters: {
             query?: never;
@@ -1221,6 +1358,40 @@ export interface paths {
         put?: never;
         /** Marks every unread notification of the caller read. */
         post: operations["MarkAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's events: counts by status, the next scheduled/published ones, pending actions (holds expiring within 48 h, changes requested, waiting for approval or confirmations, ready to schedule or publish) and registration totals. */
+        get: operations["GetOrganizerDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The checklist before submit, schedule and publish (each item names the commands it blocks) and the actions that apply in the current status, with the reasons a command would refuse. Uses the commands' own checks over a snapshot read without locks. Organizer (events.read_own) or events.read_any; 404 otherwise. */
+        get: operations["GetEventReadiness"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1715,6 +1886,45 @@ export interface components {
             /** Format: date-time */
             to: string;
         };
+        /** @enum {string} */
+        AiProposalStatus: "Draft" | "Validated" | "Invalid" | "UnderReview" | "Approved" | "Rejected" | "Superseded" | "Executed";
+        /** @enum {string} */
+        AiStepStatus: "Pending" | "Running" | "Succeeded" | "Failed" | "Skipped";
+        AiWorkflowResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            eventRequestId: string;
+            status: components["schemas"]["AiWorkflowStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            error?: string | null;
+            /** Format: uuid */
+            proposalId?: string | null;
+        };
+        /** @enum {string} */
+        AiWorkflowStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "TimedOut" | "Cancelled";
+        AiWorkflowStepResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            stepKey: string;
+            agent: string;
+            status: components["schemas"]["AiStepStatus"];
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            summary: unknown;
+            error?: string | null;
+        };
         AllocationCalendarItem: {
             /** Format: uuid */
             id: string;
@@ -2149,6 +2359,11 @@ export interface components {
             /** Format: date-time */
             checkedInAt: string;
         };
+        ComplianceFlag: {
+            code: string;
+            severity: components["schemas"]["ValidationSeverity"];
+            message: string;
+        };
         ConfirmEmailRequest: {
             /** Format: uuid */
             userId: string;
@@ -2172,6 +2387,22 @@ export interface components {
             days: number;
             /** Format: int32 */
             quantity: number;
+        };
+        DashboardEvent: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            slug: string;
+            status: components["schemas"]["EventStatus"];
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            timeZone: string;
+            /** Format: int32 */
+            registered: number;
+            /** Format: int32 */
+            capacity: number;
         };
         DashboardResponse: {
             /** Format: int32 */
@@ -2346,6 +2577,16 @@ export interface components {
             serialNumber: string;
             status: components["schemas"]["EquipmentUnitStatus"];
         };
+        EquipmentWish: {
+            categoryOrItem: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        EquipmentWishInput: {
+            categoryOrItem: string;
+            /** Format: int32 */
+            quantity: number;
+        };
         EventApprovalResponse: {
             request: components["schemas"]["ApprovalSummary"];
             decisions: components["schemas"]["ApprovalDecisionResponse"][];
@@ -2362,6 +2603,8 @@ export interface components {
             slug: string;
             isActive: boolean;
         };
+        /** @enum {string} */
+        EventFormat: "InPerson" | "Hybrid" | "Online";
         EventHistoryEntry: {
             fromStatus?: components["schemas"]["EventStatus"];
             toStatus: components["schemas"]["EventStatus"];
@@ -2395,6 +2638,20 @@ export interface components {
             /** Format: date-time */
             endsAt?: string | null;
             timeZone: string;
+        };
+        EventRequestResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: int32 */
+            version: number;
+            objectives: string;
+            requirements: components["schemas"]["PlanningRequirements"];
+            /** Format: uuid */
+            submittedBy: string;
+            /** Format: date-time */
+            submittedAt: string;
         };
         EventResponse: {
             /** Format: uuid */
@@ -2457,6 +2714,10 @@ export interface components {
         };
         /** @enum {string} */
         EventVisibility: "Public" | "Private";
+        ExecuteProposalInput: {
+            /** Format: int32 */
+            proposalVersion: number;
+        };
         ExpenseInput: {
             amount: string;
             /** Format: date-time */
@@ -2653,6 +2914,26 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        OrganizerDashboardResponse: {
+            /** Format: int32 */
+            totalEvents: number;
+            eventsByStatus: components["schemas"]["StatusCount"][];
+            upcoming: components["schemas"]["DashboardEvent"][];
+            pendingActions: components["schemas"]["PendingAction"][];
+            registrations: components["schemas"]["RegistrationTotals"];
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        PendingAction: {
+            kind: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            message: string;
+            /** Format: date-time */
+            dueAt?: string | null;
+            link: string;
+        };
         PermissionInfo: {
             code: string;
             module: string;
@@ -2663,6 +2944,42 @@ export interface components {
             version: string;
             /** Format: date-time */
             timestampUtc: string;
+        };
+        PlanningRequestInput: {
+            objectives: string;
+            requirements: components["schemas"]["PlanningRequirementsInput"];
+        };
+        PlanningRequestResult: {
+            eventRequest: components["schemas"]["EventRequestResponse"];
+            aiStatus: string;
+            /** Format: uuid */
+            workflowId?: string | null;
+        };
+        PlanningRequirements: {
+            /** Format: int32 */
+            expectedAttendance: number;
+            preferredWindow?: components["schemas"]["TimeWindowDto"];
+            /** Format: double */
+            durationHours?: number | null;
+            format: components["schemas"]["EventFormat"];
+            requiredVenueFeatures: string[];
+            equipmentWishes: components["schemas"]["EquipmentWish"][];
+            budgetLimit?: string | null;
+            currency?: string | null;
+            notes?: string | null;
+        };
+        PlanningRequirementsInput: {
+            /** Format: int32 */
+            expectedAttendance: number;
+            preferredWindow?: components["schemas"]["TimeWindowInput"];
+            /** Format: double */
+            durationHours?: number | null;
+            format: components["schemas"]["EventFormat"];
+            requiredVenueFeatures?: string[] | null;
+            equipmentWishes?: components["schemas"]["EquipmentWishInput"][] | null;
+            budgetLimit?: string | null;
+            currency?: string | null;
+            notes?: string | null;
         };
         PriceEstimate: {
             amount: string;
@@ -2684,6 +3001,68 @@ export interface components {
             instance?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        ProposalCostEstimate: {
+            lines: components["schemas"]["ProposalCostLine"][];
+            total: string;
+            currency: string;
+        };
+        ProposalCostLine: {
+            category: components["schemas"]["BudgetCategory"];
+            description: string;
+            amount: string;
+        };
+        ProposalExecutionResponse: {
+            /** Format: uuid */
+            proposalId: string;
+            status: components["schemas"]["AiProposalStatus"];
+            /** Format: uuid */
+            eventId: string;
+            eventStatus: components["schemas"]["EventStatus"];
+            /** Format: date-time */
+            executedAt: string;
+        };
+        ProposalRisk: {
+            code: string;
+            severity: components["schemas"]["ValidationSeverity"];
+            message: string;
+        };
+        ProposalV1: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** Format: int32 */
+            version: number;
+            schemaVersion: string;
+            status: components["schemas"]["AiProposalStatus"];
+            requirements: components["schemas"]["RequirementsSummary"];
+            venueOptions: components["schemas"]["VenueOption"][];
+            resourcePlan: components["schemas"]["ResourcePlanLine"][];
+            costEstimate: components["schemas"]["ProposalCostEstimate"];
+            risks: components["schemas"]["ProposalRisk"][];
+            requiredApprovals: components["schemas"]["RequiredApproval"][];
+            complianceFlags: components["schemas"]["ComplianceFlag"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProposalValidationResponse: {
+            /** Format: uuid */
+            proposalId: string;
+            /** Format: int32 */
+            proposalVersion: number;
+            valid: boolean;
+            results: components["schemas"]["ProposalValidationResult"][];
+            /** Format: date-time */
+            validatedAt: string;
+        };
+        ProposalValidationResult: {
+            ruleCode: string;
+            severity: components["schemas"]["ValidationSeverity"];
+            passed: boolean;
+            message: string;
         };
         PublicEventResponse: {
             /** Format: uuid */
@@ -2745,6 +3124,32 @@ export interface components {
             salesOpen: boolean;
             soldOut: boolean;
         };
+        ReadinessAction: {
+            action: string;
+            allowed: boolean;
+            reasons: string[];
+        };
+        ReadinessItem: {
+            key: string;
+            label: string;
+            ok: boolean;
+            detail: string;
+            link?: string | null;
+            requiredFor: string[];
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        ReadinessResponse: {
+            /** Format: uuid */
+            eventId: string;
+            status: components["schemas"]["EventStatus"];
+            actions: components["schemas"]["ReadinessAction"][];
+            items: components["schemas"]["ReadinessItem"][];
+            warnings: components["schemas"]["RuleResultResponse"][];
+            /** Format: date-time */
+            evaluatedAt: string;
+            version: string;
+        };
         RecordedMovementResponse: {
             movement: components["schemas"]["MovementResponse"];
             summary: components["schemas"]["MovementSummary"];
@@ -2792,11 +3197,36 @@ export interface components {
         };
         /** @enum {string} */
         RegistrationStatus: "Registered" | "Cancelled";
+        RegistrationTotals: {
+            /** Format: int32 */
+            registered: number;
+            /** Format: int32 */
+            checkedIn: number;
+            byEvent: components["schemas"]["DashboardEvent"][];
+        };
         ReleaseAllocationRequest: {
             reason?: string | null;
         };
         ReleaseReservationRequest: {
             reason?: string | null;
+        };
+        RequiredApproval: {
+            role: string;
+            /** Format: int32 */
+            minApprovals: number;
+            reason: string;
+        };
+        RequirementsSummary: {
+            /** Format: int32 */
+            expectedAttendance: number;
+            preferredWindow?: components["schemas"]["TimeWindowDto"];
+            /** Format: double */
+            durationHours?: number | null;
+            format: components["schemas"]["EventFormat"];
+            requiredVenueFeatures: string[];
+            budgetLimit?: string | null;
+            currency?: string | null;
+            summary: string;
         };
         ReservationCalendarItem: {
             /** Format: uuid */
@@ -2872,6 +3302,16 @@ export interface components {
             userId: string;
             token: string;
             newPassword: string;
+        };
+        ResourcePlanLine: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            quantity: number;
+            window: components["schemas"]["TimeWindowDto"];
+            alternatives: string[];
+            /** Format: int32 */
+            shortage: number;
         };
         RolePermissions: {
             /** Format: uuid */
@@ -2954,6 +3394,11 @@ export interface components {
             /** Format: int32 */
             shortfall: number;
         };
+        StatusCount: {
+            status: components["schemas"]["EventStatus"];
+            /** Format: int32 */
+            count: number;
+        };
         StockAdjustmentRequest: {
             /** Format: int32 */
             delta: number;
@@ -3033,6 +3478,18 @@ export interface components {
             salesEndsAt?: string | null;
             version: string;
         };
+        TimeWindowDto: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
+        TimeWindowInput: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
         TokenResponse: {
             accessToken: string;
             /** Format: date-time */
@@ -3086,6 +3543,8 @@ export interface components {
             /** Format: int32 */
             totalCount: number;
         };
+        /** @enum {string} */
+        ValidationSeverity: "Info" | "Warning" | "Blocking";
         VenueBlockInput: {
             /** Format: date-time */
             from: string;
@@ -3151,6 +3610,17 @@ export interface components {
         VenueManagerRequest: {
             /** Format: uuid */
             managerId?: string | null;
+        };
+        VenueOption: {
+            /** Format: uuid */
+            venueId: string;
+            /** Format: int32 */
+            rank: number;
+            window: components["schemas"]["TimeWindowDto"];
+            fitReasons: string[];
+            conflicts: string[];
+            priceEstimate?: string | null;
+            currency: string;
         };
         VenueResponse: {
             /** Format: uuid */
@@ -3474,6 +3944,333 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListPlanningRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRequestResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitPlanningRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanningRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningRequestResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAiWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWorkflowResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAiWorkflowSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWorkflowStepResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalV1"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProposalValidation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalValidationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExecuteProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique value per operation (for example a UUID). Retries with the same key and body replay the first response. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecuteProposalInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalExecutionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -3906,6 +4703,44 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportAttendees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6718,6 +7553,37 @@ export interface operations {
             };
         };
     };
+    GetMyTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListMyWaitlist: {
         parameters: {
             query?: {
@@ -6914,6 +7780,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkAllReadResponse"];
+                };
+            };
+        };
+    };
+    GetOrganizerDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerDashboardResponse"];
+                };
+            };
+        };
+    };
+    GetEventReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

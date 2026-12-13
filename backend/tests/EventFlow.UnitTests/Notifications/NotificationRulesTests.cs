@@ -37,6 +37,15 @@ public class NotificationRulesTests
     }
 
     [Fact]
+    public void Every_type_has_an_audience_and_attendees_get_only_the_attendee_types()
+    {
+        NotificationCatalog.Audience.Keys.Should().BeEquivalentTo(NotificationCatalog.Types);
+        NotificationCatalog.TypesFor(_ => false).Should().Equal("event.cancelled", "registration.cancelled", "registration.promoted");
+        NotificationCatalog.TypesFor(_ => true).Should().Equal(NotificationCatalog.Types, "an administrator can receive every type");
+        NotificationCatalog.TypesFor(p => p == "reservations.confirm").Should().Contain("reservation.held").And.NotContain("approval.requested");
+    }
+
+    [Fact]
     public void Retries_back_off_exponentially_up_to_the_maximum()
     {
         var options = new NotificationOptions { RetryBaseDelay = TimeSpan.FromSeconds(30), RetryMaxDelay = TimeSpan.FromMinutes(5) };

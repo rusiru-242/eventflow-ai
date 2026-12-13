@@ -74,47 +74,22 @@ public sealed class ApprovalService(
                     new Dictionary<string, object?> { ["from"] = ev.Status.ToString(), ["to"] = nameof(EventStatus.UnderReview) });
             }
 
-            // 2–3. Venues and equipment of the active holds, then re-read them under the locks.
+            // 2–3. Venues and equipment of the active holds, then re-read them under the locks; 4. the budget row.
             await LockResourcesAsync(eventId, now, c);
-            var (reservations, allocations) = await ActiveResourcesAsync(eventId, now, track: true, c);
-
-            // 4. The budget row.
             await BudgetService.LockBudgetAsync(db, eventId, c);
-            var budget = await db.EventBudgets.AsNoTracking().FirstOrDefaultAsync(b => b.EventId == eventId, c);
-            var lines = budget is null ? [] : await BudgetService.ActiveLinesAsync(db, budget.Id, c);
-            var evaluation = budget is null ? null : await BudgetService.EvaluateAsync(db, budget, lines, now, c);
+            var facts = await LoadFactsAsync(ev, now, trackResources: true, trackBudget: false, c);
+            var (reservations, allocations) = (facts.Reservations, facts.Allocations);
+            var (budget, lines, evaluation) = (facts.Budget, facts.Lines, facts.Evaluation);
 
-            var problems = new List<string>();
-            if (ev.StartsAt is not { } startsAt || ev.EndsAt is not { } endsAt)
-            {
-                problems.Add("The event needs a start and an end time.");
-            }
-            else if (!reservations.Any(r => r.During.Start <= startsAt && r.During.End >= endsAt))
-            {
-                problems.Add("The event needs an active (Held or Confirmed) venue reservation covering its dates.");
-            }
-
-            if (budget is null)
-            {
-                problems.Add("The event needs a budget.");
-            }
-            else if (lines.Count == 0)
-            {
-                problems.Add("The budget needs at least one item.");
-            }
-
-            var blocking = evaluation?.Results.Where(r => !r.Passed && r.Severity == RuleSeverity.Blocking).ToList() ?? [];
-            if (problems.Count > 0 || blocking.Count > 0)
+            var check = EventPreconditions.ForSubmit(facts);
+            if (!check.Ok)
             {
                 throw ProblemException.Conflict(ProblemTypes.NotReadyForApproval, "The event is not ready for approval.",
-                    new Dictionary<string, object?> { ["problems"] = problems, ["ruleFailures"] = blocking });
+                    new Dictionary<string, object?> { ["problems"] = check.Problems, ["ruleFailures"] = check.RuleFailures });
             }
 
             // Routing: the first active ManualEvent policy whose condition matches.
-            var policies = await db.ApprovalPolicies.AsNoTracking()
-                .Where(p => p.IsActive && p.AppliesTo == ApprovalAppliesTo.ManualEvent).ToListAsync(c);
-            var facts = await FactsAsync(ev, budget!, lines, c);
-            var policy = ApprovalPolicySelector.Select(policies, ApprovalAppliesTo.ManualEvent, facts);
+            var policy = await MatchingPolicyAsync(ev, budget!, lines, c);
             if (policy is null)
             {
                 logger.LogWarning("No active {AppliesTo} approval policy matches event {EventId}", ApprovalAppliesTo.ManualEvent, eventId);
@@ -135,11 +110,11 @@ public sealed class ApprovalService(
 
             await statusChanger.ChangeAsync(eventId, EventStatus.UnderReview, actor, "Submitted for approval", null, c);
 
-            var warningResults = evaluation!.Results.Where(r => !r.Passed && r.Severity == RuleSeverity.Warning).ToList();
+            var warningResults = facts.Warnings;
             audit.Add(ApprovalAuditActions.Requested, ApprovalAuditActions.RequestEntity, created.Id.ToString(), userId, new
             {
                 eventId, policyId = policy.Id, policyName = policy.Name, created.RequiredRoleId, created.MinApprovals,
-                budgetPlanned = evaluation.Total, warnings = warningResults.Select(w => w.RuleCode).ToArray(),
+                budgetPlanned = evaluation!.Total, warnings = warningResults.Select(w => w.RuleCode).ToArray(),
                 holdsExtended = holds.Count,
             });
             Outbox.Add(db, OutboxTypes.ApprovalRequested, new
@@ -432,6 +407,29 @@ public sealed class ApprovalService(
         var (reservations, allocations) = await ActiveResourcesAsync(eventId, now, track: false, ct);
         await LockOrder.LockVenuesAsync(db, reservations.Select(r => r.VenueId), ct);
         await LockOrder.LockEquipmentAsync(db, allocations.Select(a => a.EquipmentId), ct, includeDeleted: true);
+    }
+
+    /// <summary>
+    /// Everything <see cref="EventPreconditions"/> decides on: the active holds, the budget with its active lines and rule
+    /// evaluation, and the ticket types. Commands call it after taking their locks; the readiness checklist without.
+    /// </summary>
+    internal async Task<EventFacts> LoadFactsAsync(Event ev, DateTime now, bool trackResources, bool trackBudget, CancellationToken ct)
+    {
+        var (reservations, allocations) = await ActiveResourcesAsync(ev.Id, now, trackResources, ct);
+        var budgets = trackBudget ? db.EventBudgets : db.EventBudgets.AsNoTracking();
+        var budget = await budgets.FirstOrDefaultAsync(b => b.EventId == ev.Id, ct);
+        var lines = budget is null ? [] : await BudgetService.ActiveLinesAsync(db, budget.Id, ct);
+        var evaluation = budget is null ? null : await BudgetService.EvaluateAsync(db, budget, lines, now, ct);
+        var ticketTypes = await db.TicketTypes.AsNoTracking().Where(t => t.EventId == ev.Id).ToListAsync(ct);
+        return new EventFacts(ev, reservations, allocations, budget, lines, evaluation, ticketTypes, now);
+    }
+
+    /// <summary>The first active ManualEvent approval policy whose condition matches the event (null: none, submit fails).</summary>
+    internal async Task<ApprovalPolicy?> MatchingPolicyAsync(Event ev, EventBudget budget, IReadOnlyList<BudgetLine> lines, CancellationToken ct)
+    {
+        var policies = await db.ApprovalPolicies.AsNoTracking()
+            .Where(p => p.IsActive && p.AppliesTo == ApprovalAppliesTo.ManualEvent).ToListAsync(ct);
+        return ApprovalPolicySelector.Select(policies, ApprovalAppliesTo.ManualEvent, await FactsAsync(ev, budget, lines, ct));
     }
 
     /// <summary>Confirmed and unexpired Held reservations and allocations of the event.</summary>

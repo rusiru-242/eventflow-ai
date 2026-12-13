@@ -89,6 +89,28 @@ export async function apiRequestWithHeaders<T = unknown>(
   path: string,
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
+  const response = await sendWithRefresh(path, options)
+  return { data: await readResponse<T>(response), headers: response.headers }
+}
+
+/** A file from the API (such as a CSV export): its bytes and the name from Content-Disposition. */
+export interface ApiFile {
+  blob: Blob
+  fileName: string | undefined
+}
+
+/** Downloads a non-JSON response with the same session handling as {@link apiRequest}; errors are ApiErrors. */
+export async function apiDownload(path: string, options: Omit<RequestOptions, 'body'> = {}): Promise<ApiFile> {
+  const response = await sendWithRefresh(path, options)
+  if (!response.ok) {
+    await readResponse(response)
+  }
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)
+  return { blob: await response.blob(), fileName: match?.[1] ? decodeURIComponent(match[1]) : undefined }
+}
+
+async function sendWithRefresh(path: string, options: RequestOptions): Promise<Response> {
   const tokenUsed = useAuthStore.getState().accessToken
   let response = await send(path, options)
 
@@ -101,8 +123,7 @@ export async function apiRequestWithHeaders<T = unknown>(
       useAuthStore.getState().clearSession('expired')
     }
   }
-
-  return { data: await readResponse<T>(response), headers: response.headers }
+  return response
 }
 
 /** GET convenience wrapper used by the system feature. */
@@ -147,7 +168,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     throw new ApiError('VITE_API_BASE_URL is not configured.')
   }
 
-  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
   const accessToken = useAuthStore.getState().accessToken

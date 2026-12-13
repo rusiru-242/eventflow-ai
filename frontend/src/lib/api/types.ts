@@ -137,6 +137,22 @@ export type EventApproval = Schemas['EventApprovalResponse']
 export type ApprovalDecision = Schemas['ApprovalDecisionResponse']
 export type ContactInput = Schemas['ContactInput']
 
+// Organizer portal (Phase 10)
+export type OrganizerDashboard = Schemas['OrganizerDashboardResponse']
+export type DashboardEvent = Schemas['DashboardEvent']
+export type PendingAction = Schemas['PendingAction']
+export type Readiness = Schemas['ReadinessResponse']
+export type ReadinessItem = Schemas['ReadinessItem']
+export type ReadinessAction = Schemas['ReadinessAction']
+
+// AI API contract v1 (ADR 0004; everything but planning requests answers 501 until Phase 13)
+export type EventFormat = Schemas['EventFormat']
+export type PlanningRequestInput = Schemas['PlanningRequestInput']
+export type PlanningRequirementsInput = Schemas['PlanningRequirementsInput']
+export type PlanningRequestResult = Schemas['PlanningRequestResult']
+export type EventRequest = Schemas['EventRequestResponse']
+export type ProposalV1 = Schemas['ProposalV1']
+
 /** Query parameters shared by every paged list. */
 export interface PageParams {
   page?: number

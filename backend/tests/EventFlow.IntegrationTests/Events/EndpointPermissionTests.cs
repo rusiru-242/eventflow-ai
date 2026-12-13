@@ -59,6 +59,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("DELETE", "waitlist/{id:guid}", [Permissions.Registrations.ManageOwn]),
         ("GET", "me/registrations", [Permissions.Registrations.ManageOwn]),
         ("GET", "me/tickets", [Permissions.Registrations.ManageOwn]),
+        ("GET", "me/tickets/{id:guid}", [Permissions.Registrations.ManageOwn]),
         ("GET", "me/waitlist", [Permissions.Registrations.ManageOwn]),
         ("GET", "tickets/{id:guid}/qr", [Permissions.Registrations.ManageOwn]),
         ("POST", "checkins/scan", [Permissions.Checkin.PerformOwnEvents, Permissions.Checkin.PerformAny]),
@@ -154,6 +155,20 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "me/dashboard", [Authenticated]),
         ("POST", "contact/", [Anonymous]),
         ("GET", "events/{eventId:guid}/approvals/", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
+
+        // Phase 10: organizer dashboard, readiness and attendee export.
+        ("GET", "organizer/dashboard", [Permissions.Events.ReadOwn]),
+        ("GET", "events/{eventId:guid}/readiness", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
+        ("GET", "events/{eventId:guid}/attendees/export", [Permissions.Attendees.ReadOwnEvents, Permissions.Attendees.ReadAny]),
+
+        // Phase 10: AI API contract v1 (planning requests are real; the rest answer 501 until the AI service is enabled).
+        ("POST", "events/{eventId:guid}/planning-requests/", [Permissions.Planning.SubmitOwn]),
+        ("GET", "events/{eventId:guid}/planning-requests/", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
+        ("GET", "ai/workflows/{id:guid}", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
+        ("GET", "ai/workflows/{id:guid}/steps", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
+        ("GET", "proposals/{id:guid}", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
+        ("GET", "proposals/{id:guid}/validation", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
+        ("POST", "proposals/{id:guid}/execute", [Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny]),
     ];
 
     private static readonly string[] FeaturePrefixes =
@@ -163,6 +178,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         "equipment", "equipment-categories", "equipment-units", "allocations", "resources",
         "budget-rules", "approval-policies", "approvals",
         "notifications", "me/notification-preferences", "me/dashboard", "contact",
+        "organizer", "ai", "proposals",
     ];
 
     [Fact]

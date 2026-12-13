@@ -51,15 +51,14 @@ public class NotificationEndpointTests(AuthFixture fixture) : IClassFixture<Auth
         var initial = await JsonAsync("/api/v1/me/notification-preferences", user.Token);
         var items = initial["items"]!.AsArray();
         items.Should().OnlyContain(i => i!["isDefault"]!.GetValue<bool>());
-        Item(items, "Email", "approval.requested")!["enabled"]!.GetValue<bool>().Should().BeTrue();
-        Item(items, "Email", "reservation.held")!["enabled"]!.GetValue<bool>().Should().BeFalse();
-        Item(items, "InApp", "reservation.held")!["enabled"]!.GetValue<bool>().Should().BeTrue();
+        Item(items, "Email", "registration.cancelled")!["enabled"]!.GetValue<bool>().Should().BeTrue();
+        Item(items, "InApp", "registration.promoted")!["enabled"]!.GetValue<bool>().Should().BeTrue();
 
         var put = await AuthApi.SendAsync(events.Client, HttpMethod.Put, "/api/v1/me/notification-preferences",
-            new { items = new[] { new { channel = "Email", type = "reservation.held", enabled = true } } }, user.Token);
+            new { items = new[] { new { channel = "Email", type = "registration.promoted", enabled = false } } }, user.Token);
         put.StatusCode.Should().Be(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
-        var changed = Item((await EventKit.JsonAsync(put))["items"]!.AsArray(), "Email", "reservation.held")!;
-        changed["enabled"]!.GetValue<bool>().Should().BeTrue();
+        var changed = Item((await EventKit.JsonAsync(put))["items"]!.AsArray(), "Email", "registration.promoted")!;
+        changed["enabled"]!.GetValue<bool>().Should().BeFalse();
         changed["isDefault"]!.GetValue<bool>().Should().BeFalse();
 
         (await AuthApi.SendAsync(events.Client, HttpMethod.Put, "/api/v1/me/notification-preferences",
@@ -67,6 +66,52 @@ public class NotificationEndpointTests(AuthFixture fixture) : IClassFixture<Auth
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await AuthApi.SendAsync(events.Client, HttpMethod.Put, "/api/v1/me/notification-preferences",
             new { items = Array.Empty<object>() }, user.Token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    private static readonly string[] AttendeeTypes = ["event.cancelled", "registration.cancelled", "registration.promoted"];
+
+    private static readonly string[] OrganizerTypes =
+    [
+        "reservation.confirmed", "reservation.released", "reservation.expired", "reservation.cancelled",
+        "allocation.confirmed", "allocation.released", "allocation.expired", "approval.decided", "event.scheduled",
+    ];
+
+    public static TheoryData<string, string[]> TypesByRole() => new()
+    {
+        { EventKit.Attendee, [] },
+        { EventKit.Organizer, OrganizerTypes },
+        { EventKit.VenueManager, ["reservation.held"] },
+        { EventKit.ResourceManager, ["allocation.held"] },
+        { EventKit.Approver, ["approval.requested", "approval.reminder"] },
+        { EventKit.Admin, [.. OrganizerTypes, "reservation.held", "allocation.held", "approval.requested", "approval.reminder"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(TypesByRole))]
+    public async Task Preferences_list_only_the_types_the_users_permissions_can_receive(string email, string[] extraTypes)
+    {
+        var token = await events.TokenAsync(email);
+        var preferences = await JsonAsync("/api/v1/me/notification-preferences", token);
+
+        var types = preferences["types"]!.AsArray().Select(t => t!.GetValue<string>()).ToList();
+        types.Should().BeEquivalentTo([.. AttendeeTypes, .. extraTypes], "attendee types for everyone, the others by permission");
+        preferences["items"]!.AsArray().Select(i => i!["type"]!.GetValue<string>()).Where(t => t != "*")
+            .Should().OnlyContain(t => types.Contains(t));
+    }
+
+    [Fact]
+    public async Task Preferences_reject_a_type_the_user_cannot_receive()
+    {
+        var attendee = await events.NewUserAsync("prefs-staff-type");
+        var refused = await AuthApi.SendAsync(events.Client, HttpMethod.Put, "/api/v1/me/notification-preferences",
+            new { items = new[] { new { channel = "Email", type = "approval.requested", enabled = true } } }, attendee.Token);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("does not apply to your account");
+
+        // The channel wildcard stays available to everyone.
+        (await AuthApi.SendAsync(events.Client, HttpMethod.Put, "/api/v1/me/notification-preferences",
+            new { items = new[] { new { channel = "Email", type = "*", enabled = false } } }, attendee.Token))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

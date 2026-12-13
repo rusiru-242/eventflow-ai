@@ -30,7 +30,7 @@ test.describe('guards', () => {
     await expect(page).toHaveURL('/login?returnTo=%2Forganizer%2Fevents')
     await signIn(page, 'EventOrganizer')
     await expect(page).toHaveURL('/organizer/events')
-    await expect(page.getByText('This page is built in Phase 10 — Organizer Portal')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'My events' })).toBeVisible()
   })
 
   test('a forbidden URL shows the 403 page', async ({ page }) => {
@@ -87,5 +87,16 @@ test.describe('theme and security', () => {
 
     await expect(page.getByRole('navigation', { name: 'Admin navigation' })).toBeVisible()
     expect(problems).toEqual([])
+  })
+
+  test('robots.txt allows the public site and keeps crawlers out of portals and the API', async ({ request }) => {
+    const response = await request.get('/robots.txt')
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toContain('text/plain')
+    const body = await response.text()
+    expect(body).toContain('Allow: /\n')
+    for (const path of ['/app', '/organizer', '/admin', '/api']) {
+      expect(body).toContain(`Disallow: ${path}\n`)
+    }
   })
 })

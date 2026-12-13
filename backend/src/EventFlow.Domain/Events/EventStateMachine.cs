@@ -18,6 +18,15 @@ public enum TransitionActor
     System = 4,
 }
 
+/// <summary>One failed transition rule: a stable code and the message the API returns.</summary>
+public sealed record GuardProblem(string Code, string Message)
+{
+    public const string Dates = "dates";
+    public const string Visibility = "visibility";
+    public const string TicketTypes = "ticket-types";
+    public const string NotEnded = "not-ended";
+}
+
 /// <summary>One allowed transition and who may trigger it.</summary>
 public sealed record EventTransition(EventStatus From, EventStatus To, TransitionActor Actors);
 
@@ -80,38 +89,42 @@ public static class EventStateMachine
     /// Approved/Scheduled need dates; Published needs dates, a visibility and at least one ticket type whose sales
     /// window ends before the event ends; Completed needs the event to have ended.
     /// </summary>
-    public static IReadOnlyList<string> Guard(Event ev, EventStatus to, IReadOnlyCollection<TicketType> ticketTypes, DateTime utcNow)
+    public static IReadOnlyList<string> Guard(Event ev, EventStatus to, IReadOnlyCollection<TicketType> ticketTypes, DateTime utcNow) =>
+        [.. Check(ev, to, ticketTypes, utcNow).Select(p => p.Message)];
+
+    /// <summary><see cref="Guard"/> with a code per problem, so the readiness checklist can tell the rules apart.</summary>
+    public static IReadOnlyList<GuardProblem> Check(Event ev, EventStatus to, IReadOnlyCollection<TicketType> ticketTypes, DateTime utcNow)
     {
         ArgumentNullException.ThrowIfNull(ev);
         ArgumentNullException.ThrowIfNull(ticketTypes);
-        var problems = new List<string>();
+        var problems = new List<GuardProblem>();
         var hasDates = ev.StartsAt is not null && ev.EndsAt is not null;
 
         if (to is EventStatus.Approved or EventStatus.Scheduled or EventStatus.Published && !hasDates)
         {
-            problems.Add("The event needs a start and an end time.");
+            problems.Add(new(GuardProblem.Dates, "The event needs a start and an end time."));
         }
 
         if (to == EventStatus.Published)
         {
             if (!Enum.IsDefined(ev.Visibility))
             {
-                problems.Add("The event needs a visibility (Public or Private).");
+                problems.Add(new(GuardProblem.Visibility, "The event needs a visibility (Public or Private)."));
             }
 
             if (ticketTypes.Count == 0)
             {
-                problems.Add("The event needs at least one ticket type.");
+                problems.Add(new(GuardProblem.TicketTypes, "The event needs at least one ticket type."));
             }
             else if (hasDates && !ticketTypes.Any(t => SalesEndBeforeEventEnd(t, ev.EndsAt!.Value)))
             {
-                problems.Add("At least one ticket type must have a sales window that ends before the event ends.");
+                problems.Add(new(GuardProblem.TicketTypes, "At least one ticket type must have a sales window that ends before the event ends."));
             }
         }
 
         if (to == EventStatus.Completed && (ev.EndsAt is null || utcNow < ev.EndsAt.Value))
         {
-            problems.Add("The event can be completed only after it has ended.");
+            problems.Add(new(GuardProblem.NotEnded, "The event can be completed only after it has ended."));
         }
 
         return problems;

@@ -228,19 +228,26 @@ public sealed class RegistrationService(
     public async Task<PagedResponse<TicketResponse>> MyTicketsAsync(PageRequest page, CancellationToken ct)
     {
         var userId = UserId;
-        var query =
-            from t in db.Tickets.AsNoTracking()
-            join r in db.EventRegistrations on t.RegistrationId equals r.Id
-            join e in db.Events.IgnoreQueryFilters() on r.EventId equals e.Id
-            join tt in db.TicketTypes on r.TicketTypeId equals tt.Id
-            where r.UserId == userId
-            orderby t.IssuedAt descending, t.Id
-            select new TicketResponse(t.Id, r.Id, new EventRef(e.Id, e.Title, e.Slug, e.StartsAt, e.EndsAt, e.TimeZone),
-                tt.Name, t.Status, t.IssuedAt);
         var total = await db.Tickets.CountAsync(t => db.EventRegistrations.Any(r => r.Id == t.RegistrationId && r.UserId == userId), ct);
-        var rows = await query.Skip(page.Skip).Take(page.PageSize).ToListAsync(ct);
+        var rows = await TicketsOf(userId, ticketId: null).Skip(page.Skip).Take(page.PageSize).ToListAsync(ct);
         return PagedResponse<TicketResponse>.Create(rows, page, total);
     }
+
+    /// <summary>One of the caller's tickets with its event. Someone else's ticket answers 404, like a missing one.</summary>
+    public async Task<TicketResponse> MyTicketAsync(Guid id, CancellationToken ct) =>
+        await TicketsOf(UserId, id).FirstOrDefaultAsync(ct)
+        ?? throw ProblemException.NotFound("The ticket does not exist.");
+
+    /// <summary>The user's tickets (or one of them), newest first; filters run before the projection so EF can translate them.</summary>
+    private IQueryable<TicketResponse> TicketsOf(Guid userId, Guid? ticketId) =>
+        from t in db.Tickets.AsNoTracking()
+        join r in db.EventRegistrations on t.RegistrationId equals r.Id
+        join e in db.Events.IgnoreQueryFilters() on r.EventId equals e.Id
+        join tt in db.TicketTypes on r.TicketTypeId equals tt.Id
+        where r.UserId == userId && (ticketId == null || t.Id == ticketId)
+        orderby t.IssuedAt descending, t.Id
+        select new TicketResponse(t.Id, r.Id, new EventRef(e.Id, e.Title, e.Slug, e.StartsAt, e.EndsAt, e.TimeZone),
+            tt.Name, t.Status, t.IssuedAt);
 
     public async Task<PagedResponse<WaitlistResponse>> MyWaitlistAsync(PageRequest page, CancellationToken ct)
     {

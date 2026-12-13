@@ -76,6 +76,16 @@ textarea, tooltip. Change them only to fix a bug or apply tokens; build product 
 | `Pager` | Previous/next paging for card lists (1-based page, total pages from the API envelope) |
 | `NotificationsBell` | Portal header bell: unread badge (`aria-label` "Notifications, N unread"), the latest 5 in a panel, "Mark all read", a link to the notifications page. Live updates come from `LiveNotifications` (SignalR) |
 
+### Organizer portal patterns (`src/features/organizer/`)
+
+- **Readiness first.** Action buttons come from `GET /events/{id}/readiness`: a blocked action is disabled and the
+  checklist says what is missing, with a link to the tab that fixes it. The UI never derives its own rules.
+- **Mutations** go through `runMutation` (`feedback.ts`), which shows toasts even if the form has unmounted. A 412
+  shows "This event was changed elsewhere — reload".
+- **AI** screens state that it is not enabled; they never show sample proposals.
+- **Charts** use Recharts, loaded lazily with the dashboard (`charts` chunk in `vite.config.ts`). Each chart has a
+  text equivalent and uses theme tokens.
+
 ## 4. Status mapping
 
 `src/lib/statuses.ts` maps every backend status enum value to a tone. A unit test reads the enums in
@@ -150,6 +160,7 @@ as a failing test.
 | Unit and component | `src/**/*.test.ts(x)`, Vitest + RTL | `src/test/setup.ts` replaces `@microsoft/signalr` with `src/test/fake-signalr.ts` (`fakeHub.emit(...)` pushes a hub message). Fixtures in `src/test/api-fixtures.ts` |
 | Browser flows | `e2e/*.spec.ts`, Playwright `preview` project | `e2e/mock-api.ts` answers every API route the pages call, keeps registrations, tickets, waitlist and notifications in memory per test, and speaks the SignalR JSON handshake over `routeWebSocket` (`notify()` pushes a notification). axe scans in `e2e/a11y.spec.ts` (light and dark) |
 | Screenshots | `e2e/screenshots-phase-09.spec.ts` | Writes `docs/screenshots/phase-09/*.png` from the mocked API |
+| Organizer, real API | `e2e/real-api-organizer.spec.ts`, `e2e/real-api-screenshots.spec.ts` | Same setup as below with a demo-seeded database. The organizer takes an event from the wizard to the public page; `SCREENSHOTS=1` writes `docs/screenshots/phase-10/*.png` |
 | Real API | `e2e/real-api.spec.ts`, `playwright.real-api.config.ts` | Not part of CI. Runs a built web app against a local API and a throwaway local database (never Neon): `REAL_WEB_URL` (default `http://localhost:4175`), `REAL_API_EMAIL` and `REAL_API_PASSWORD` come from the environment. Registers, opens the ticket QR, cancels and watches the bell update live |
 
 ## Mobile

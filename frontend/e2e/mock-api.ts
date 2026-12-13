@@ -1,6 +1,7 @@
 import type { Page, Route, WebSocketRoute } from '@playwright/test'
 import type { components } from '../src/lib/api/schema.d.ts'
 import { meFor, type RoleName } from '../src/test/role-permissions.ts'
+import { createOrganizerMock } from './mock-organizer.ts'
 
 export const API_BASE_URL = 'http://localhost:5000'
 
@@ -69,6 +70,28 @@ type WaitlistEntry = Schemas['WaitlistResponse']
 const HUB = '/hubs/notifications'
 const RS = '\u001e' // SignalR record separator
 
+const ORGANIZERS = ['events.create', 'events.read_own']
+
+/** Who can receive each notification type (the API's NotificationCatalog.Audience); [] = everyone. */
+const NOTIFICATION_AUDIENCE: Record<string, readonly string[]> = {
+  'event.cancelled': [],
+  'registration.cancelled': [],
+  'registration.promoted': [],
+  'reservation.held': ['reservations.confirm'],
+  'reservation.confirmed': ORGANIZERS,
+  'reservation.released': ORGANIZERS,
+  'reservation.expired': ORGANIZERS,
+  'reservation.cancelled': ORGANIZERS,
+  'allocation.held': ['allocations.confirm'],
+  'allocation.confirmed': ORGANIZERS,
+  'allocation.released': ORGANIZERS,
+  'allocation.expired': ORGANIZERS,
+  'approval.requested': ['approvals.decide_assigned', 'approvals.override'],
+  'approval.decided': ORGANIZERS,
+  'approval.reminder': ['approvals.decide_assigned', 'approvals.override'],
+  'event.scheduled': ORGANIZERS,
+}
+
 /**
  * Answers the EventFlow API from the test, like the real one would for a user holding `role`. Anything the
  * app calls that is not listed here gets a 404 ProblemDetails, so a test never reaches a real server.
@@ -91,6 +114,7 @@ export async function mockApi(page: Page, options: MockOptions) {
   let sequence = 0
   const nextId = (prefix: string) => `${prefix}-${String(++sequence)}`
   const unread = () => notifications.filter((n) => !n.readAt).length
+  const organizer = createOrganizerMock({ organizerId: meFor(role).id, publicEvents: events, nextId: (p) => nextId(p) })
   const paged = <T>(items: T[], url: URL) => {
     const page = Number(url.searchParams.get('page') ?? '1')
     const pageSize = Number(url.searchParams.get('pageSize') ?? '20')
@@ -124,12 +148,22 @@ export async function mockApi(page: Page, options: MockOptions) {
     endsAt: event.endsAt,
     timeZone: event.timeZone,
   })
+  // Like NotificationCatalog.TypesFor in the API: attendee types for everyone, the others by permission.
+  const permissions = new Set<string>(meFor(role).permissions)
+  const preferenceTypes = Object.entries(NOTIFICATION_AUDIENCE)
+    .filter(([, audience]) => audience.length === 0 || audience.some((p) => permissions.has(p)))
+    .map(([type]) => type)
   const preferences: NotificationPreferences = {
     channels: ['InApp', 'Email'],
-    types: ['event.cancelled', 'registration.cancelled', 'registration.promoted'],
-    items: ['event.cancelled', 'registration.cancelled', 'registration.promoted'].flatMap((type) => [
+    types: preferenceTypes,
+    items: preferenceTypes.flatMap((type) => [
       { channel: 'InApp' as const, type, enabled: true, isDefault: true },
-      { channel: 'Email' as const, type, enabled: true, isDefault: true },
+      {
+        channel: 'Email' as const,
+        type,
+        enabled: type.startsWith('approval.') || type.startsWith('registration.') || type === 'event.cancelled',
+        isDefault: true,
+      },
     ]),
   }
 
@@ -202,7 +236,7 @@ export async function mockApi(page: Page, options: MockOptions) {
           ...cors,
           'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
           'Access-Control-Allow-Headers':
-            'authorization, content-type, idempotency-key, x-requested-with, x-signalr-user-agent',
+            'authorization, content-type, idempotency-key, if-match, x-requested-with, x-signalr-user-agent',
         },
       })
     }
@@ -250,6 +284,37 @@ export async function mockApi(page: Page, options: MockOptions) {
     if (path.startsWith('/api/v1/') || path.startsWith(HUB)) {
       if (!authorized) return problem(401, 'Unauthorized')
     }
+
+    const answered = async (reply: Promise<void>) => {
+      await reply
+      return true as const
+    }
+    const handled = await organizer.handle(method, path, url, request, {
+      json: (status, body) => answered(json(status, body)),
+      problem: (status, title, slug) =>
+        answered(
+          json(
+            status,
+            { type: slug ? `urn:eventflow:problems:${slug}` : 'about:blank', title, status },
+            'application/problem+json',
+          ),
+        ),
+      noContent: () => answered(route.fulfill({ status: 204, headers: cors })),
+      csv: (body, fileName) =>
+        answered(
+          route.fulfill({
+            status: 200,
+            headers: {
+              ...cors,
+              'Access-Control-Expose-Headers': 'Content-Disposition',
+              'Content-Type': 'text/csv; charset=utf-8',
+              'Content-Disposition': `attachment; filename="${fileName}"`,
+            },
+            body,
+          }),
+        ),
+    })
+    if (handled) return
 
     const seat = /^\/api\/v1\/events\/([^/]+)\/(registrations|waitlist)$/.exec(path)
     if (method === 'POST' && seat) {
@@ -350,6 +415,12 @@ export async function mockApi(page: Page, options: MockOptions) {
       })
     }
 
+    const myTicket = /^\/api\/v1\/me\/tickets\/([^/]+)$/.exec(path)
+    if (method === 'GET' && myTicket) {
+      const ticket = tickets.find((t) => t.id === myTicket[1])
+      return ticket ? json(200, ticket) : problem(404, 'The ticket does not exist.')
+    }
+
     const read = /^\/api\/v1\/notifications\/([^/]+)\/read$/.exec(path)
     if (method === 'POST' && read) {
       const notification = notifications.find((n) => n.id === read[1])
@@ -406,7 +477,7 @@ export async function mockApi(page: Page, options: MockOptions) {
     }
   })
 
-  return { unexpected, notify, liveConnections: () => sockets.length }
+  return { unexpected, notify, liveConnections: () => sockets.length, organizer }
 }
 
 /** Collects Content-Security-Policy violations and uncaught errors on the page. */

@@ -86,6 +86,10 @@ public static class EventsDependencyInjection
         services.AddScoped<ApprovalPolicyService>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<SchedulingService>();
+        services.AddScoped<EventReadinessService>();
+        services.AddScoped<OrganizerDashboardService>();
+        services.AddScoped<AttendeeExportService>();
+        services.AddScoped<EventFlow.Infrastructure.Ai.PlanningRequestService>();
         services.AddOptions<ApprovalOptions>().Bind(configuration.GetSection(ApprovalOptions.SectionName))
             .Validate(o => ApprovalOptions.Validate(o) is null, "Approvals:ReviewHoldDuration and Approvals:ReminderAfter must be at least 1 minute.")
             .ValidateOnStart();

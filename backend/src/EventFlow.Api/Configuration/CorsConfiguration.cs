@@ -43,7 +43,7 @@ internal static class CorsConfiguration
             {
                 // Credentials are needed for the HttpOnly refresh cookie; only the configured web origins get them.
                 policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
-                    .WithExposedHeaders("ETag", "Location", "Idempotent-Replayed");
+                    .WithExposedHeaders("ETag", "Location", "Idempotent-Replayed", "Content-Disposition", "Retry-After");
             }
         }));
 

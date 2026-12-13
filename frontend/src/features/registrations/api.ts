@@ -8,6 +8,7 @@ import {
   type PageParams,
   type Registration,
   type RegistrationPage,
+  type Ticket,
   type TicketPage,
   type WaitlistEntry,
   type WaitlistPage,
@@ -81,6 +82,15 @@ export function useMyTickets(params: PageParams = {}) {
   return useQuery({
     queryKey: queryKeys.me.tickets(params),
     queryFn: ({ signal }) => apiRequest<TicketPage>(`/api/v1/me/tickets${toQuery({ ...params })}`, { signal }),
+  })
+}
+
+/** One of the caller's tickets with its event (404 for anyone else's). */
+export function useMyTicket(ticketId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.me.ticket(ticketId ?? ''),
+    queryFn: ({ signal }) => apiRequest<Ticket>(`/api/v1/me/tickets/${ticketId ?? ''}`, { signal }),
+    enabled: Boolean(ticketId),
   })
 }
 
