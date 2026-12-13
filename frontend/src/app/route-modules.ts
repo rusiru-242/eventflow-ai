@@ -48,6 +48,17 @@ export const RouteModules = {
     import('@/features/attendee/notifications-page').then((m) => ({ default: m.NotificationsPage })),
   ),
   ProfilePage: lazyPage(() => import('@/features/attendee/profile-page').then((m) => ({ default: m.ProfilePage }))),
+  // Organizer portal (Phase 10)
+  OrganizerDashboardPage: lazyPage(() =>
+    import('@/features/organizer/dashboard-page').then((m) => ({ default: m.OrganizerDashboardPage })),
+  ),
+  MyEventsPage: lazyPage(() => import('@/features/organizer/events-page').then((m) => ({ default: m.MyEventsPage }))),
+  NewEventPage: lazyPage(() =>
+    import('@/features/organizer/new-event-page').then((m) => ({ default: m.NewEventPage })),
+  ),
+  EventWorkspacePage: lazyPage(() =>
+    import('@/features/organizer/event-workspace-page').then((m) => ({ default: m.EventWorkspacePage })),
+  ),
 }
 
 /** The built pages of each portal, by page path; the others are still placeholders (see navigation.ts). */
@@ -59,6 +70,16 @@ export const PORTAL_PAGES: Partial<Record<string, (typeof RouteModules)['Dashboa
   'attendee:tickets/:id': RouteModules.TicketPage,
   'attendee:notifications': RouteModules.NotificationsPage,
   'attendee:profile': RouteModules.ProfilePage,
+  'organizer:': RouteModules.OrganizerDashboardPage,
+  'organizer:events': RouteModules.MyEventsPage,
+  'organizer:events/new': RouteModules.NewEventPage,
+  ...Object.fromEntries(
+    ['', '/tickets', '/venues', '/resources', '/budget', '/approvals', '/attendees', '/planning', '/proposal'].map(
+      (tab) => [`organizer:events/:id${tab}`, RouteModules.EventWorkspacePage],
+    ),
+  ),
+  'organizer:notifications': RouteModules.NotificationsPage,
+  'organizer:profile': RouteModules.ProfilePage,
 }
 
 /** After sign-in: fetch the portal shell and page chunks while the redirect runs. */

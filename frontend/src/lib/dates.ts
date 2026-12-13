@@ -100,3 +100,52 @@ export function formatMoney(amount: string, currency: string): string {
     return `${currency} ${value.toFixed(2)}`
   }
 }
+
+const WALL_CLOCK: Intl.DateTimeFormatOptions = {
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+}
+
+/** The zone's offset from UTC at an instant, in minutes (e.g. 330 for Asia/Colombo). */
+function offsetMinutes(instant: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', { ...WALL_CLOCK, timeZone }).formatToParts(new Date(instant))
+  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value ?? 0)
+  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+  return Math.round((wall - Math.floor(instant / 1000) * 1000) / 60_000)
+}
+
+const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
+
+/**
+ * A wall-clock time from an `<input type="datetime-local">` ("2027-03-14T18:00") read in the event's zone, as the
+ * UTC instant the API expects ("2027-03-14T12:30:00Z"). Returns null for an empty or malformed value. In a DST gap
+ * the time moves forward by the gap, like most calendars.
+ */
+export function zonedLocalToUtc(local: string, timeZone: string): string | null {
+  const match = LOCAL_INPUT.exec(local)
+  if (!match) return null
+  const [, y, mo, d, h, mi] = match.map(Number) as [number, number, number, number, number, number]
+  const wall = Date.UTC(y, mo - 1, d, h, mi)
+  try {
+    const first = wall - offsetMinutes(wall, timeZone) * 60_000
+    const instant = wall - offsetMinutes(first, timeZone) * 60_000
+    return new Date(instant).toISOString().replace('.000Z', 'Z')
+  } catch {
+    return null
+  }
+}
+
+/** The reverse of {@link zonedLocalToUtc}: a UTC instant as a datetime-local value in the zone. */
+export function utcToZonedLocal(iso: string, timeZone: string): string {
+  const instant = Date.parse(iso)
+  try {
+    return new Date(instant + offsetMinutes(instant, timeZone) * 60_000).toISOString().slice(0, 16)
+  } catch {
+    return new Date(instant).toISOString().slice(0, 16)
+  }
+}

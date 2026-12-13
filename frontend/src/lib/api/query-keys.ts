@@ -118,6 +118,10 @@ export interface AvailabilityItem {
  * - live notificationCreated       → notifications.all, dashboard, me.all (a promotion or cancellation changed them)
  * - live unreadCountChanged        → notifications.unread (set)
  * - preferences saved              → notificationPreferences (set)
+ * - any mutation while an event workspace is open → events.readiness of that event, organizerDashboard
+ *                                    (useReadinessFollowsMutations: readiness depends on venue, resources,
+ *                                    budget, approvals and tickets, so every change can move it)
+ * - planning request saved         → events.planningRequests
  */
 export const queryKeys = {
   categories: ['event-categories'] as const,
@@ -130,7 +134,10 @@ export const queryKeys = {
     ticketTypes: (id: string) => ['events', 'ticket-types', id] as const,
     attendeesAll: (id: string) => ['events', 'attendees', id] as const,
     attendees: (id: string, params: AttendeesParams = {}) => ['events', 'attendees', id, params] as const,
+    readiness: (id: string) => ['events', 'readiness', id] as const,
+    planningRequests: (id: string) => ['events', 'planning-requests', id] as const,
   },
+  organizerDashboard: ['organizer', 'dashboard'] as const,
   publicEvents: {
     all: ['public-events'] as const,
     list: (params: PublicEventsParams = {}) => ['public-events', 'list', params] as const,

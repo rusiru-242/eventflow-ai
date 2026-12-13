@@ -99,6 +99,7 @@ const organizerPages: PortalPage[] = [
     nav: { label: 'New event', icon: CalendarPlus },
   },
   { path: 'events/:id', title: 'Event', permissions: ['events.read_own'], phase: 10 },
+  { path: 'events/:id/tickets', title: 'Tickets', permissions: ['events.read_own'], phase: 10 },
   {
     path: 'events/:id/planning',
     title: 'AI planning',
@@ -137,6 +138,12 @@ const organizerPages: PortalPage[] = [
     aiPhase: 16,
   },
   { path: 'events/:id/approvals', title: 'Approvals', permissions: ['events.read_own'], phase: 10 },
+  {
+    path: 'events/:id/attendees',
+    title: 'Attendees',
+    permissions: ['attendees.read_own_events'],
+    phase: 10,
+  },
   { path: 'notifications', title: 'Notifications', phase: 10, nav: { label: 'Notifications', icon: Bell } },
   { path: 'profile', title: 'Profile', phase: 10, nav: { label: 'Profile', icon: UserRound } },
 ]

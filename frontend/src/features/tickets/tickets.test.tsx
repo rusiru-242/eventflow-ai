@@ -120,9 +120,7 @@ describe('tickets pages', () => {
 
   it('says when the ticket is not one of the user’s', async () => {
     signIn()
-    server.use(
-      http.get(`${API}/api/v1/me/tickets/zzz`, () => problem(404, 'The ticket does not exist.', 'not-found')),
-    )
+    server.use(http.get(`${API}/api/v1/me/tickets/zzz`, () => problem(404, 'The ticket does not exist.', 'not-found')))
     renderApp('/app/tickets/zzz')
     expect(await screen.findByText('Ticket not found')).toBeInTheDocument()
   })
