@@ -1,3 +1,4 @@
+using EventFlow.Infrastructure.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,7 +10,10 @@ public static class JobsDependencyInjection
 {
     /// <summary>Every recurring job by name (the integration-test host disables all of them by default).</summary>
     public static IReadOnlyList<string> JobNames { get; } =
-        [ReleaseExpiredVenueHoldsJob.JobName, ReleaseExpiredAllocationHoldsJob.JobName, CleanupIdempotencyKeysJob.JobName, ApprovalReminderJob.JobName];
+        [
+            ReleaseExpiredVenueHoldsJob.JobName, ReleaseExpiredAllocationHoldsJob.JobName, CleanupIdempotencyKeysJob.JobName,
+            ApprovalReminderJob.JobName, OutboxDispatcherJob.JobName, CleanupProcessedOutboxJob.JobName,
+        ];
 
     /// <summary>The recurring jobs of the API. Each can be turned off with <c>Jobs:&lt;Name&gt;:Enabled=false</c>.</summary>
     public static IServiceCollection AddBackgroundJobs(this IServiceCollection services, IConfiguration configuration)
@@ -33,6 +37,18 @@ public static class JobsDependencyInjection
         {
             o.Interval = TimeSpan.FromMinutes(15);
             o.BatchSize = 200;
+        });
+        // Kick-driven (OutboxSignal): the interval is only the fallback poll for retries and other instances' messages.
+        services.AddRecurringJob<OutboxDispatcherJob>(configuration, OutboxDispatcherJob.JobName, o =>
+        {
+            o.Interval = TimeSpan.FromSeconds(30);
+            o.InitialDelay = TimeSpan.FromSeconds(5);
+            o.BatchSize = 100;
+        });
+        services.AddRecurringJob<CleanupProcessedOutboxJob>(configuration, CleanupProcessedOutboxJob.JobName, o =>
+        {
+            o.Interval = TimeSpan.FromHours(1);
+            o.BatchSize = 1000;
         });
         services.AddSingleton<IHostedService, JobSummaryService>();
         return services;

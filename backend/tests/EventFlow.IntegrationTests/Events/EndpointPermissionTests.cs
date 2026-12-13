@@ -19,6 +19,9 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
     private const string Id = "00000000-0000-0000-0000-0000000000aa";
     private const string Anonymous = "anonymous";
 
+    /// <summary>Any signed-in user (the fallback policy): the endpoint only touches the caller's own data.</summary>
+    private const string Authenticated = "authenticated";
+
     private static readonly Dictionary<string, string> DemoUserByRole = new(StringComparer.Ordinal)
     {
         ["Attendee"] = EventKit.Attendee,
@@ -140,6 +143,17 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "approvals/", [Permissions.Approvals.DecideAssigned]),
         ("GET", "approvals/{id:guid}", [Permissions.Approvals.DecideAssigned]),
         ("POST", "approvals/{id:guid}/decisions", [Permissions.Approvals.DecideAssigned, Permissions.Approvals.Override]),
+
+        // Phase 09: notifications, preferences, dashboard, contact and the organizer's approvals list.
+        ("GET", "notifications/", [Authenticated]),
+        ("GET", "notifications/unread-count", [Authenticated]),
+        ("POST", "notifications/{id:guid}/read", [Authenticated]),
+        ("POST", "notifications/read-all", [Authenticated]),
+        ("GET", "me/notification-preferences", [Authenticated]),
+        ("PUT", "me/notification-preferences", [Authenticated]),
+        ("GET", "me/dashboard", [Authenticated]),
+        ("POST", "contact/", [Anonymous]),
+        ("GET", "events/{eventId:guid}/approvals/", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
     ];
 
     private static readonly string[] FeaturePrefixes =
@@ -148,6 +162,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         "venues", "venue-features", "reservations",
         "equipment", "equipment-categories", "equipment-units", "allocations", "resources",
         "budget-rules", "approval-policies", "approvals",
+        "notifications", "me/notification-preferences", "me/dashboard", "contact",
     ];
 
     [Fact]
@@ -206,7 +221,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
 
         var response = await fixture.Client().SendAsync(request);
 
-        var allowed = permissions.Contains(Anonymous)
+        var allowed = permissions.Contains(Anonymous) || permissions.Contains(Authenticated)
                       || permissions.Any(p => DesignMatrix.Read().Single(c => c.Role == role && c.Permission == p).Granted);
         if (allowed)
         {
@@ -226,7 +241,8 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
             return [Anonymous];
         }
 
-        return [.. endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy).OfType<string>()
+        string[] policies = [.. endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy).OfType<string>()
             .SelectMany(p => p.Split('|'))];
+        return policies.Length == 0 ? [Authenticated] : policies;
     }
 }

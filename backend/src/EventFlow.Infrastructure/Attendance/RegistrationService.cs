@@ -253,6 +253,34 @@ public sealed class RegistrationService(
             [.. rows.OrderByDescending(w => w.JoinedAt).ThenBy(w => w.Id)], page, total);
     }
 
+    public const int DashboardItems = 5;
+
+    /// <summary>The caller's dashboard: only their own registrations, tickets, waitlist entries and notifications.</summary>
+    public async Task<DashboardResponse> DashboardAsync(CancellationToken ct)
+    {
+        var userId = UserId;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var upcoming =
+            from r in db.EventRegistrations.AsNoTracking()
+            join e in db.Events on r.EventId equals e.Id
+            where r.UserId == userId && r.Status == RegistrationStatus.Registered && (e.EndsAt == null || e.EndsAt >= now)
+            select r;
+        var upcomingCount = await upcoming.CountAsync(ct);
+        var next = (await RegistrationQuery(upcoming).ToListAsync(ct))
+            .OrderBy(r => r.Event.StartsAt ?? DateTime.MaxValue).ThenBy(r => r.Id).Take(DashboardItems).ToList();
+        var validTickets = await (
+            from t in db.Tickets.AsNoTracking()
+            join r in db.EventRegistrations on t.RegistrationId equals r.Id
+            where r.UserId == userId && t.Status == TicketStatus.Valid
+            select t.Id).CountAsync(ct);
+        var waitlist = await db.Waitlist.AsNoTracking().CountAsync(w => w.UserId == userId && w.PromotedAt == null, ct);
+        var unread = await db.Notifications.AsNoTracking().CountAsync(n => n.UserId == userId && n.ReadAt == null, ct);
+        var recent = await db.Notifications.AsNoTracking().Where(n => n.UserId == userId)
+            .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id).Take(DashboardItems).ToListAsync(ct);
+        return new DashboardResponse(upcomingCount, next, validTickets, waitlist, unread,
+            [.. recent.Select(Notifications.NotificationService.ToResponse)]);
+    }
+
     /// <summary>The attendees of an event: its organizer (<c>attendees.read_own_events</c>) or <c>attendees.read_any</c>.</summary>
     public async Task<PagedResponse<AttendeeResponse>> AttendeesAsync(Guid eventId, AttendeeQuery filter, PageRequest page, CancellationToken ct)
     {

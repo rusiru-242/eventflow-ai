@@ -82,6 +82,8 @@ test.describe('theme and security', () => {
     expect(csp).toContain("frame-ancestors 'none'")
     expect(csp).not.toContain('unsafe-eval')
     expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/)
+    // The live notifications hub: the API's WebSocket origin is allowed, nothing else.
+    expect(csp).toMatch(/connect-src 'self' http:\/\/localhost:5000 ws:\/\/localhost:5000;/)
 
     await expect(page.getByRole('navigation', { name: 'Admin navigation' })).toBeVisible()
     expect(problems).toEqual([])

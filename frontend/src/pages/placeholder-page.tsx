@@ -23,12 +23,3 @@ export function PlaceholderPage({ title, description, phase, aiPhase }: Placehol
 export function PortalPlaceholderPage({ page }: { page: PortalPage }) {
   return <PlaceholderPage title={page.title} description={page.description} phase={page.phase} aiPhase={page.aiPhase} />
 }
-
-/** Public placeholder: same content inside the public page width. */
-export function PublicPlaceholderPage(props: PlaceholderPageProps) {
-  return (
-    <div className="mx-auto flex max-w-(--container-content) flex-col gap-6 px-4 py-10 sm:px-6">
-      <PlaceholderPage {...props} />
-    </div>
-  )
-}

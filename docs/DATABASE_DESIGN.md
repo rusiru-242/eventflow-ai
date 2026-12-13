@@ -798,6 +798,11 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | last_error | text | yes | | |
 | next_attempt_at | timestamptz | no | `now()` | |
 - **IX** `ix_outbox_messages_unprocessed (next_attempt_at) WHERE processed_at IS NULL`.
+- **IX** `ix_outbox_messages_processed_at (processed_at) WHERE processed_at IS NOT NULL` (retention, migration 4).
+- **IX** `ix_outbox_messages_approval_reminder ((payload->>'approvalRequestId'), occurred_at) WHERE type = 'approval.reminder'` (migration 4).
+- Retention: `CleanupProcessedOutbox` deletes processed rows older than `Notifications:OutboxRetention` (30 days by
+  default, at least 7 because reminders read earlier reminders). Unprocessed rows, including dead letters
+  (`attempts >= MaxAttempts`), are never deleted automatically.
 - Dispatched with `FOR UPDATE SKIP LOCKED` (§5.7). No FKs.
 
 #### 45. `idempotency_keys`: Profile T
@@ -1344,6 +1349,16 @@ Why migration 3 was needed: Q4 revokes DELETE on `budget_items` from the app rol
 from a Draft budget cannot delete the row; a soft-removal column is the only way to keep the grant and still let a
 line stop counting. `source_ref` lets an accepted suggestion update its own line instead of adding a duplicate, and
 the unique index makes that safe under concurrent accepts. No existing row changes (all three columns are nullable).
+
+| 4 | `OutboxIndexes` (Phase 09) | `ix_outbox_messages_processed_at (processed_at) WHERE processed_at IS NOT NULL` (EF) and the expression index `ix_outbox_messages_approval_reminder ((payload->>'approvalRequestId'), occurred_at) WHERE type = 'approval.reminder'` (raw SQL: EF cannot model expression indexes). Includes `Down()`. | EF-generated + raw SQL |
+
+Why migration 4 was needed: the `ApprovalReminders` job finds the last reminder of each Pending request through
+`payload->>'approvalRequestId'` (twice per request). EXPLAIN ANALYZE on a local PostgreSQL 17 with 200 000 outbox
+rows showed a parallel sequential scan, about 15 ms per lookup; with the partial expression index it is an index
+scan of about 0.05 ms, and the index stays small because only `approval.reminder` rows are in it. The
+`processed_at` index lets `CleanupProcessedOutbox` delete the oldest processed rows in batches without a table
+scan. Both are plain `CREATE INDEX` statements: on a large production table, consider building them with
+`CONCURRENTLY` by hand before deploying (Phase 19). No data changes.
 
 A generated idempotent script of every migration is committed at [docs/db/migrations.sql](db/migrations.sql) for reference.
 

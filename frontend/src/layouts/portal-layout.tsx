@@ -13,6 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser, usePermissions } from '@/features/auth/session'
+import { LiveNotifications } from '@/features/notifications/live-notifications'
 import { UserMenu } from '@/features/auth/user-menu'
 import { cn } from '@/lib/utils'
 
@@ -173,6 +174,7 @@ export function PortalLayout({ portal: portalId }: PortalLayoutProps) {
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             <NotificationsBell />
+            <LiveNotifications />
             <UserMenu currentPortal={portal.id} />
           </div>
         </header>

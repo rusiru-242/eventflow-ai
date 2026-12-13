@@ -2397,3 +2397,28 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213043935_OutboxIndexes') THEN
+    CREATE INDEX ix_outbox_messages_processed_at ON outbox_messages (processed_at) WHERE processed_at IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213043935_OutboxIndexes') THEN
+    CREATE INDEX ix_outbox_messages_approval_reminder ON outbox_messages ((payload->>'approvalRequestId'), occurred_at) WHERE type = 'approval.reminder';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213043935_OutboxIndexes') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261213043935_OutboxIndexes', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

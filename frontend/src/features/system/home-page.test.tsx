@@ -1,42 +1,52 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import { routes } from '@/app/router'
+import { screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { pageOf, publicEventSummaryFixture } from '@/test/api-fixtures'
+import { API, server } from '@/test/msw-server'
+import { renderApp } from '@/test/render'
 
-function renderApp() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter(routes, { initialEntries: ['/'] })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  )
-}
-
-describe('Home page smoke test', () => {
-  it('renders the title and the ping result when the API responds', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ status: 'ok', version: '0.1.0', timestampUtc: '2026-01-01T00:00:00Z' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
+describe('Home page', () => {
+  it('shows the next six public events and is honest that the AI agents are not here yet', async () => {
+    let query = new URLSearchParams()
+    server.use(
+      http.get(`${API}/api/v1/events/public`, ({ request }) => {
+        query = new URL(request.url).searchParams
+        return HttpResponse.json(
+          pageOf(
+            [
+              publicEventSummaryFixture(),
+              publicEventSummaryFixture({ id: 'e2', slug: 'tech-talk', title: 'Tech Talk' }),
+            ],
+            1,
+            6,
+          ),
+        )
       }),
     )
-    vi.stubGlobal('fetch', fetchMock)
+    renderApp('/')
 
-    renderApp()
-
-    expect(screen.getByRole('heading', { name: 'EventFlow AI' })).toBeInTheDocument()
-    expect(await screen.findByText(/API status: ok/)).toBeInTheDocument()
-    expect(screen.getByText(/Version 0\.1\.0/)).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:5000/api/v1/ping', expect.anything())
+    expect(screen.getByRole('heading', { level: 1, name: 'EventFlow AI' })).toBeInTheDocument()
+    const upcoming = screen.getByRole('region', { name: 'Upcoming events' })
+    expect(await within(upcoming).findByRole('link', { name: 'Harbour Jazz Night' })).toHaveAttribute(
+      'href',
+      '/events/harbour-jazz-night',
+    )
+    expect(within(upcoming).getByRole('link', { name: 'Tech Talk' })).toBeInTheDocument()
+    expect(query.get('pageSize')).toBe('6')
+    expect(screen.getByText(/arrive in Phases 13–17/)).toBeInTheDocument()
+    expect(screen.getByText('Not yet available')).toBeInTheDocument()
+    expect(document.title).toBe('EventFlow AI')
   })
 
-  it('shows an error state when the API is unreachable', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+  it('says so when there are no events yet', async () => {
+    server.use(http.get(`${API}/api/v1/events/public`, () => HttpResponse.json(pageOf([], 1, 6))))
+    renderApp('/')
+    expect(await screen.findByText('No upcoming events yet')).toBeInTheDocument()
+  })
 
-    renderApp()
-
+  it('shows an error state with retry when the API is unreachable', async () => {
+    server.use(http.get(`${API}/api/v1/events/public`, () => HttpResponse.error()))
+    renderApp('/')
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to reach the EventFlow API.')
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
   })

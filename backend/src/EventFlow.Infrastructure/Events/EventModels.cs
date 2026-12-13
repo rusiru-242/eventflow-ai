@@ -34,9 +34,13 @@ public sealed record EventSummary(
 
 public sealed record EventHistoryEntry(EventStatus? FromStatus, EventStatus ToStatus, Guid? ChangedBy, string? Reason, DateTime ChangedAt);
 
+/// <summary>
+/// A card in the public listing. <c>venueCity</c> comes from the event's Confirmed venue reservation (null without one);
+/// <c>seatsRemaining</c> and <c>priceFrom</c> from its ticket types (null when it has none). No organizer details.
+/// </summary>
 public sealed record PublicEventSummary(
     Guid Id, string Title, string Slug, string? Description, CategoryRef Category, DateTime StartsAt, DateTime EndsAt,
-    string TimeZone);
+    string TimeZone, string? VenueCity, int? SeatsRemaining, string? PriceFrom, string? Currency);
 
 public sealed record TicketTypeResponse(
     Guid Id, Guid EventId, string Name, string Price, string Currency, int Capacity, int Sold, int Remaining,
@@ -48,7 +52,7 @@ public sealed record PublicTicketType(
 
 public sealed record PublicEventResponse(
     Guid Id, string Title, string Slug, string? Description, CategoryRef Category, DateTime StartsAt, DateTime EndsAt,
-    string TimeZone, EventVisibility Visibility, IReadOnlyList<PublicTicketType> TicketTypes);
+    string TimeZone, EventVisibility Visibility, string? VenueCity, IReadOnlyList<PublicTicketType> TicketTypes);
 
 public sealed record CreateEventCommand(
     string Title, string? Description, Guid CategoryId, string TimeZone, int ExpectedAttendance, EventVisibility Visibility,

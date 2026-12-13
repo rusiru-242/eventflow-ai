@@ -10,6 +10,8 @@ namespace EventFlow.IntegrationTests.Database;
 /// <summary>Group 1: migrations go up, are a no-op when re-run, go fully down, and come back up.</summary>
 public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyDatabaseFixture>
 {
+    private const string ReminderIndex = "SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_outbox_messages_approval_reminder'";
+
     private const string CountTables =
         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'";
 
@@ -26,16 +28,19 @@ public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyD
 
             // No-op
             await db.Database.MigrateAsync();
-            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(3);
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(4);
+            (await fixture.ScalarAsync<long>(ReminderIndex)).Should().Be(1, "migration 4 adds the approval reminder index in raw SQL");
 
-            // Down to migration 1 (reverts 3, then 2): the raw-SQL objects go, the tables stay; then up again.
+            // Down to migration 1 (reverts 4, 3, then 2): the raw-SQL objects go, the tables stay; then up again.
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(db.Database.GetMigrations().First());
             (await fixture.ScalarAsync<long>(CountTables)).Should().Be(53);
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(0);
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype = 'x'")).Should().Be(0);
+            (await fixture.ScalarAsync<long>(ReminderIndex)).Should().Be(0, "migration 4's Down drops it");
             await db.Database.MigrateAsync();
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
+            (await fixture.ScalarAsync<long>(ReminderIndex)).Should().Be(1);
 
             // Down to nothing: only the (empty) history table remains, and every raw-SQL object is gone.
             await migrator.MigrateAsync(Migration.InitialDatabase);
@@ -84,7 +89,7 @@ public class MigrationScriptTests(EmptyDatabaseFixture fixture) : IClassFixture<
         await fixture.ExecuteAsync(script);
         await fixture.ExecuteAsync(script);
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(3);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(4);
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
     }
 }

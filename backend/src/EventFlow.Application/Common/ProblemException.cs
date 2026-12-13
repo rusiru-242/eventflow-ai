@@ -48,6 +48,10 @@ public sealed class ProblemException : Exception
 
     public static ProblemException Unprocessable(string slug, string title) => new(422, slug, title);
 
+    public static ProblemException Validation(IReadOnlyDictionary<string, string[]> errors) =>
+        new(400, ProblemTypes.Validation, "One or more fields are invalid.",
+            new Dictionary<string, object?> { ["errors"] = errors });
+
     public static ProblemException Validation(string field, string message) =>
         new(400, ProblemTypes.Validation, "One or more fields are invalid.",
             new Dictionary<string, object?> { ["errors"] = new Dictionary<string, string[]> { [field] = [message] } });

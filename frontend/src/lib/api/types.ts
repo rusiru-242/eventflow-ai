@@ -18,6 +18,7 @@ export type TicketType = Schemas['TicketTypeResponse']
 export type TicketTypeInput = Schemas['TicketTypeInput']
 export type PublicEventSummary = Schemas['PublicEventSummary']
 export type PublicEvent = Schemas['PublicEventResponse']
+export type PublicTicketType = Schemas['PublicTicketType']
 
 export type RegistrationStatus = Schemas['RegistrationStatus']
 export type TicketStatus = Schemas['TicketStatus']
@@ -121,6 +122,20 @@ export type DecisionInput = Schemas['DecisionInput']
 export type DecisionResult = Schemas['DecisionResult']
 export type Submission = Schemas['SubmissionResponse']
 export type ScheduleResult = Schemas['ScheduleResponse']
+
+// ---- Notifications, dashboard and contact (Phase 09) --------------------------------------------------------------
+export type NotificationChannel = Schemas['NotificationChannel']
+export type AppNotification = Schemas['NotificationResponse']
+export type NotificationPage = Schemas['NotificationResponsePagedResponse']
+export type UnreadCount = Schemas['UnreadCountResponse']
+export type MarkAllRead = Schemas['MarkAllReadResponse']
+export type NotificationPreferences = Schemas['NotificationPreferencesResponse']
+export type NotificationPreferenceItem = Schemas['NotificationPreferenceItem']
+export type NotificationPreferencesInput = Schemas['NotificationPreferencesInput']
+export type Dashboard = Schemas['DashboardResponse']
+export type EventApproval = Schemas['EventApprovalResponse']
+export type ApprovalDecision = Schemas['ApprovalDecisionResponse']
+export type ContactInput = Schemas['ContactInput']
 
 /** Query parameters shared by every paged list. */
 export interface PageParams {

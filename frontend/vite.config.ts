@@ -44,6 +44,9 @@ export default defineConfig(({ mode }) => {
               },
               { name: 'forms', test: /node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/ },
               { name: 'radix', test: /node_modules[\\/](radix-ui|@radix-ui|@floating-ui)[\\/]/ },
+              // Portal-only libraries: the public pages never load them.
+              { name: 'signalr', test: /node_modules[\\/]@microsoft[\\/]signalr[\\/]/ },
+              { name: 'qrcode', test: /node_modules[\\/](qrcode|dijkstrajs|pngjs|encode-utf8)[\\/]/ },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },

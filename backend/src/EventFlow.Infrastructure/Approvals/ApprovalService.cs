@@ -186,6 +186,38 @@ public sealed class ApprovalService(
     }
 
     /// <summary>One request with everything a reviewer needs (the required role, or approvals.override; else 404).</summary>
+    /// <summary>
+    /// The organizer's view (Phase 09): every approval request of the event, newest first, with its decisions. The event's
+    /// organizer (<c>events.read_own</c>) or <c>events.read_any</c>; anyone else gets 404.
+    /// </summary>
+    public async Task<IReadOnlyList<EventApprovalResponse>> ForEventAsync(Guid eventId, CancellationToken ct)
+    {
+        await events.LoadAsync(eventId, Permissions.Events.ReadOwn, Permissions.Events.ReadAny, track: false, ct);
+        var requests = await db.ApprovalRequests.AsNoTracking().Where(r => r.EventId == eventId)
+            .OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).ToListAsync(ct);
+        if (requests.Count == 0)
+        {
+            return [];
+        }
+
+        var summaries = await SummariesAsync(requests, ct);
+        var ids = requests.Select(r => r.Id).ToList();
+        var decisions = (await DecisionsQuery(db.ApprovalDecisions.AsNoTracking().Where(d => ids.Contains(d.RequestId))).ToListAsync(ct))
+            .ToLookup(d => d.RequestId);
+        return [.. summaries.Select(s => new EventApprovalResponse(s, [.. decisions[s.Id].Select(d => d.Decision)]))];
+    }
+
+    private sealed record DecisionRow(Guid RequestId, ApprovalDecisionResponse Decision);
+
+    private IQueryable<DecisionRow> DecisionsQuery(IQueryable<ApprovalDecision> source) =>
+        from d in source
+        join role in db.Roles on d.RoleId equals role.Id
+        join p in db.UserProfiles on d.ApproverId equals p.UserId into profiles
+        from p in profiles.DefaultIfEmpty()
+        orderby d.DecidedAt, d.Id
+        select new DecisionRow(d.RequestId, new ApprovalDecisionResponse(d.Id, d.ApproverId, p == null ? null : p.FirstName + " " + p.LastName,
+            d.RoleId, role.Name ?? "", d.Decision, d.Comment, d.IsOverride, d.DecidedAt));
+
     public async Task<ApprovalDetail> GetAsync(Guid id, CancellationToken ct)
     {
         var request = await VisibleRequestAsync(id, ct);

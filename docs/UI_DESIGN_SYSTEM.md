@@ -73,6 +73,8 @@ textarea, tooltip. Change them only to fix a bug or apply tokens; build product 
 | `StatCard` | A single figure on a dashboard (real data only) |
 | `AppLogo` | The EventFlow mark (original SVG) |
 | `Can` / `usePermission()` | Show UI only when the user has a permission (convenience; the API enforces) |
+| `Pager` | Previous/next paging for card lists (1-based page, total pages from the API envelope) |
+| `NotificationsBell` | Portal header bell: unread badge (`aria-label` "Notifications, N unread"), the latest 5 in a panel, "Mark all read", a link to the notifications page. Live updates come from `LiveNotifications` (SignalR) |
 
 ## 4. Status mapping
 
@@ -114,11 +116,10 @@ Domains: `event`, `approval`, `booking` (venue reservations and resource allocat
 1. Build the page in `src/features/<area>/<name>-page.tsx`. Use `PageHeader`, the state components, and
    `DataTable` / `FormField` as needed. Load data with TanStack Query from the API; show real data only.
 2. Add a lazy module to `src/app/route-modules.ts`: `Venues: lazyPage(() => import('@/features/venues/venues-page'))`.
-3. Portal pages: the page is probably already an entry in `src/app/navigation.ts`, and `portalRoute` in
-   `src/app/router.tsx` renders every entry as `PortalPlaceholderPage` inside its permission guard. In Phase 04 no
-   portal page is built yet; the first phase that builds one adds an optional component field to `PortalPage` and
-   renders it there instead of the placeholder, keeping the guard. Public pages: replace the
-   `PublicPlaceholderPage` element in `router.tsx`.
+3. Portal pages: the page is probably already an entry in `src/app/navigation.ts`. Map it in `PORTAL_PAGES`
+   (`src/app/route-modules.ts`), keyed `<portal id>:<page path>`, for example `'attendee:tickets': AttendeeTickets`.
+   `portalRoute` in `src/app/router.tsx` renders the mapped page inside the entry's permission guard, and every
+   unmapped entry as `PortalPlaceholderPage`. Public pages: add the element to `publicPages` in `router.tsx`.
 4. Add tests: the page's states, and a guard test if it has its own permission.
 
 ## 7. How to add a nav item
@@ -141,6 +142,15 @@ The route, its permission guard, the sidebar item, the breadcrumb and the role t
 update the expected navigation in `src/app/navigation.test.ts` and `e2e/expected-nav.ts`; both are written by
 hand from the permission matrix in [DATABASE_DESIGN.md §7](DATABASE_DESIGN.md), so a wrong permission shows up
 as a failing test.
+
+## 8. Testing
+
+| Layer | Where | Notes |
+|---|---|---|
+| Unit and component | `src/**/*.test.ts(x)`, Vitest + RTL | `src/test/setup.ts` replaces `@microsoft/signalr` with `src/test/fake-signalr.ts` (`fakeHub.emit(...)` pushes a hub message). Fixtures in `src/test/api-fixtures.ts` |
+| Browser flows | `e2e/*.spec.ts`, Playwright `preview` project | `e2e/mock-api.ts` answers every API route the pages call, keeps registrations, tickets, waitlist and notifications in memory per test, and speaks the SignalR JSON handshake over `routeWebSocket` (`notify()` pushes a notification). axe scans in `e2e/a11y.spec.ts` (light and dark) |
+| Screenshots | `e2e/screenshots-phase-09.spec.ts` | Writes `docs/screenshots/phase-09/*.png` from the mocked API |
+| Real API | `e2e/real-api.spec.ts`, `playwright.real-api.config.ts` | Not part of CI. Runs a built web app against a local API and a throwaway local database (never Neon): `REAL_WEB_URL` (default `http://localhost:4175`), `REAL_API_EMAIL` and `REAL_API_PASSWORD` come from the environment. Registers, opens the ticket QR, cancels and watches the bell update live |
 
 ## Mobile
 
