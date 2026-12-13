@@ -99,7 +99,9 @@ function Matrix({
               {roles.map((role) => (
                 <th key={role.id} scope="col" className="px-3 py-2 text-center font-medium">
                   {roleLabel(role.name)}
-                  <span className="block text-xs font-normal text-muted-foreground">{role.userCount} users</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {role.userCount} {role.userCount === 1 ? 'user' : 'users'}
+                  </span>
                 </th>
               ))}
             </tr>
