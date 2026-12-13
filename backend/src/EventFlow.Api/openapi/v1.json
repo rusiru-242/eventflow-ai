@@ -4648,6 +4648,48 @@
         }
       }
     },
+    "/api/v1/me/tickets/{id}": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "One of your tickets with its event. Another user's ticket answers 404. The QR payload comes from GET /tickets/{id}/qr.",
+        "operationId": "GetMyTicket",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/waitlist": {
       "get": {
         "tags": [

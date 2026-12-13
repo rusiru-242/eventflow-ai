@@ -1,0 +1,9 @@
+# EventFlow AI: public pages may be indexed; portals, account pages and the API may not.
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /organizer
+Disallow: /admin
+Disallow: /api
+Disallow: /portal
+Disallow: /me

@@ -68,6 +68,7 @@ describe('tickets pages', () => {
       http.get(`${API}/api/v1/me/tickets`, () =>
         HttpResponse.json(pageOf([ticketFixture(), ticketFixture({ id: 'k2', status: 'Cancelled' })])),
       ),
+      http.get(`${API}/api/v1/me/tickets/k1`, () => HttpResponse.json(ticketFixture())),
       http.get(`${API}/api/v1/tickets/k1/qr`, () =>
         HttpResponse.json({ ticketId: 'k1', eventId: 'e1', status: 'Valid', payload: PAYLOAD }),
       ),
@@ -105,7 +106,7 @@ describe('tickets pages', () => {
     signIn()
     let qrRequested = false
     server.use(
-      http.get(`${API}/api/v1/me/tickets`, () => HttpResponse.json(pageOf([ticketFixture({ status: 'Cancelled' })]))),
+      http.get(`${API}/api/v1/me/tickets/k1`, () => HttpResponse.json(ticketFixture({ status: 'Cancelled' }))),
       http.get(`${API}/api/v1/tickets/k1/qr`, () => {
         qrRequested = true
         return problem(409, 'The ticket is not valid.', 'ticket-not-valid')
@@ -119,7 +120,9 @@ describe('tickets pages', () => {
 
   it('says when the ticket is not one of the user’s', async () => {
     signIn()
-    server.use(http.get(`${API}/api/v1/me/tickets`, () => HttpResponse.json(pageOf([]))))
+    server.use(
+      http.get(`${API}/api/v1/me/tickets/zzz`, () => problem(404, 'The ticket does not exist.', 'not-found')),
+    )
     renderApp('/app/tickets/zzz')
     expect(await screen.findByText('Ticket not found')).toBeInTheDocument()
   })

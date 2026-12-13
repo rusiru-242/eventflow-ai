@@ -350,6 +350,12 @@ export async function mockApi(page: Page, options: MockOptions) {
       })
     }
 
+    const myTicket = /^\/api\/v1\/me\/tickets\/([^/]+)$/.exec(path)
+    if (method === 'GET' && myTicket) {
+      const ticket = tickets.find((t) => t.id === myTicket[1])
+      return ticket ? json(200, ticket) : problem(404, 'The ticket does not exist.')
+    }
+
     const read = /^\/api\/v1\/notifications\/([^/]+)\/read$/.exec(path)
     if (method === 'POST' && read) {
       const notification = notifications.find((n) => n.id === read[1])

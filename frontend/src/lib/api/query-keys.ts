@@ -140,6 +140,7 @@ export const queryKeys = {
     all: ['my-attendance'] as const,
     registrations: (params: PageParams = {}) => ['my-attendance', 'registrations', params] as const,
     tickets: (params: PageParams = {}) => ['my-attendance', 'tickets', params] as const,
+    ticket: (ticketId: string) => ['my-attendance', 'ticket', ticketId] as const,
     waitlistAll: ['my-attendance', 'waitlist'] as const,
     waitlist: (params: PageParams = {}) => ['my-attendance', 'waitlist', params] as const,
   },

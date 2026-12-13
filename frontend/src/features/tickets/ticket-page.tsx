@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/page-header'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { useMyTickets } from '@/features/registrations/api'
+import { useMyTicket } from '@/features/registrations/api'
 import { downloadIcs } from '@/features/tickets/ics'
 import { QrCode } from '@/features/tickets/qr-code'
 import { useTicketQr } from '@/features/tickets/api'
@@ -13,9 +13,6 @@ import type { Ticket } from '@/lib/api/types'
 import { eventWhen } from '@/lib/dates'
 import { usePageMeta } from '@/lib/seo'
 
-/** Large enough for the tickets of one user; the ticket page finds its event details here. */
-const LOOKUP_PAGE_SIZE = 100
-
 /**
  * /app/tickets/:id: the ticket's QR code, drawn on the device from the signed payload. The payload stays in memory
  * (the query cache): never in storage. If a refetch fails (offline at the door) the last code loaded stays visible.
@@ -23,8 +20,8 @@ const LOOKUP_PAGE_SIZE = 100
 export function TicketPage() {
   usePageMeta({ title: 'Ticket' })
   const { id } = useParams<{ id: string }>()
-  const tickets = useMyTickets({ page: 1, pageSize: LOOKUP_PAGE_SIZE })
-  const ticket = tickets.data?.items.find((item) => item.id === id)
+  const query = useMyTicket(id)
+  const ticket = query.data
   const qr = useTicketQr(ticket?.status === 'Valid' ? id : undefined)
 
   const back = (
@@ -36,9 +33,9 @@ export function TicketPage() {
     </Button>
   )
 
-  if (tickets.isPending) return <LoadingState label="Loading ticket…" />
-  if (tickets.isError)
-    return <ErrorState error={tickets.error} onRetry={() => void tickets.refetch()} retrying={tickets.isFetching} />
+  if (query.isPending) return <LoadingState label="Loading ticket…" />
+  if (query.isError && !(query.error instanceof ApiError && query.error.status === 404))
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
   if (!ticket)
     return (
       <>

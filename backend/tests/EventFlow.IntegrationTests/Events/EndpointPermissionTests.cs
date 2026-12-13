@@ -59,6 +59,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("DELETE", "waitlist/{id:guid}", [Permissions.Registrations.ManageOwn]),
         ("GET", "me/registrations", [Permissions.Registrations.ManageOwn]),
         ("GET", "me/tickets", [Permissions.Registrations.ManageOwn]),
+        ("GET", "me/tickets/{id:guid}", [Permissions.Registrations.ManageOwn]),
         ("GET", "me/waitlist", [Permissions.Registrations.ManageOwn]),
         ("GET", "tickets/{id:guid}/qr", [Permissions.Registrations.ManageOwn]),
         ("POST", "checkins/scan", [Permissions.Checkin.PerformOwnEvents, Permissions.Checkin.PerformAny]),

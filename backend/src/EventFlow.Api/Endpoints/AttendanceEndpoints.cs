@@ -101,6 +101,13 @@ internal static class AttendanceEndpoints
             .WithSummary("Your tickets, newest first. The QR payload comes from GET /tickets/{id}/qr.")
             .Produces<PagedResponse<TicketResponse>>();
 
+        me.MapGet("/tickets/{id:guid}", async (Guid id, RegistrationService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.MyTicketAsync(id, ct)))
+            .WithName("GetMyTicket")
+            .WithSummary("One of your tickets with its event. Another user's ticket answers 404. The QR payload comes from GET /tickets/{id}/qr.")
+            .Produces<TicketResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         me.MapGet("/waitlist", async (int? page, int? pageSize, RegistrationService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.MyWaitlistAsync(QueryParams.Page(page, pageSize), ct)))
             .WithName("ListMyWaitlist")

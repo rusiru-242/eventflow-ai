@@ -287,6 +287,32 @@ public class RegistrationTests(AuthFixture fixture) : IClassFixture<AuthFixture>
     }
 
     [Fact]
+    public async Task A_single_ticket_is_returned_with_its_event_to_its_owner_only()
+    {
+        var (eventId, ticketTypeId) = await kit.PublishedEventAsync();
+        var owner = await kit.NewUserAsync("ticket-owner");
+        var other = await kit.NewUserAsync("ticket-other");
+        var registration = await EventKit.JsonAsync(await kit.RegisterAsync(eventId, ticketTypeId, owner.Token));
+        var ticketId = registration["ticketId"]!.GetValue<Guid>();
+
+        var response = await AuthApi.GetAsync(kit.Client, $"/api/v1/me/tickets/{ticketId}", owner.Token);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var ticket = await EventKit.JsonAsync(response);
+        ticket["id"]!.GetValue<Guid>().Should().Be(ticketId);
+        ticket["registrationId"]!.GetValue<Guid>().Should().Be(registration["id"]!.GetValue<Guid>());
+        ticket["event"]!["id"]!.GetValue<Guid>().Should().Be(eventId);
+        ticket["event"]!["timeZone"]!.GetValue<string>().Should().NotBeNullOrEmpty();
+        ticket["status"]!.GetValue<string>().Should().Be("Valid");
+        ticket.ToJsonString().Should().NotContain("\"code\"", "the ticket code never leaves the API");
+
+        // Someone else's ticket and a missing one look the same.
+        await EventKit.ShouldBeProblemAsync(await AuthApi.GetAsync(kit.Client, $"/api/v1/me/tickets/{ticketId}", other.Token),
+            HttpStatusCode.NotFound, "not-found");
+        await EventKit.ShouldBeProblemAsync(await AuthApi.GetAsync(kit.Client, $"/api/v1/me/tickets/{Guid.NewGuid()}", owner.Token),
+            HttpStatusCode.NotFound, "not-found");
+    }
+
+    [Fact]
     public async Task Attendee_lists_are_for_the_organizer_and_attendees_read_any_only()
     {
         var (eventId, ticketTypeId) = await kit.PublishedEventAsync();
