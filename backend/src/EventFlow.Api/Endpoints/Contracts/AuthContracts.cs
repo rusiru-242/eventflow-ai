@@ -118,3 +118,18 @@ internal sealed class ChangePasswordRequestValidator : AbstractValidator<ChangeP
             .NotEqual(x => x.CurrentPassword).WithMessage("The new password must differ from the current one.");
     }
 }
+
+public sealed record RegisterDeviceRequest(string Platform, string Token);
+
+internal sealed class RegisterDeviceRequestValidator : AbstractValidator<RegisterDeviceRequest>
+{
+    public RegisterDeviceRequestValidator()
+    {
+        RuleFor(x => x.Platform).Must(p => p is not null &&
+                (p.Equals("android", StringComparison.OrdinalIgnoreCase) || p.Equals("ios", StringComparison.OrdinalIgnoreCase)))
+            .WithMessage("Use android or ios.");
+        // Provider tokens are printable ASCII without spaces; the message never repeats the value.
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(512)
+            .Must(t => t is not null && t.All(ch => ch is > ' ' and <= '~')).WithMessage("The token is not valid.");
+    }
+}

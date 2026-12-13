@@ -13,4 +13,7 @@ public static class AuthClaims
     public const string SecurityStampHash = "sst";
 
     public const string TokenId = "jti";
+
+    /// <summary>The refresh-token family (login session) the access token was issued for.</summary>
+    public const string SessionId = "sid";
 }

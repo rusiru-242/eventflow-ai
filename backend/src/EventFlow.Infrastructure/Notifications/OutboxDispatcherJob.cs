@@ -18,7 +18,8 @@ namespace EventFlow.Infrastructure.Notifications;
 /// <item>claims due messages with <c>FOR UPDATE SKIP LOCKED</c> (several API instances share the work, none twice);</item>
 /// <item>per message, under a savepoint: routes it to recipients, writes in-app <c>notifications</c> rows and one
 /// <c>notification.email</c> outbox message per e-mail recipient (preferences applied), and sets <c>processed_at</c>;
-/// a <c>notification.email</c> message is sent through <see cref="IEmailSender"/>;</item>
+/// a <c>notification.email</c> message is sent through <see cref="IEmailSender"/>. Likewise one
+/// <c>notification.push</c> message per active device, sent through <see cref="IPushSender"/>;</item>
 /// <item>on failure: rolls back to the savepoint, increments <c>attempts</c>, stores a sanitized <c>last_error</c> and
 /// moves <c>next_attempt_at</c> back exponentially. After <see cref="NotificationOptions.MaxAttempts"/> the message stays
 /// unprocessed (dead letter). An unknown type is dead-lettered at once.</item>
@@ -47,6 +48,7 @@ public sealed partial class OutboxDispatcherJob(
         var db = services.GetRequiredService<EventFlowDbContext>();
         var router = new OutboxRouter(db);
         var email = services.GetRequiredService<IEmailSender>();
+        var push = services.GetRequiredService<IPushSender>();
         var settings = options.Value;
         var created = new List<Notification>();
 
@@ -71,7 +73,7 @@ public sealed partial class OutboxDispatcherJob(
                 await transaction.CreateSavepointAsync(Savepoint, ct);
                 try
                 {
-                    var notifications = await DeliverAsync(db, router, email, message, now, ct);
+                    var notifications = await DeliverAsync(db, router, email, push, message, now, ct);
                     message.ProcessedAt = now;
                     message.LastError = null;
                     await db.SaveChangesAsync(ct);
@@ -99,10 +101,17 @@ public sealed partial class OutboxDispatcherJob(
         return new JobBatchResult(claimed, claimed == batchSize);
     }
 
-    /// <summary>Writes the notification rows (and e-mail messages) of one message, or sends one e-mail.</summary>
+    /// <summary>Writes the notification rows (and e-mail and push messages) of one message, or sends one of them.</summary>
     private async Task<List<Notification>> DeliverAsync(
-        EventFlowDbContext db, OutboxRouter router, IEmailSender email, OutboxMessage message, DateTime now, CancellationToken ct)
+        EventFlowDbContext db, OutboxRouter router, IEmailSender email, IPushSender push, OutboxMessage message, DateTime now,
+        CancellationToken ct)
     {
+        if (message.Type == NotificationCatalog.PushMessageType)
+        {
+            await SendPushAsync(db, push, message.Payload, now, ct);
+            return [];
+        }
+
         if (message.Type == NotificationCatalog.EmailMessageType)
         {
             await SendEmailAsync(db, email, message.Payload, ct);
@@ -113,11 +122,20 @@ public sealed partial class OutboxDispatcherJob(
         var users = planned.Select(p => p.UserId).Distinct().ToList();
         var preferences = (await db.NotificationPreferences.AsNoTracking().Where(p => users.Contains(p.UserId)).ToListAsync(ct))
             .ToLookup(p => p.UserId);
+        // Devices of sessions that are still alive: an expired login stops receiving pushes.
+        var devices = push.IsConfigured
+            ? (await db.DeviceTokens.AsNoTracking()
+                .Where(d => users.Contains(d.UserId) && d.RevokedAt == null &&
+                            (d.SessionId == null || db.RefreshTokens.Any(t =>
+                                t.FamilyId == d.SessionId && t.RevokedAt == null && t.ExpiresAt > now)))
+                .Select(d => new { d.UserId, d.Id }).ToListAsync(ct)).ToLookup(d => d.UserId, d => d.Id)
+            : Enumerable.Empty<Guid>().ToLookup(_ => Guid.Empty);
 
         var notifications = new List<Notification>();
         foreach (var item in planned)
         {
             var mine = preferences[item.UserId].ToList();
+            Guid? notificationId = null;
             if (NotificationCatalog.IsEnabled(mine, NotificationChannel.InApp, message.Type))
             {
                 var data = new Dictionary<string, object?>(item.Data, StringComparer.Ordinal) { ["outboxMessageId"] = message.Id };
@@ -131,6 +149,7 @@ public sealed partial class OutboxDispatcherJob(
                 };
                 db.Notifications.Add(notification);
                 notifications.Add(notification);
+                notificationId = notification.Id;
             }
 
             if (NotificationCatalog.IsEnabled(mine, NotificationChannel.Email, message.Type))
@@ -141,9 +160,48 @@ public sealed partial class OutboxDispatcherJob(
                     title = item.Title, body = item.Body, link = item.Link,
                 }, now);
             }
+
+            if (NotificationCatalog.IsEnabled(mine, NotificationChannel.Push, message.Type))
+            {
+                foreach (var deviceId in devices[item.UserId])
+                {
+                    Outbox.Add(db, NotificationCatalog.PushMessageType, new
+                    {
+                        userId = item.UserId, deviceId, notificationId = notificationId ?? message.Id,
+                        notificationType = message.Type, sourceMessageId = message.Id,
+                        title = item.Title, body = item.Body, link = item.Link,
+                    }, now);
+                }
+            }
         }
 
         return notifications;
+    }
+
+    private static async Task SendPushAsync(
+        EventFlowDbContext db, IPushSender push, string payload, DateTime now, CancellationToken ct)
+    {
+        using var document = JsonDocument.Parse(payload);
+        var p = document.RootElement;
+        var deviceId = p.GetProperty("deviceId").GetGuid();
+        var userId = p.GetProperty("userId").GetGuid();
+        var token = await db.DeviceTokens.AsNoTracking()
+            .Where(d => d.Id == deviceId && d.UserId == userId && d.RevokedAt == null)
+            .Select(d => d.Token).FirstOrDefaultAsync(ct);
+        if (token is null)
+        {
+            return; // revoked since the fan-out: nothing to send
+        }
+
+        var link = p.TryGetProperty("link", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
+        var result = await push.SendAsync(
+            new PushMessage(token, p.GetProperty("notificationId").GetGuid(), p.GetProperty("notificationType").GetString()!,
+                p.GetProperty("title").GetString() ?? "", p.GetProperty("body").GetString() ?? "", link),
+            ct);
+        if (result == PushResult.InvalidToken)
+        {
+            await DeviceService.RevokeAsync(db.DeviceTokens.Where(d => d.Id == deviceId), now, ct);
+        }
     }
 
     private async Task SendEmailAsync(EventFlowDbContext db, IEmailSender email, string payload, CancellationToken ct)

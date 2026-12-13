@@ -20,6 +20,10 @@ internal static class ApiGroups
     /// <summary>The authenticated user's id (the endpoint requires authentication, so it is always present).</summary>
     public static Guid UserId(this ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(AuthClaims.Subject) ?? throw new InvalidOperationException("No authenticated user."));
+
+    /// <summary>The login session of the access token; null for tokens issued before sessions were in them.</summary>
+    public static Guid? SessionId(this ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(AuthClaims.SessionId), out var id) ? id : null;
 }
 
 /// <summary>ProblemDetails results with EventFlow problem types.</summary>

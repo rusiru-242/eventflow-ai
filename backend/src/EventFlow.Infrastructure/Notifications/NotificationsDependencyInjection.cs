@@ -22,14 +22,17 @@ public static class NotificationsDependencyInjection
         if (isDevelopment)
         {
             services.TryAddSingleton<IEmailSender, LoggingEmailSender>();
+            services.TryAddSingleton<IPushSender, LoggingPushSender>();
         }
         else
         {
             services.TryAddSingleton<IEmailSender, NotConfiguredEmailSender>();
+            services.TryAddSingleton<IPushSender, NotConfiguredPushSender>();
         }
 
         services.TryAddSingleton<INotificationPublisher, NullNotificationPublisher>();
         services.AddScoped<NotificationService>();
+        services.AddScoped<DeviceService>();
         services.AddScoped<Platform.ContactService>();
         return services;
     }

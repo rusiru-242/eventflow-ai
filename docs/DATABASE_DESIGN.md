@@ -766,10 +766,16 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | user_id | uuid | no | | FK → users **CASCADE** (pure child) |
-| token | varchar(512) | no | | Push token (FCM/APNs/Web Push) |
-| platform | varchar(32) | no | | CK in (`Android`, `iOS`, `Web`) |
+| token_hash | bytea | no | `''` | SHA-256 of the provider token; how a registration is found again |
+| token | varchar(512) | yes | | FCM/APNs token, needed to send. **NULL once revoked.** Never logged, audited or returned |
+| platform | varchar(32) | no | | CK in (`Android`, `iOS`) |
+| session_id | uuid | yes | | Refresh-token family that registered it (no FK: a family is not a table). Ending that session revokes the row |
 | last_seen_at | timestamptz | no | | |
-- **UX** `ux_device_tokens_token` · **IX** `ix_device_tokens_user_id`.
+| revoked_at | timestamptz | yes | | |
+- **UX** `ux_device_tokens_user_id_token_hash` · **IX** `ix_device_tokens_token_hash`, `ix_device_tokens_session_id`.
+
+The token is stored as received: it is useless without the provider's server credentials, which are not in the
+database, and encrypting it would need a key shared by every API instance.
 
 #### 43. `audit_logs`: Profile S (append-only)
 | Column | Type | Null | Default | Notes |
@@ -1359,6 +1365,13 @@ scan of about 0.05 ms, and the index stays small because only `approval.reminder
 `processed_at` index lets `CleanupProcessedOutbox` delete the oldest processed rows in batches without a table
 scan. Both are plain `CREATE INDEX` statements: on a large production table, consider building them with
 `CONCURRENTLY` by hand before deploying (Phase 19). No data changes.
+
+| # | Migration | Contents | Kind |
+|---|---|---|---|
+| 5 | `DeviceTokenSessions` (Phase 12) | `device_tokens`: `token_hash`, `session_id`, `revoked_at`; `token` becomes nullable; unique `(user_id, token_hash)` replaces the unique token; `Web` leaves the platform check. Includes `Down()` (which empties the table: phones register again). | EF-generated + 2 data statements |
+
+Why migration 5 was needed: the table from migration 1 had no way to revoke a registration, to tie it to the login
+session that made it, or to find a token without comparing the token itself. No table is added (still 52).
 
 A generated idempotent script of every migration is committed at [docs/db/migrations.sql](db/migrations.sql) for reference.
 

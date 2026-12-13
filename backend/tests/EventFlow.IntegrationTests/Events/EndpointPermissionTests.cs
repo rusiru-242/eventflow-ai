@@ -170,6 +170,11 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "proposals/{id:guid}/validation", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("POST", "proposals/{id:guid}/execute", [Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny]),
 
+        // Phase 12: push registrations of the signed-in user.
+        ("GET", "me/devices", [Authenticated]),
+        ("POST", "me/devices", [Authenticated]),
+        ("DELETE", "me/devices/{id:guid}", [Authenticated]),
+
         // Phase 11: staff screens.
         ("GET", "events/", [Permissions.Events.ReadAny]),
         ("GET", "admin/overview",
@@ -201,7 +206,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
     private static readonly string[] FeaturePrefixes =
     [
         "admin", "users", "roles", "permissions", "audit-logs", "settings", "budgets", "contact-messages",
-        "event-categories", "events", "registrations", "waitlist", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins",
+        "event-categories", "events", "registrations", "waitlist", "me/devices", "me/registrations", "me/tickets", "me/waitlist", "tickets", "checkins",
         "venues", "venue-features", "reservations",
         "equipment", "equipment-categories", "equipment-units", "allocations", "resources",
         "budget-rules", "approval-policies", "approvals",

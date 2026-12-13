@@ -2689,11 +2689,23 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("platform");
 
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
                     b.Property<string>("Token")
-                        .IsRequired()
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
                         .HasColumnName("token");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2707,16 +2719,19 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_device_tokens");
 
-                    b.HasIndex("Token")
-                        .IsUnique()
-                        .HasDatabaseName("ux_device_tokens_token");
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_device_tokens_session_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_device_tokens_user_id");
+                    b.HasIndex("TokenHash")
+                        .HasDatabaseName("ix_device_tokens_token_hash");
+
+                    b.HasIndex("UserId", "TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_device_tokens_user_id_token_hash");
 
                     b.ToTable("device_tokens", null, t =>
                         {
-                            t.HasCheckConstraint("ck_device_tokens_platform_enum", "platform IN ('Android', 'iOS', 'Web')");
+                            t.HasCheckConstraint("ck_device_tokens_platform_enum", "platform IN ('Android', 'iOS')");
                         });
                 });
 
