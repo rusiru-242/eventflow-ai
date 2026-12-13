@@ -54,7 +54,7 @@ function policyFixture(overrides: Partial<ApprovalPolicy> = {}): ApprovalPolicy 
     id: 'p1',
     name: 'Large events',
     appliesTo: 'ManualEvent',
-    condition: { all: [{ field: 'expectedAttendance', op: 'gte', value: 500 }] },
+    condition: { all: [{ field: 'event.expectedAttendance', op: 'gte', value: 500 }] },
     requiredRoleId: 'r1',
     requiredRole: 'Approver',
     minApprovals: 2,
@@ -269,7 +269,7 @@ describe('approval policy hooks', () => {
     const input = {
       name: 'Large events',
       appliesTo: 'ManualEvent' as const,
-      condition: { all: [{ field: 'expectedAttendance', op: 'gte', value: 500 }] },
+      condition: { all: [{ field: 'event.expectedAttendance', op: 'gte', value: 500 }] },
       requiredRole: 'Approver',
       minApprovals: 2,
     }

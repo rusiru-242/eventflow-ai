@@ -32,7 +32,7 @@ function invalidateEvent(queryClient: QueryClient, eventId: string) {
 /**
  * Draft or ChangesRequested → UnderReview. Answers the new request, the Warning rule results and the venue and
  * equipment holds extended to cover the review. Errors to expect: `not-ready-for-approval` (with `problems` and
- * `ruleFailures`), `no-approval-policy`, `invalid-state`.
+ * `ruleFailures`), `no-approval-policy`, `invalid-transition` (wrong status).
  */
 export function useSubmitForApproval() {
   const queryClient = useQueryClient()
