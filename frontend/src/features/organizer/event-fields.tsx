@@ -42,7 +42,9 @@ export function BasicsFields({ form }: { form: Form }) {
   return (
     <div className="flex flex-col gap-4">
       <FormField id="event-title" label="Title" error={formState.errors.title?.message} {...register('title')} />
+      {/* Remounted when the options arrive, so the form's current category is selected in the new list. */}
       <SelectField
+        key={categories.data ? 'loaded' : 'loading'}
         id="event-category"
         label="Category"
         error={

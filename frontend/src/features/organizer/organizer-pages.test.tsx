@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { OrganizerDashboard, Readiness } from '@/lib/api/types'
 import { useAuthStore } from '@/stores/auth-store'
@@ -35,7 +35,7 @@ function readinessFixture(overrides: Partial<Readiness> = {}): Readiness {
         key: 'dates',
         label: 'Start and end time',
         ok: true,
-        detail: '2027-03-01 13:30 UTC to 2027-03-01 17:30 UTC (Asia/Colombo).',
+        detail: '2027-03-01T13:30:00Z to 2027-03-01T17:30:00Z (Asia/Colombo).',
         link: '/organizer/events/e1',
         requiredFor: ['submit'],
         expiresAt: null,
@@ -324,6 +324,21 @@ describe('event workspace', () => {
       expect(screen.queryByText(/This event was changed elsewhere/)).not.toBeInTheDocument()
     })
     expect(screen.getByLabelText('Title')).toHaveValue('Harbour Jazz Night')
+  })
+
+  it('selects the saved category even when the categories arrive after the form, and shows local times', async () => {
+    signIn()
+    workspace()
+    server.use(
+      http.get(`${API}/api/v1/event-categories`, async () => {
+        await delay(50)
+        return HttpResponse.json([{ id: 'c1', name: 'Concert', slug: 'concert', isActive: true }])
+      }),
+    )
+    renderApp('/organizer/events/e1')
+    await screen.findByRole('option', { name: 'Concert' }, { timeout: 10_000 })
+    expect(screen.getByLabelText('Category')).toHaveValue('c1')
+    expect(screen.queryByText(/13:30 UTC|T13:30/)).not.toBeInTheDocument()
   })
 
   it('lists ticket types and adds one', async () => {

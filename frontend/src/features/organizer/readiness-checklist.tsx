@@ -1,7 +1,7 @@
 import { CircleCheck, CircleDashed, Clock, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Readiness } from '@/lib/api/types'
-import { relativeTime } from '@/lib/dates'
+import { formatDateTime, relativeTime } from '@/lib/dates'
 
 const STEP_LABELS: Record<string, string> = {
   submit: 'submit',
@@ -15,11 +15,18 @@ function appLink(link: string | null | undefined): string | null {
   return link && link.startsWith('/') && !link.startsWith('//') ? link : null
 }
 
+const UTC_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z/g
+
+/** The API writes times in its sentences as UTC ISO-8601; show them in the event's time zone. */
+function localTimes(text: string, timeZone: string): string {
+  return text.replace(UTC_TIME, (iso) => formatDateTime(iso, timeZone))
+}
+
 /**
  * The readiness checklist: each item says whether it is done, what is missing and where to fix it. Done/not done is
  * an icon AND text, never colour alone.
  */
-export function ReadinessChecklist({ readiness }: { readiness: Readiness }) {
+export function ReadinessChecklist({ readiness, timeZone }: { readiness: Readiness; timeZone: string }) {
   const done = readiness.items.filter((item) => item.ok).length
   return (
     <div className="flex flex-col gap-3">
@@ -46,7 +53,7 @@ export function ReadinessChecklist({ readiness }: { readiness: Readiness }) {
                     </span>
                   ) : null}
                 </div>
-                <p className="text-sm text-muted-foreground">{item.detail}</p>
+                <p className="text-sm text-muted-foreground">{localTimes(item.detail, timeZone)}</p>
                 {item.expiresAt ? (
                   <p className="inline-flex items-center gap-1 text-xs text-status-warning-foreground">
                     <Clock className="size-3.5" aria-hidden="true" />

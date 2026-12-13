@@ -126,6 +126,8 @@ export function RegistrationsChart({ events }: { events: DashboardEvent[] }) {
             />
             <Bar
               dataKey="percent"
+              // Without it an event with no registrations gets no track and no "0%".
+              minPointSize={1}
               fill="var(--chart-1)"
               barSize={BAR}
               radius={[0, 4, 4, 0]}

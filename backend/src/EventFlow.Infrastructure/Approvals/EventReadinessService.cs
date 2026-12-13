@@ -74,7 +74,7 @@ public sealed class EventReadinessService(
         };
         if (submittable)
         {
-            items.Add(new ReadinessItem("approval-route", "Approval route", !submit.Ok || policy is not null,
+            items.Add(new ReadinessItem("approval-route", "Approval route", submit.Ok && policy is not null,
                 !submit.Ok ? "Checked when the items above are ready."
                 : policy is not null ? $"Will be reviewed under the policy \"{policy.Name}\"."
                 : "No active approval policy matches this event. An administrator must add or activate one.",
