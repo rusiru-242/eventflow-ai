@@ -90,13 +90,21 @@ transitions answer 409 `invalid-transition`. Cancelling also cancels every activ
 `sold` to 0, deletes the unpromoted waitlist entries and queues one `event.cancelled` outbox message per affected
 user, in the same transaction.
 
-Solid arrows are available through `POST /api/v1/events/{id}/transitions` in Phase 05. Dashed arrows exist in the
-table but are run by later phases (planning agent, approvals); the API answers 409 `transition-not-available`.
+Solid arrows are available through the API. `POST /api/v1/events/{id}/transitions` runs the Draft/Scheduled/
+Published ones (Phase 05); the approval path (Phase 08) has its own endpoints: `submit-for-approval`, decisions on
+`/approvals/{id}/decisions` and `schedule`. `/transitions` answers 409 `transition-not-available` for those, with
+`use` naming the endpoint. Dashed statuses are reached only through later phases (the planning agent, Phase 13).
 
 ```mermaid
 stateDiagram-v2
     [*] --> Draft : POST /events
     Draft --> Cancelled : organizer / admin
+    Draft --> UnderReview : submit-for-approval (organizer / admin)
+    ChangesRequested --> UnderReview : submit-for-approval (organizer / admin)
+    UnderReview --> Approved : decisions reach quorum, or override (system)
+    UnderReview --> ChangesRequested : RequestChanges decision (system)
+    UnderReview --> Rejected : Reject decision (system, releases holds)
+    Approved --> Scheduled : schedule (organizer / admin, locks budget)
     Scheduled --> Published : organizer / admin (guard dates, visibility, ticket type)
     Scheduled --> Cancelled : organizer / admin
     Published --> Cancelled : organizer / admin (cascade)
@@ -109,44 +117,73 @@ stateDiagram-v2
     PlanningFailed --> Planning : later
     PlanningFailed --> Draft : later
     ProposalReady --> UnderReview : later
-    UnderReview --> Approved : later, system (Phase 08)
-    UnderReview --> ChangesRequested : later, system
-    UnderReview --> Rejected : later, system
     ChangesRequested --> Submitted : later
     ChangesRequested --> Draft : later
-    Approved --> Scheduled : later, system
 
     Completed --> [*]
     Cancelled --> [*]
     Rejected --> [*]
 
     classDef later stroke-dasharray: 4 4
-    class Submitted,Planning,PlanningFailed,ProposalReady,UnderReview,ChangesRequested,Approved later
+    class Submitted,Planning,PlanningFailed,ProposalReady later
 ```
 
 Mermaid state diagrams cannot dash individual arrows, so the statuses that are only reached through later-phase
 transitions are drawn dashed, and those arrows are labelled "later". The table, with the actor of each
 transition, is the source of truth: `backend/src/EventFlow.Domain/Events/EventStateMachine.cs` (unit-tested).
 
-| From | To | Triggered by | API in Phase 05 |
+| From | To | Triggered by | API |
 |---|---|---|---|
 | Draft | Submitted | organizer, admin | no (planning, Phase 13) |
-| Draft | Cancelled | organizer, admin | **yes** |
+| Draft | Cancelled | organizer, admin | `/transitions` |
+| Draft | UnderReview | organizer, admin | `submit-for-approval` (Phase 08) |
 | Submitted | Planning | system | no |
 | Planning | ProposalReady / PlanningFailed | system | no |
 | PlanningFailed | Planning | organizer, system | no |
 | PlanningFailed | Draft | organizer, admin | no |
 | ProposalReady | UnderReview | organizer, system | no |
-| UnderReview | Approved / ChangesRequested / Rejected | system (approval decisions, Phase 08) | no |
+| UnderReview | Approved / ChangesRequested / Rejected | system (approval decisions) | `/approvals/{id}/decisions` (Phase 08) |
+| ChangesRequested | UnderReview | organizer, admin | `submit-for-approval` (Phase 08) |
 | ChangesRequested | Submitted / Draft | organizer, admin | no |
-| Approved | Scheduled | system | no |
-| Scheduled | Published | organizer, admin | **yes** |
-| Scheduled | Cancelled | organizer, admin | **yes** |
-| Published | Completed | organizer, admin, system | **yes** |
-| Published | Cancelled | organizer, admin | **yes** |
+| Approved | Scheduled | organizer, admin, system | `schedule` (Phase 08) |
+| Scheduled | Published | organizer, admin | `/transitions` |
+| Scheduled | Cancelled | organizer, admin | `/transitions` |
+| Published | Completed | organizer, admin, system | `/transitions` |
+| Published | Cancelled | organizer, admin | `/transitions` |
 
 Guards: Approved, Scheduled and Published need both dates; Published also needs a visibility and at least one
 ticket type whose sales end no later than the event; Completed needs the event to have ended.
+
+### Manual planning path (Phase 08)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor O as Organizer
+    participant API as API
+    participant DB as PostgreSQL
+    actor A as Approver
+    O->>API: POST /events/{id}/budget, …/budget/items (Draft)
+    O->>API: POST /events/{id}/submit-for-approval
+    API->>DB: lock event → venues → equipment → budget row
+    API->>DB: check dates, reservation, lines, Blocking rules; pick policy
+    API->>DB: insert approval_request, event → UnderReview, extend holds, audit, outbox approval.requested
+    API-->>O: 200 request + warnings + holdsExtended
+    Note over API,DB: ApprovalReminders job: approval.reminder after 24 h
+    A->>API: GET /approvals (mine), GET /approvals/{id}
+    A->>API: POST /approvals/{id}/decisions {Approve}
+    API->>DB: lock event → request row; separation of duties; count quorum
+    API->>DB: decision, request Approved, event → Approved, audit, outbox approval.decided
+    API-->>A: 200 request + decision
+    Note over O,API: venue manager / resource manager confirm the holds
+    O->>API: POST /events/{id}/schedule
+    API->>DB: one transaction: re-check Confirmed holds and rules, lock budget, event → Scheduled, audit + outbox event.scheduled
+    API-->>O: 200 Scheduled, budget Locked
+```
+
+A Reject decision instead moves the event to Rejected and releases its reservation and allocations in the same
+transaction (it also locks the venues and equipment of the active holds, in the global order). RequestChanges moves
+it to ChangesRequested, where the budget can change again before a new submission.
 
 ## Registrations, seats and check-in
 
@@ -227,7 +264,8 @@ does not need. `LockOrder` (`EventFlow.Infrastructure/Common/LockOrder.cs`) is t
 | 1 | Event row, `SELECT … FROM events … FOR UPDATE` | event status changes and delete, reservation and allocation requests |
 | 2 | Venue advisory locks, ascending venue id | reservations, blocks, the venue expiry job, the event status changer |
 | 3 | Equipment rows, `SELECT id FROM equipment WHERE id = ANY(…) ORDER BY id FOR UPDATE`, one statement | allocations (create, confirm, release, extend, expiry, event cascade), movements, stock adjustments, unit changes, item delete |
-| 4 | Reservation and allocation rows (`FOR UPDATE`, ascending id) | the ledgers, movements |
+| 4 | Budget row (`event_budgets … FOR UPDATE`) | budget changes, submit for approval, schedule |
+| 5 | Reservation, allocation and approval request rows (`FOR UPDATE`, ascending id) | the ledgers, movements, approval decisions |
 
 "Ascending" is PostgreSQL's uuid order, which `LockOrder.Ascending` reproduces in C# (big-endian bytes). Locking
 all equipment rows of a request in one ordered statement means two requests for the same items in opposite orders
@@ -300,6 +338,7 @@ worker:
 | `ReleaseExpiredVenueHolds` | 1 minute | Marks Held reservations past `hold_expires_at` as Released (reason `hold_expired`), with audit and outbox `reservation.expired` |
 | `ReleaseExpiredAllocationHolds` | 1 minute | Marks Held allocations past `hold_expires_at` as Released, with audit and outbox `allocation.expired` |
 | `CleanupIdempotencyKeys` | 1 hour | Deletes `idempotency_keys` rows past their 24-hour expiry |
+| `ApprovalReminders` | 15 minutes | Writes an `approval.reminder` outbox message for each Pending approval request waiting longer than `Approvals:ReminderAfter` (24 h) since it was requested or last reminded |
 
 - **One runner at a time**: each run takes `pg_try_advisory_xact_lock` on a key derived from the job name (first 8
   bytes of SHA-256 of `eventflow:job:<name>`). If another instance holds it, the run is skipped; the lock ends with

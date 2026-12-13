@@ -333,3 +333,30 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   concurrent requests cannot oversell. The movement ledger is append-only (trigger, SQLSTATE `EF003`). Stock
   adjustments, unit changes, allocation changes and movements each write an audit row; the expiry job writes audit
   rows with no actor. Hold requests carry an `Idempotency-Key`, so a retried request never holds twice.
+
+## 15. Budgets, approvals and separation of duties
+
+- **Permissions** (DATABASE_DESIGN.md §7): `budgets.manage_own` (Organizer, Admin) for the budget and expenses of
+  your own events; `budgets.read_any` (Approver, Admin) to read any budget; `budgets.manage_any` and
+  `budget_rules.manage` (Admin); `approvals.decide_assigned` (Approver, Admin) to see and decide requests routed to
+  a role you hold; `approvals.override` and `approval_policies.manage` (Admin). A budget of an event you cannot see
+  answers **404**; a reader who may see it but not change it gets **403**.
+- **Separation of duties.** The organizer of an event can never decide its approval request: the API answers 403
+  `self-approval` before any other check, so it applies to administrators and to overrides too. The inbox never
+  lists requests for the caller's own events. A request is routed to a role (copied from the matching policy when it
+  is created); the API reads the caller's roles from the database at decision time, not from the token, so a role
+  removed a moment ago no longer counts. One decision per approver (unique index), so one person cannot reach a
+  quorum alone.
+- **Overrides** need `approvals.override` and a comment, complete the approval on their own and are recorded as such:
+  the decision row has `is_override = true` and the role of the caller that grants the permission, and the audit
+  action is `approval.overridden` (instead of `approval.decided`) with the comment, the request and event ids and
+  the resulting statuses. Rejecting or requesting changes also needs a comment.
+- **Frozen numbers.** While an event is UnderReview or Approved its budget cannot change (409 `not-editable`), so an
+  approver decides on the numbers the organizer submitted; scheduling locks the budget for good. Removed budget lines
+  stay in the table (`removed_at`, `removed_by`) and every change writes an audit row.
+- **Atomic scheduling.** Approved → Scheduled re-checks every precondition inside the transaction that locks the
+  budget and changes the status, so a hold released or a rule changed in between cannot slip through; if any write
+  fails nothing is committed.
+- **AI boundary.** Policies already carry `appliesTo: Proposal` for Phase 13, but nothing an agent produces can
+  approve or schedule an event: those steps run only through these endpoints with a human decision.
+

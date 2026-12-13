@@ -41,9 +41,18 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `forbidden` | 403 | Signed in and allowed to see the event, but not to make this change (e.g. cancel without `events.cancel_own`) |
 | `not-found` | 404 | Does not exist, or is not yours |
 | `invalid-transition` | 409 | The status change is not in the table (`allowed` lists the valid targets) |
-| `transition-not-available` | 409 | The transition exists but is run by a later phase (planning, approval) |
+| `transition-not-available` | 409 | The transition exists but runs through another endpoint (`use` names it: submit-for-approval, approval decisions, schedule) or a later phase |
+| `budget-exists` | 409 | The event already has a budget |
+| `budget-locked` | 409 | The budget was locked when the event was scheduled |
+| `expenses-not-allowed` | 409 | Expenses are recorded only once the event is Scheduled, Published or Completed |
+| `not-ready-for-approval` | 409 | Submission blocked (`problems`, `ruleFailures`) |
+| `no-approval-policy` | 409 | No active ManualEvent policy matches the event |
+| `not-ready-to-schedule` | 409 | Scheduling blocked (`pendingConfirmations`, `problems`, `ruleFailures`) |
+| `approval-closed` | 409 | The approval request is no longer Pending (`status`) |
+| `already-decided` | 409 | The caller already decided this request |
+| `self-approval` | 403 | Deciding a request for an event you organize (also with override) |
 | `transition-guard-failed` | 409 | The event is not ready (`problems` lists why: dates, visibility, ticket types, not ended yet) |
-| `not-editable` | 409 | A field or ticket type that cannot change in the current status (`fields`, `editable`, `eventStatus`) |
+| `not-editable` | 409 | A field or ticket type that cannot change in the current status (`fields`, `editable`, `eventStatus`); also a budget while the event is UnderReview, Approved, Completed, Cancelled or Rejected |
 | `duplicate-name` | 409 | Category or ticket-type name already used |
 | `capacity-below-sold` | 409 | Capacity lower than the seats sold (`sold`) |
 | `ticket-type-in-use` | 409 | Deleting a ticket type with sales, registrations or waitlist entries |
@@ -57,7 +66,7 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `ticket-not-valid` | 409 | The ticket or its registration was cancelled |
 | `check-in-window-closed` | 409 | Outside the check-in window, or the event is not Published |
 | `duplicate-check-in` | 409 | Already checked in (`checkedInAt` is the first check-in) |
-| `duplicate-code` | 409 | Venue feature code already used |
+| `duplicate-code` | 409 | Venue feature or budget rule code already used |
 | `feature-in-use` | 409 | Deleting a venue feature that venues still list (only a system administrator may) |
 | `venue-in-use` | 409 | Deleting a venue with a confirmed reservation or an unexpired hold that ends in the future |
 | `block-overlap` | 409 | The block overlaps another block of the venue |
@@ -92,6 +101,8 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `window-outside-reservation` | 422 | The allocation window is not inside the event's active venue reservation (`reservationFrom`, `reservationTo`) |
 | `equipment-serialized` / `equipment-not-serialized` | 422 | A stock adjustment on a serialized item / a unit for a non-serialized item; also changing `isSerialized` |
 | `hold-extension-limit` | 422 | The new expiry is past `Venues:MaxHoldDuration` or `Resources:MaxHoldDuration` (14 days) after the hold was created (`maxHoldExpiresAt`) |
+| `invalid-rule-parameters` | 422 | Budget rule parameters do not fit the rule type (`errors`, e.g. `parameters.maxPercent`) |
+| `invalid-condition` | 422 | Approval policy condition is not valid DSL (`errors`, e.g. `condition.all[0].field`) |
 
 ## Anonymous endpoints (the complete list)
 
@@ -209,6 +220,11 @@ Transitions available through the API in this phase (the full table is in
 | Scheduled → Cancelled | as Draft → Cancelled | |
 | Published → Cancelled | as Draft → Cancelled | cancels every registration and ticket, clears the waitlist, queues `event.cancelled` for each affected user |
 | Published → Completed | as Scheduled → Published | the event has ended |
+
+The approval path has its own endpoints (Phase 08, see [Budgets and approvals](#budgets-and-approvals)):
+Draft/ChangesRequested → UnderReview is `POST /events/{id}/submit-for-approval`; UnderReview → Approved, Rejected or
+ChangesRequested is a decision on the approval request; Approved → Scheduled is `POST /events/{id}/schedule`. Asking
+for these through `/transitions` answers 409 `transition-not-available` with `use` naming the endpoint.
 
 ### Ticket types: `/api/v1/events/{eventId}/ticket-types`
 
@@ -543,3 +559,186 @@ allocationId, eventId, eventTitle, quantity, status, from, to }] }] }] }`: every
 Held allocations need more than its current capacity somewhere in the window. Shortages arise when stock goes down
 after allocations were made (adjustments, damage, loss, retired units); a new allocation can never create one.
 
+## Budgets and approvals
+
+Phase 08 adds the manual planning path: an organizer builds a budget, submits the event for approval, approvers
+decide, and the organizer schedules it once every hold is confirmed.
+
+```
+Draft ──submit──▶ UnderReview ──approve (quorum)──▶ Approved ──schedule──▶ Scheduled
+  ▲                  │  │
+  └─ ChangesRequested◀┘  └──reject──▶ Rejected (holds released)
+```
+
+### Money
+
+Amounts are 2-decimal strings in the platform currency (`LKR`). A line's amount is `round(quantity × unitCost, 2)`,
+half away from zero (the same as PostgreSQL `round(numeric, 2)`). Quantities have at most 2 decimals; amounts are
+at most `999999999999.99`.
+
+### Budget: `/api/v1/events/{eventId}/budget`
+
+Who: the organizer with `budgets.manage_own`, or `budgets.manage_any`, can read and change; `budgets.read_any` can
+read. A reader who may see the event but not change the budget gets 403; anyone else 404.
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET …/budget` | manage_own (organizer), read_any or manage_any | | **200** `BudgetResponse` + `ETag` | 404 (also when no budget yet) |
+| `POST …/budget` | manage_own (organizer) or manage_any | `{ totalLimit }` | **201** `BudgetResponse` | 400; 403; 404; 409 `budget-exists`, `not-editable` |
+| `PUT …/budget` | as POST | `{ totalLimit }` + `If-Match` | **200** | 400; 404; 409 `budget-locked`, `not-editable`; 412; 428 |
+| `GET …/budget/evaluation` | as GET | | **200** `BudgetEvaluationResponse` | 404 |
+| `GET …/budget/suggestions` | as POST | | **200** `{ currency, items: [BudgetSuggestion] }` | 404 |
+| `POST …/budget/suggestions/accept` | as POST | `{ keys: [string] }` | **200** `BudgetResponse` | 400 (unknown key); 404; 409 `budget-locked`, `not-editable` |
+| `POST …/budget/items` | as POST | `{ category, description (≤ 500), quantity, unitCost }` | **201** `BudgetItemResponse` | 400; 404; 409 `budget-locked`, `not-editable` |
+| `PUT …/budget/items/{itemId}` | as POST | same + `If-Match` (item version) | **200** | 400; 404; 409; 412; 428 |
+| `DELETE …/budget/items/{itemId}` | as POST | `If-Match` optional | **204** | 404; 409; 412 |
+| `POST /events/{eventId}/expenses` | as POST | `{ amount, incurredAt, description, budgetItemId? }` + `Idempotency-Key` | **201** `ExpenseResponse` | 400; 404; 409 `expenses-not-allowed` |
+| `GET /events/{eventId}/expenses` | as GET | paging | **200** page of `ExpenseResponse`, newest first | 404 |
+
+`BudgetResponse`: `{ id, eventId, currency, totalLimit, status: Draft|Locked, lockedAt, lockedBy, planned, actual,
+variance, remaining, unassignedActual, items, categories: [{ category, planned, actual, variance }], expenseCount,
+recentExpenses (the latest 20), evaluation, createdAt, updatedAt, version }`, where `planned` is the sum of the
+active lines, `actual` the sum of expenses, `variance = actual − planned`, `remaining = totalLimit − actual` and
+`unassignedActual` the expenses not linked to a line.
+
+Categories: `Venue`, `Equipment`, `Catering`, `Staffing`, `Marketing`, `Other`.
+
+Rules:
+
+- The budget and its lines can change while the event is Draft or ChangesRequested. While it is UnderReview or
+  Approved the reviewed numbers are frozen (409 `not-editable`); once scheduled the budget is Locked (409
+  `budget-locked`). Completed, Cancelled and Rejected events answer `not-editable`.
+- Removing a line keeps it for the record (`removed_at`, `removed_by`, audited); it no longer counts anywhere.
+- **Suggestions** come from the event's active venue reservation (`reservation:<id>`) and each active equipment
+  allocation (`allocation:<id>`), priced as it is now. `existingItemId`/`existingAmount` show a line already
+  created from that key; `upToDate` is true when its amount still matches. Accepting a key creates a Manual line,
+  or updates the one created from the same key, with a snapshot of today's cost.
+- Expenses can be recorded once the event is Scheduled, Published or Completed, also on a Locked budget. An expense
+  linked to a line must use a line of this budget.
+- Every change writes an audit row (`budget.created`, `budget.limit_changed`, `budget.item_added`, `.item_changed`,
+  `.item_removed`, `budget.suggestions_accepted`, `budget.expense_recorded`, `budget.locked`).
+
+### Budget rules: `/api/v1/budget-rules`
+
+| Method & path | Permission | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /` | `budget_rules.manage` or `budgets.read_any` | | **200** `[BudgetRuleResponse]` | |
+| `GET /{id}` | as GET | | **200** + `ETag` | 404 |
+| `POST /` | `budget_rules.manage` | `{ code (≤ 100), name (≤ 200), ruleType, parameters, severity: Warning\|Blocking, isActive? }` | **201** | 400; 409 `duplicate-code`; 422 `invalid-rule-parameters` |
+| `PUT /{id}` | `budget_rules.manage` | `{ name, ruleType, parameters, severity, isActive }`, `If-Match` optional | **200** | 400; 404; 412; 422 |
+
+Rules are never deleted; set `isActive: false`. Active rules are evaluated in `code` order against `T`, the sum of
+the active lines:
+
+| `ruleType` | `parameters` | Passes when |
+|---|---|---|
+| `TotalWithinLimit` | `{}` | `T ≤ totalLimit` |
+| `CategoryShareMax` | `{ "category": "Venue", "maxPercent": 50 }` | category total ≤ maxPercent % of T |
+| `ItemAmountMax` | `{ "maxPercentOfTotal": 40 }` | every line ≤ maxPercentOfTotal % of T |
+| `ContingencyMin` | `{ "category": "Other", "minPercent": 5 }` | category total ≥ minPercent % of T |
+
+Percentages are > 0 and ≤ 100 with at most 2 decimals; unknown properties are errors. The share rules compare
+`part × 100` with `percent × T` (no rounding at the boundary) and pass when `T = 0`. A failed **Blocking** rule
+stops submission and scheduling; a failed **Warning** is returned and recorded with the request.
+`BudgetEvaluationResponse`: `{ total, limit, currency, hasBlockingFailures, warningCount, results: [{ ruleCode,
+ruleName, ruleType, severity, passed, message, details }], evaluatedAt }`.
+
+### Approval policies: `/api/v1/approval-policies`
+
+`approval_policies.manage` for every call.
+
+| Method & path | Body | Success | Errors |
+|---|---|---|---|
+| `GET /` | | **200** `[ApprovalPolicyResponse]` | |
+| `GET /{id}` | | **200** + `ETag` | 404 |
+| `POST /` | `{ name, appliesTo: ManualEvent\|Proposal, condition, requiredRole (a role name), minApprovals (1–10), sortOrder?, isActive? }` | **201** | 400 (unknown role); 422 `invalid-condition` |
+| `PUT /{id}` | same, `If-Match` optional | **200** | 400; 404; 412; 422 |
+
+**Condition DSL.** `{}` always matches; `{ "all": [clause…] }` needs every clause; `{ "any": [clause…] }` needs one.
+A clause is `{ "field", "op", "value" }`:
+
+| Field | Type |
+|---|---|
+| `budget.total`, `budget.limit`, `budget.categoryTotals.<Category>` | number |
+| `event.expectedAttendance`, `event.durationHours` | number |
+| `event.categorySlug` | string (ordinal; slugs are lower case) |
+
+Ops: `eq`, `ne`, `gt`, `gte`, `lt`, `lte` take a number (text fields: `eq`, `ne` with a string); `in` takes a
+non-empty array. A fact the event does not have (for example no dates for `event.durationHours`) makes the clause
+false. Routing picks the first **active** policy for `ManualEvent` whose condition matches, ordered by `sortOrder`,
+then `name`, then `id`. The request copies the role and quorum, so later policy changes do not affect it.
+
+```json
+{ "name": "Large events", "appliesTo": "ManualEvent", "requiredRole": "EventApprover", "minApprovals": 2, "sortOrder": 10,
+  "condition": { "any": [ { "field": "event.expectedAttendance", "op": "gte", "value": 500 },
+                          { "field": "budget.total", "op": "gt", "value": 1000000 } ] } }
+```
+
+### Submit and schedule
+
+| Method & path | Permission | Success | Errors |
+|---|---|---|---|
+| `POST /api/v1/events/{eventId}/submit-for-approval` | `events.update_own` (organizer) or `events.update_any` | **200** `{ request: ApprovalSummary, warnings, holdsExtended: [{ kind, id, from, to }] }` | 404; 409 `invalid-transition`, `not-ready-for-approval`, `no-approval-policy` |
+| `POST /api/v1/events/{eventId}/schedule` | as submit | **200** `{ eventId, status: Scheduled, budgetId, budgetStatus: Locked, lockedAt, reservationId, allocationIds }` | 404; 409 `invalid-state`, `not-ready-to-schedule` |
+
+Submit needs start and end times, an active (Held or Confirmed) venue reservation covering them, a budget with at
+least one line and no Blocking failures. Venue and equipment holds are extended to `now + Approvals:ReviewHoldDuration`
+(default 7 days), capped at each hold's maximum and never shortened; each extension is audited with reason
+`approval_review`. Outbox: `approval.requested`.
+
+Schedule runs in one transaction: it re-checks the dates, that the venue reservation and every active allocation are
+**Confirmed** (`pendingConfirmations` lists the ones still Held), and the rules; then locks the budget, moves the event
+to Scheduled and writes `event.scheduled` (audit and outbox). Nothing changes if any step fails.
+
+**Idempotency.** Neither endpoint takes an `Idempotency-Key`: the event status makes a repeat harmless. A second
+schedule call answers 409 `invalid-state` (the event is no longer Approved); a second submit answers 409
+`invalid-transition`.
+
+```json
+{
+  "type": "urn:eventflow:problems:not-ready-to-schedule",
+  "title": "The event is not ready to be scheduled.",
+  "status": 409,
+  "pendingConfirmations": [ { "kind": "allocation", "id": "0193…c3", "status": "Held", "holdExpiresAt": "2027-02-20T09:00:00Z", "message": "The allocation must be confirmed." } ],
+  "problems": [],
+  "ruleFailures": []
+}
+```
+
+### Approvals: `/api/v1/approvals`
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `GET /` | `approvals.decide_assigned` | `status`, `mine` (default true), paging | **200** page of `ApprovalSummary`, oldest first | 400 |
+| `GET /{id}` | `approvals.decide_assigned` | | **200** `ApprovalDetail` | 404 |
+| `POST /{id}/decisions` | `approvals.decide_assigned` or `approvals.override` | `{ decision: Approve\|Reject\|RequestChanges, comment? (≤ 2000), override? }` | **200** `{ request, decision }` | 400; 403 `self-approval`, `forbidden`; 404; 409 `approval-closed`, `already-decided` |
+
+`mine=true` lists requests for the caller's roles; `mine=false` (needs `approvals.override`) lists all. Neither shows
+requests for events the caller organizes. `ApprovalDetail`: `{ request, decisions, event, budget, reservation,
+allocations }`.
+
+Decision rules, checked in this order:
+
+1. **Separation of duties.** The organizer of the event can never decide its request: 403 `self-approval`, also as
+   an admin and also with `override: true`.
+2. A caller who holds neither the required role nor `approvals.override` gets 404.
+3. `override: true` needs `approvals.override` (403) and a comment (400). Without it the caller must hold the
+   required role (403).
+4. Reject and RequestChanges need a comment (400). One decision per approver (409 `already-decided`).
+
+Effects:
+
+- **Approve** counts toward `minApprovals`; when the quorum is reached (or on an override) the request is Approved
+  and the event moves to Approved.
+- **RequestChanges** closes the request and moves the event to ChangesRequested; the organizer can edit and submit
+  again (a new request).
+- **Reject** closes the request, moves the event to Rejected and releases its venue reservation and equipment
+  allocations (reason `approval_rejected`).
+- Each decision writes `approval.decided` (or `approval.overridden`) to the audit log and `approval.decided` to the
+  outbox. The event history row has no `changedBy` (the System actor); the audit row names the approver.
+
+### Reminders
+
+The `ApprovalReminders` job (`Jobs:ApprovalReminders`, every 15 minutes, batch 200) writes an `approval.reminder`
+outbox message for each Pending request that has waited `Approvals:ReminderAfter` (default 24 hours) since it was
+requested or last reminded. Phase 09 delivers them.

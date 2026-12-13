@@ -568,7 +568,13 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | amount | numeric(14,2) | no | | `CK amount >= 0`; `CK amount = round(quantity * unit_cost, 2)` (Q13) |
 | source | varchar(32) | no | `'Manual'` | CK in (`Manual`, `AIProposal`) |
 | proposal_item_id | uuid | yes | | FK → ai_proposal_items RESTRICT. `CK source <> 'AIProposal' OR proposal_item_id IS NOT NULL`. |
-- **IX** `ix_budget_items_budget_id_category (budget_id, category)`, `ix_budget_items_proposal_item_id`. Never deleted (see Q4).
+| source_ref ➕ | varchar(100) | yes | | Phase 08: the suggestion a line was accepted from (`reservation:<id>` or `allocation:<id>`) |
+| removed_at ➕ | timestamptz | yes | | Phase 08: when the line was removed; a removed line no longer counts |
+| removed_by ➕ | uuid | yes | | Phase 08: FK → users RESTRICT. `CK ck_budget_items_removed: (removed_at IS NULL) = (removed_by IS NULL)` |
+- **IX** `ix_budget_items_budget_id_category (budget_id, category)`, `ix_budget_items_proposal_item_id`,
+  `ix_budget_items_removed_by` · **UX** `ux_budget_items_budget_id_source_ref (budget_id, source_ref) WHERE source_ref
+  IS NOT NULL AND removed_at IS NULL` (one live line per suggestion). Never deleted (see Q4): removing a line sets
+  `removed_at`/`removed_by`.
 
 #### 29. `expenses`: Profile M
 | Column | Type | Null | Default | Notes |
@@ -1332,7 +1338,14 @@ CI/CD. They are never run automatically when the app starts in production.
 | 1 | `InitialSchema` | All 52 tables, PKs, FKs (with delete behaviour), unique and partial indexes, B-tree and BRIN indexes, all CHECK constraints (including enum CHECKs and `HOR`), `jsonb`/`tstzrange`/`inet`/`bytea` columns, the Identity schema with renamed tables. | EF-generated from the model |
 | 2 | `ExtensionsExclusionsTriggers` | `CREATE EXTENSION btree_gist`; `ex_venue_reservations_no_overlap`; `ex_venue_blocks_no_overlap`; the GiST index `ix_resource_allocations_equipment_id_during`; `fn_venue_block_reservation_guard` and its 2 triggers; `fn_reject_modification` with the append-only triggers on `audit_logs` and the 7 Q12 tables; `fn_ai_proposals_immutable` and its trigger. Includes a full `Down()`. | Raw SQL (`migrationBuilder.Sql`) |
 
-A generated idempotent script of both migrations is committed at [docs/db/migrations.sql](db/migrations.sql) for reference.
+| 3 | `BudgetItemRemovalAndSource` (Phase 08) | `budget_items.removed_at`, `removed_by` (FK → users, CK both-or-neither, index) and `source_ref` with the filtered unique index `ux_budget_items_budget_id_source_ref`. Includes `Down()`. | EF-generated |
+
+Why migration 3 was needed: Q4 revokes DELETE on `budget_items` from the app role, so an organizer removing a line
+from a Draft budget cannot delete the row; a soft-removal column is the only way to keep the grant and still let a
+line stop counting. `source_ref` lets an accepted suggestion update its own line instead of adding a duplicate, and
+the unique index makes that safe under concurrent accepts. No existing row changes (all three columns are nullable).
+
+A generated idempotent script of every migration is committed at [docs/db/migrations.sql](db/migrations.sql) for reference.
 
 **Not migrations:**
 - `scripts/sql/create-app-role.sql`: run once per Neon branch by a human.
