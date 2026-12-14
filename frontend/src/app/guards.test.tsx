@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { aiRunDetailFixture } from '@/test/ai-fixtures'
 import { pageOf } from '@/test/api-fixtures'
 import { useAuthStore } from '@/stores/auth-store'
 import { meAs, type RoleName } from '@/test/roles'
@@ -54,11 +55,15 @@ describe('route guards', () => {
     expect(await sidebarLabels('Admin')).toEqual(['Overview', 'Venues'])
   })
 
-  it('still shows the placeholder for the AI workflows page', async () => {
+  it('shows the run monitor on the AI workflows page', async () => {
     signInAs('SystemAdministrator')
+    server.use(http.get(`${API}/api/v1/ai/runs`, () => HttpResponse.json(pageOf([aiRunDetailFixture().run]))))
     renderApp('/admin/ai-workflows')
 
-    expect(await screen.findByText(/built in Phase/)).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Harbour Jazz Night' })).toHaveAttribute(
+      'href',
+      '/admin/ai-workflows/run-1',
+    )
   })
 
   it('shows an organizer their organizer navigation', async () => {

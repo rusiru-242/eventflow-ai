@@ -3,6 +3,7 @@ import type { components } from '../src/lib/api/schema.d.ts'
 import { meFor, type RoleName } from '../src/test/role-permissions.ts'
 import { createOrganizerMock, type Reply } from './mock-organizer.ts'
 import { createStaffMock } from './mock-staff.ts'
+import { aiRunDetailFixture } from '../src/test/ai-fixtures.ts'
 
 export const API_BASE_URL = 'http://localhost:5000'
 
@@ -457,6 +458,14 @@ export async function mockApi(page: Page, options: MockOptions) {
           unreadNotifications: unread(),
           recentNotifications: notifications.slice(0, 5),
         })
+      case 'GET /api/v1/ai/runs': {
+        // One finished demo run; the organizer's own events have none, as without an AI service.
+        const eventId = url.searchParams.get('eventId')
+        const run = aiRunDetailFixture('e-ai').run
+        return json(200, paged(!eventId || eventId === run.eventId ? [run] : [], url))
+      }
+      case 'GET /api/v1/ai/runs/run-1':
+        return json(200, aiRunDetailFixture('e-ai'))
       case 'GET /api/v1/notifications':
         return json(
           200,

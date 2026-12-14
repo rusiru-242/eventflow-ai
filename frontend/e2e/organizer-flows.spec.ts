@@ -120,13 +120,13 @@ test.describe('on a phone', () => {
   })
 })
 
-test('an AI planning request is saved, and the proposal page says AI is not enabled', async ({ page }) => {
+test('an AI planning request is saved, and there is no proposal without an AI service', async ({ page }) => {
   const problems = watchProblems(page)
   const api = await signInAsOrganizer(page)
   await createEvent(page, 'Partner Summit')
 
   await openTab(page, 'AI planning')
-  await expect(page.getByText('AI planning is not enabled yet')).toBeVisible()
+  await expect(page.getByText('AI planning is a preview')).toBeVisible()
   await page.getByLabel('Objectives').fill('Bring 200 partners together to launch the new product line.')
   await page.getByLabel('Required venue features').fill('projector, wheelchair-access')
   await page.getByRole('button', { name: 'Add item' }).click()

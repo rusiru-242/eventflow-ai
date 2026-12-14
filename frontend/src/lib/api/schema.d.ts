@@ -284,7 +284,7 @@ export interface paths {
         /** Every saved version of the event's planning request, newest first. */
         get: operations["ListPlanningRequests"];
         put?: never;
-        /** Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). Until Phase 13 aiStatus is not-enabled: no workflow starts and the event status does not change. */
+        /** Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). aiStatus is queued with a workflowId when the AI service is configured, else not-enabled; a newer request cancels the active run. The event status does not change. */
         post: operations["SubmitPlanningRequest"];
         delete?: never;
         options?: never;
@@ -299,7 +299,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A planning workflow and its status. 501 ai-not-enabled until Phase 13. */
+        /** A planning workflow and its status. */
         get: operations["GetAiWorkflow"];
         put?: never;
         post?: never;
@@ -316,7 +316,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The agent steps of a workflow, in order. 501 ai-not-enabled until Phase 13. */
+        /** The agent steps of a workflow, in order. */
         get: operations["ListAiWorkflowSteps"];
         put?: never;
         post?: never;
@@ -371,6 +371,176 @@ export interface paths {
         put?: never;
         /** Runs an approved proposal through the same validated commands as the manual path (needs Idempotency-Key and the approved proposalVersion). 501 ai-not-enabled until Phase 17. */
         post: operations["ExecuteProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI planning runs, newest first: your own events', or all with ai.monitor or proposals.read_any. */
+        get: operations["ListAiRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A run with its progress, steps and proposals. */
+        get: operations["GetAiRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a queued or running run (your own events', or any with ai.monitor). */
+        post: operations["CancelAiRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/runs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queues a failed run again (your own events', or any with ai.monitor). */
+        post: operations["RetryAiRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/context/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service only. What planning needs about an event with an active run; no personal data. */
+        get: operations["GetAiEventContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/context/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service only. Venues free for the window, smallest first, with price estimates. */
+        get: operations["SearchAiVenueContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/context/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service only. Equipment with the quantity available in the window. */
+        get: operations["GetAiEquipmentContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/context/budget-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service only. The active budget rules. */
+        get: operations["GetAiBudgetRuleContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/runs/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Service only. Progress of the current dispatch; 409 run-not-active means stop. */
+        post: operations["ReportAiRunProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Service only. Stores an immutable proposal (schema 1.0) and hands the run to human review. */
+        post: operations["SubmitAiProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2092,10 +2262,114 @@ export interface components {
             /** Format: date-time */
             to: string;
         };
+        AiBudgetRuleContext: {
+            code: string;
+            name: string;
+            ruleType: string;
+            severity: string;
+            parameters: unknown;
+        };
+        AiEquipmentContext: {
+            /** Format: uuid */
+            equipmentId: string;
+            name: string;
+            category: string;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            available: number;
+            dailyRate: string;
+            currency: string;
+        };
+        AiEventContext: {
+            /** Format: uuid */
+            eventId: string;
+            title: string;
+            description?: string | null;
+            category?: string | null;
+            timeZone: string;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            objectives: string;
+            requirements: components["schemas"]["PlanningRequirements"];
+        };
+        AiProgressInput: {
+            /** Format: uuid */
+            dispatchId: string;
+            step: string;
+            /** Format: int32 */
+            percent: number;
+            state: components["schemas"]["AiStepStatus"];
+            error?: string | null;
+            failRun: boolean;
+            model?: string | null;
+            /** Format: int32 */
+            tokensUsed?: number | null;
+        };
+        AiProgressResponse: {
+            /** Format: uuid */
+            runId: string;
+            status: components["schemas"]["AiWorkflowStatus"];
+        };
         /** @enum {string} */
         AiProposalStatus: "Draft" | "Validated" | "Invalid" | "UnderReview" | "Approved" | "Rejected" | "Superseded" | "Executed";
+        AiRunDetail: {
+            run: components["schemas"]["AiRunSummary"];
+            steps: components["schemas"]["AiWorkflowStepResponse"][];
+            proposals: components["schemas"]["ProposalV1"][];
+            canCancel: boolean;
+            canRetry: boolean;
+        };
+        AiRunSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            eventTitle: string;
+            status: components["schemas"]["AiWorkflowStatus"];
+            progressStep?: string | null;
+            /** Format: int32 */
+            progressPercent: number;
+            /** Format: int32 */
+            attemptCount: number;
+            error?: string | null;
+            model?: string | null;
+            correlationId?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            /** Format: uuid */
+            proposalId?: string | null;
+        };
+        AiRunSummaryPagedResponse: {
+            items: components["schemas"]["AiRunSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         /** @enum {string} */
         AiStepStatus: "Pending" | "Running" | "Succeeded" | "Failed" | "Skipped";
+        AiVenueContext: {
+            /** Format: uuid */
+            venueId: string;
+            name: string;
+            city: string;
+            /** Format: int32 */
+            capacity: number;
+            features: string[];
+            priceEstimate: string;
+            currency: string;
+        };
         AiWorkflowResponse: {
             /** Format: uuid */
             id: string;
@@ -2115,7 +2389,7 @@ export interface components {
             proposalId?: string | null;
         };
         /** @enum {string} */
-        AiWorkflowStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "TimedOut" | "Cancelled";
+        AiWorkflowStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "TimedOut" | "Cancelled" | "AwaitingReview";
         AiWorkflowStepResponse: {
             /** Format: uuid */
             id: string;
@@ -3407,6 +3681,29 @@ export interface components {
             code: string;
             severity: components["schemas"]["ValidationSeverity"];
             message: string;
+        };
+        ProposalSubmissionInput: {
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            dispatchId: string;
+            schemaVersion: string;
+            requirements: components["schemas"]["RequirementsSummary"];
+            venueOptions: components["schemas"]["VenueOption"][];
+            resourcePlan: components["schemas"]["ResourcePlanLine"][];
+            costEstimate: components["schemas"]["ProposalCostEstimate"];
+            risks: components["schemas"]["ProposalRisk"][];
+            requiredApprovals: components["schemas"]["RequiredApproval"][];
+            complianceFlags: components["schemas"]["ComplianceFlag"][];
+        };
+        ProposalSubmissionResponse: {
+            /** Format: uuid */
+            proposalId: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            runId: string;
+            runStatus: components["schemas"]["AiWorkflowStatus"];
         };
         ProposalV1: {
             /** Format: uuid */
@@ -5007,6 +5304,346 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAiRuns: {
+        parameters: {
+            query?: {
+                status?: string;
+                eventId?: string;
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunSummaryPagedResponse"];
+                };
+            };
+        };
+    };
+    GetAiRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAiRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RetryAiRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAiEventContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiEventContext"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchAiVenueContext: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                minCapacity?: number;
+                feature?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVenueContext"][];
+                };
+            };
+        };
+    };
+    GetAiEquipmentContext: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiEquipmentContext"][];
+                };
+            };
+        };
+    };
+    GetAiBudgetRuleContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBudgetRuleContext"][];
+                };
+            };
+        };
+    };
+    ReportAiRunProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProgressResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitAiProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalSubmissionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalSubmissionResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

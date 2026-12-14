@@ -1,0 +1,82 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { PageHeader } from '@/components/page-header'
+import { Pager } from '@/components/pager'
+import { EmptyState, ErrorState, LoadingState } from '@/components/states'
+import { StatusBadge } from '@/components/status-badge'
+import { PAGE_SIZE, SelectField } from '@/features/admin/ui'
+import { useAiRuns } from '@/features/ai/api'
+import { stepLabel } from '@/features/ai/labels'
+import type { AiWorkflowStatus } from '@/lib/api/types'
+import { formatDateTime } from '@/lib/dates'
+import { usePageMeta } from '@/lib/seo'
+import { statusLabel } from '@/lib/statuses'
+
+const STATUSES = ['Queued', 'Running', 'AwaitingReview', 'Failed', 'Cancelled'] as const
+const ZONE = 'UTC'
+
+/** /admin/ai-workflows: every AI planning run, newest first. */
+export function AiRunsPage() {
+  usePageMeta({ title: 'AI workflows' })
+  const [status, setStatus] = useState<AiWorkflowStatus | ''>('')
+  const [page, setPage] = useState(1)
+  const runs = useAiRuns({ page, pageSize: PAGE_SIZE, ...(status ? { status } : {}) })
+
+  return (
+    <>
+      <PageHeader title="AI workflows" description="Planning runs, newest first. Times are UTC." />
+      <SelectField
+        label="Status"
+        className="max-w-60"
+        value={status}
+        onChange={(e) => {
+          setStatus(e.target.value as AiWorkflowStatus | '')
+          setPage(1)
+        }}
+      >
+        <option value="">All</option>
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {statusLabel(s)}
+          </option>
+        ))}
+      </SelectField>
+      {runs.isPending ? (
+        <LoadingState label="Loading runs…" />
+      ) : runs.isError ? (
+        <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
+      ) : runs.data.items.length === 0 ? (
+        <EmptyState title="No runs match" />
+      ) : (
+        <>
+          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+            {runs.data.items.map((run) => (
+              <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <Link
+                    to={`/admin/ai-workflows/${run.id}`}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {run.eventTitle}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(run.createdAt, ZONE)} ·{' '}
+                    {run.progressStep ? stepLabel(run.progressStep) : 'Not started'} · {run.progressPercent}%
+                  </span>
+                  {run.error ? <span className="text-xs text-destructive">{run.error}</span> : null}
+                </div>
+                <StatusBadge domain="aiWorkflow" status={run.status} />
+              </li>
+            ))}
+          </ul>
+          <Pager
+            page={page}
+            totalPages={runs.data.totalPages}
+            totalCount={runs.data.totalCount}
+            onPageChange={setPage}
+          />
+        </>
+      )}
+    </>
+  )
+}

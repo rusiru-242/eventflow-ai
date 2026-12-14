@@ -96,7 +96,7 @@ interface OrganizerEvent {
  * The organizer side of the mocked API: events the signed-in organizer creates, their ticket types, venue hold,
  * equipment, budget, approval request and planning requests, kept in memory like the real API would store them.
  * Readiness is computed from that state with the same items and rules as EventReadinessService. AI workflows and
- * proposals answer 501 ai-not-enabled, as the API does until Phase 13.
+ * proposals answer 501 ai-not-enabled, as the API does until Phase 17.
  *
  * `approve(eventId)` plays the approver, venue manager and resource manager (other people in other sessions).
  */
