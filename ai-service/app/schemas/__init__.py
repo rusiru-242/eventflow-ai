@@ -1,1 +1,1 @@
-"""Pydantic request/response schemas."""
+"""Pydantic models for everything that crosses the service boundary."""
