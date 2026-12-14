@@ -33,7 +33,7 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
                 var runId = Guid(p, "runId");
                 var planned = new List<PlannedNotification>(One(ev?.OrganizerId, $"AI proposal ready: {title}",
                     $"The AI planning run for {title} produced a proposal. It is demo output and nothing has been booked.",
-                    ev is null ? null : $"/organizer/events/{ev.Id}/ai", p));
+                    ev is null ? null : $"/organizer/events/{ev.Id}/proposal", p));
                 var approvers = (await UsersWithPermissionAsync(Permissions.Approvals.DecideAssigned, ct))
                     .Union(await UsersWithPermissionAsync(Permissions.Approvals.Override, ct))
                     .Where(id => id != ev?.OrganizerId).ToList();

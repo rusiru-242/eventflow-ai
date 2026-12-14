@@ -65,7 +65,7 @@ public class AiRunTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         // The organizer and the approvers are told.
         await NotificationKit.RunDispatcherAsync(ai.Factory);
         var approver = await ai.Kit.TokenAsync(EventKit.Approver);
-        foreach (var (user, link) in new[] { (organizer, $"/organizer/events/{eventId}/ai"), (approver, $"/admin/ai-workflows/{runId}") })
+        foreach (var (user, link) in new[] { (organizer, $"/organizer/events/{eventId}/proposal"), (approver, $"/admin/ai-workflows/{runId}") })
         {
             var list = await EventKit.JsonAsync(await AuthApi.GetAsync(ai.Client, "/api/v1/notifications?pageSize=50", user));
             list["items"]!.AsArray().Should().Contain(n =>
