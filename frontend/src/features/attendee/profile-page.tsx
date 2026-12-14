@@ -316,7 +316,9 @@ function PreferencesForm({ preferences }: { preferences: NotificationPreferences
             Undo changes
           </Button>
         ) : null}
-        <p className="text-xs text-muted-foreground">Push applies to phones registered by the mobile app; delivery is not switched on yet.</p>
+        <p className="text-xs text-muted-foreground">
+          Push applies to phones registered by the mobile app; delivery is not switched on yet.
+        </p>
       </div>
     </div>
   )
