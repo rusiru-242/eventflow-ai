@@ -15,18 +15,20 @@ Status values: Not started · In progress · In review · Done.
 | 09 | Public Website & Attendee Portal | Done | Outbox dispatcher (SKIP LOCKED, savepoint per message, retry with backoff, dead letters with a Degraded health check, kicked on commit, every instance shares the work), handlers for every Phase 05–08 message, per-recipient e-mail messages, `CleanupProcessedOutbox` retention job; notifications API, preferences (channel × type), SignalR hub `/hubs/notifications` (user groups, query token on the hub path only); attendee dashboard, contact form (honeypot, 3/min), organizer `GET /events/{id}/approvals`, venue city / seats / price on `/events/public`. Web: public home, events (filters in the URL), event details with registration and waitlist, features, about, contact; attendee dashboard, discover, registrations, tickets with on-device QR and `.ics`, notifications, profile with the preferences matrix; live bell. SEO/Open Graph tags, CSP WebSocket origin. Lighthouse accessibility 100 on Home, Events and Event details. One migration (`OutboxIndexes`; see DATABASE_DESIGN.md §8). |
 | 10 | Organizer Portal | Done | Organizer dashboard, event readiness and attendee CSV export endpoints; AI API contract v1 (planning requests stored, everything else 501 until Phases 13–17, [ADR 0004](adr/0004-ai-api-contract-v1.md)); web portal: dashboard, my events, new-event wizard, event workspace (overview, tickets, venue, resources, budget, approvals, attendees, AI planning). Lighthouse accessibility 100 on the dashboard and event details. No migration. |
 | 11 | Admin Dashboard | Done | Staff screens for approvers, venue and resource managers and administrators (overview and system health, users and staff accounts, role matrix, events, venues and reservation calendar, resources, movements and shortages, budgets and rules, approval center and policy builder, audit logs with CSV export, settings, contact messages); admin API for them; shortage notifications; charts lazy-loaded. Lighthouse accessibility 100 on the overview, approval center and reservation calendar. No migration. |
-| 12 | Flutter Mobile Application | In review | Flutter app for attendees, organizers and approvers (tickets offline, QR check-in, approval decisions, live notifications) with Inter and light/dark themes; push device registration API and sender boundary (no delivery yet); readiness times as structured fields; shortage notification for units moved to maintenance. Checked on an Android emulator against a throwaway database ([screenshots](screenshots/phase-12/)); iOS and a physical phone not run. Migration 5. |
-| 13 | AI Planning & Coordination Agent | Not started | |
-| 14 | AI Venue Scheduling Agent | Not started | |
-| 15 | AI Resource Allocation Agent | Not started | |
-| 16 | AI Budget & Compliance Agent | Not started | |
-| 17 | Complete Multi-Agent Workflow Integration | Not started | |
+| 12 | Flutter Mobile Application | Done | Flutter app for attendees, organizers and approvers (tickets offline, QR check-in, approval decisions, live notifications) with Inter and light/dark themes; push device registration API and sender boundary (no delivery yet); readiness times as structured fields; shortage notification for units moved to maintenance. Checked on an Android emulator against a throwaway database ([screenshots](screenshots/phase-12/)); iOS and a physical phone not run. Migration 5. |
+| 13 | AI Service Foundation | In review | |
+| 14 | AI Planning & Coordination Agent | Not started | |
+| 15 | AI Venue Scheduling Agent | Not started | |
+| 16 | AI Resource Allocation Agent | Not started | |
+| 17 | AI Budget & Compliance Agent and multi-agent integration | Not started | |
 | 18 | Testing, Security, Performance & Bug Fixes | Not started | |
 | 19 | Deployment & CI/CD | Not started | |
 | 20 | Final QA, Documentation & Release | Not started | |
 
 ## Known follow-ups
 
+- Mobile checks still to do (Phase 18): run on a physical device, TalkBack, 2.0 text scale on the emulator, and watch
+  a live approval notification arrive.
 - Configure `ForwardedHeaders:KnownProxies` / `KnownNetworks` for the real proxy, or client IPs (rate limits, audit) are the proxy's (Phase 19).
 - HTTPS redirection and HSTS to be enabled when hosting is decided (Phase 19).
 - Re-check typescript-eslint support for TypeScript 7 before upgrading.
