@@ -245,6 +245,9 @@ Then close the PowerShell window.
 .\scripts\db\db-grant.ps1       # always, after every migration
 ```
 
+Migration 5 (`DeviceTokenSessions`, Phase 12) only changes `device_tokens`; run the two commands above (or the wizard)
+before starting a Phase 12 API against an existing database.
+
 Developers who add a migration also regenerate the reference script (a test fails if it is stale):
 
 ```powershell

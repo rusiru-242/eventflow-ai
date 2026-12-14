@@ -14,8 +14,8 @@ Status values: Not started · In progress · In review · Done.
 | 08 | Budget & Approval Management | Done | Money rounding half away from zero (matches PostgreSQL), budgets with lines, suggestions from reservations and allocations, expenses (Idempotency-Key), configurable budget rule engine (`/budget-rules`, Warning/Blocking), approval policies with a condition DSL (`/approval-policies`), submit for approval (holds extended for the review), decisions with quorum, audited overrides and separation of duties, atomic schedule that locks the budget, `ApprovalReminders` job, web API types and hooks. One migration (`BudgetItemRemovalAndSource`: soft-removed lines and suggestion source; see DATABASE_DESIGN.md §8). |
 | 09 | Public Website & Attendee Portal | Done | Outbox dispatcher (SKIP LOCKED, savepoint per message, retry with backoff, dead letters with a Degraded health check, kicked on commit, every instance shares the work), handlers for every Phase 05–08 message, per-recipient e-mail messages, `CleanupProcessedOutbox` retention job; notifications API, preferences (channel × type), SignalR hub `/hubs/notifications` (user groups, query token on the hub path only); attendee dashboard, contact form (honeypot, 3/min), organizer `GET /events/{id}/approvals`, venue city / seats / price on `/events/public`. Web: public home, events (filters in the URL), event details with registration and waitlist, features, about, contact; attendee dashboard, discover, registrations, tickets with on-device QR and `.ics`, notifications, profile with the preferences matrix; live bell. SEO/Open Graph tags, CSP WebSocket origin. Lighthouse accessibility 100 on Home, Events and Event details. One migration (`OutboxIndexes`; see DATABASE_DESIGN.md §8). |
 | 10 | Organizer Portal | Done | Organizer dashboard, event readiness and attendee CSV export endpoints; AI API contract v1 (planning requests stored, everything else 501 until Phases 13–17, [ADR 0004](adr/0004-ai-api-contract-v1.md)); web portal: dashboard, my events, new-event wizard, event workspace (overview, tickets, venue, resources, budget, approvals, attendees, AI planning). Lighthouse accessibility 100 on the dashboard and event details. No migration. |
-| 11 | Admin Dashboard | In review | Staff screens for approvers, venue and resource managers and administrators (overview and system health, users and staff accounts, role matrix, events, venues and reservation calendar, resources, movements and shortages, budgets and rules, approval center and policy builder, audit logs with CSV export, settings, contact messages); admin API for them; shortage notifications; charts lazy-loaded. Lighthouse accessibility 100 on the overview, approval center and reservation calendar. No migration. |
-| 12 | Flutter Mobile Application | Not started | |
+| 11 | Admin Dashboard | Done | Staff screens for approvers, venue and resource managers and administrators (overview and system health, users and staff accounts, role matrix, events, venues and reservation calendar, resources, movements and shortages, budgets and rules, approval center and policy builder, audit logs with CSV export, settings, contact messages); admin API for them; shortage notifications; charts lazy-loaded. Lighthouse accessibility 100 on the overview, approval center and reservation calendar. No migration. |
+| 12 | Flutter Mobile Application | In review | Flutter app for attendees, organizers and approvers (tickets offline, QR check-in, approval decisions, live notifications) with Inter and light/dark themes; push device registration API and sender boundary (no delivery yet); readiness times as structured fields; shortage notification for units moved to maintenance. Checked on an Android emulator against a throwaway database ([screenshots](screenshots/phase-12/)); iOS and a physical phone not run. Migration 5. |
 | 13 | AI Planning & Coordination Agent | Not started | |
 | 14 | AI Venue Scheduling Agent | Not started | |
 | 15 | AI Resource Allocation Agent | Not started | |
@@ -34,12 +34,12 @@ Status values: Not started · In progress · In review · Done.
 - Persist and share ASP.NET data-protection keys across API instances (Phase 19).
 - The web host must send `productionHeaders()` from `frontend/security-headers.ts` as HTTP headers (CSP with `frame-ancestors`, nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy) (Phase 19).
 - Portal pages: done in Phase 09 (`PORTAL_PAGES` in `src/app/route-modules.ts`); unmapped pages stay placeholders.
-- Bundle Inter in the Flutter app (it uses the platform font for now) (Phase 12).
-- Mobile: store the refresh token in secure storage and use the `X-Client: mobile` flow (Phase 12).
+- Inter is bundled in the Flutter app: done in Phase 12.
+- Mobile refresh token in secure storage with `X-Client: mobile`: done in Phase 12.
 - Expired venue and equipment holds: done (`ReleaseExpiredVenueHolds` in Phase 06, `ReleaseExpiredAllocationHolds` in Phase 07).
 - Venue-scoped check-in for VenueManagers: done in Phase 06 (Confirmed reservation at a managed venue).
-- Outbox dispatcher and notifications: done in Phase 09. Push (mobile) notifications are not delivered: the
-  `Push` channel exists in the schema but the preferences API offers only InApp and Email (Phase 12). E-mail waits for a real sender (Phase 19); until then production
+- Outbox dispatcher and notifications: done in Phase 09. Push registration and the sender boundary: done in Phase 12;
+  delivery needs FCM (Phase 19). E-mail waits for a real sender (Phase 19); until then production
   `notification.email` messages retry and then dead-letter (the health check shows Degraded).
 - Purge expired `idempotency_keys` rows: done in Phase 06 (`CleanupIdempotencyKeys` job).
 - `openapi-typescript` declares a TypeScript 5 peer; an npm override points it at TypeScript 6. Re-check on upgrades.
@@ -51,7 +51,7 @@ Status values: Not started · In progress · In review · Done.
 - Allocation cost estimates use the item's current daily rate when read; freeze the rate on the allocation if
   budgets (Phase 08) need the price at booking time (a migration would add the column).
 - Shortage notifications: done in Phase 11 for stock adjustments, Lost movements and unit retirements. Moving units to
-  Maintenance or Damaged does not notify yet.
+  Maintenance or Damaged notifies since Phase 12.
 - Approval reminders read earlier reminders from the outbox: done in Phase 09 (expression index in migration 4,
   and `CleanupProcessedOutbox` keeps processed rows at least 7 days).
 - Organizer view of approval requests: done in Phase 10.
@@ -68,4 +68,7 @@ Status values: Not started · In progress · In review · Done.
 - System health job status is kept in memory per API instance; persist it if a fleet-wide view is needed (Phase 19).
 - `GET /budgets` runs the budget rules and filters in memory; move to stored outcomes if the number of budgets grows (Phase 18).
 - `PUT /settings` has no `If-Match`: concurrent edits of the same key are last-write-wins (both are audited).
-- Readiness details from the API show raw UTC timestamps in the approval and organizer checklists (Phase 18).
+- Readiness times are structured fields shown in the event's time zone: done in Phase 12.
+- Mobile release signing, store listings, app icons and an iOS build are not set up (Phase 19).
+- E-mail confirmation and reset links open the web app; mobile deep links need a hosted domain (Phase 19).
+- There is no API to list sign-in sessions; the app's screen lists push devices and offers "sign out everywhere".
