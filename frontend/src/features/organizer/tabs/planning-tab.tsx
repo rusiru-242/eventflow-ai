@@ -3,14 +3,16 @@ import { Bot, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { phaseLabel } from '@/app/phases'
 import { FormAlert, FormField, TextareaField } from '@/components/form-field'
 import { Section } from '@/components/section'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAiRun, useAiRuns } from '@/features/ai/api'
+import { DemoNotice, ProposalView, RunView } from '@/features/ai/run-view'
 import { applyApiError } from '@/features/auth/form-errors'
+import { usePermission } from '@/features/auth/session'
 import { usePlanningRequests, useSavePlanningRequest } from '@/features/organizer/api'
 import type { TabProps } from '@/features/organizer/event-workspace-page'
 import { planningSchema, toPlanningInput, type PlanningValues } from '@/features/organizer/schemas'
@@ -27,8 +29,8 @@ const FORMATS = [
   ['Online', 'Online'],
 ] as const
 
-/** Says plainly that no agent runs yet (CLAUDE.md rule 7: nothing pretends to work). */
-function NotEnabledNotice() {
+/** Says plainly what saving does before there is a run (CLAUDE.md rule 7: nothing pretends to work). */
+function PreviewNotice() {
   return (
     <div
       role="note"
@@ -36,13 +38,49 @@ function NotEnabledNotice() {
     >
       <Sparkles className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
-        <p className="font-medium">AI planning is not enabled yet</p>
+        <p className="font-medium">AI planning is a preview</p>
         <p>
-          Your planning request is saved with the event, but no agent runs until {phaseLabel(13)}. Nothing is booked or
-          changed for you: when the agents arrive they only propose, and you approve before anything happens.
+          Where the AI service is connected, saving a request starts a run that uses a demo (Fake) model. Otherwise the
+          request is only saved. Either way nothing is booked or changed for you.
         </p>
       </div>
     </div>
+  )
+}
+
+/** The newest run of the event, with its detail while there is one. */
+function useLatestRun(eventId: string, withProposal = false) {
+  const canRead = usePermission('proposals.read_own')
+  const runs = useAiRuns({ eventId, pageSize: withProposal ? 100 : 1 }, canRead)
+  const latest = withProposal ? runs.data?.items.find((run) => run.proposalId) : runs.data?.items[0]
+  const detail = useAiRun(latest?.id)
+  const error = runs.error ?? detail.error
+  return {
+    detail: latest ? detail.data : undefined,
+    error,
+    isPending: canRead && (runs.isPending || (Boolean(latest) && detail.isPending)),
+    refetch: () => {
+      void runs.refetch()
+      if (latest) void detail.refetch()
+    },
+  }
+}
+
+function RunStatus({ event }: Pick<TabProps, 'event'>) {
+  const run = useLatestRun(event.id)
+  if (run.isPending) return <LoadingState label="Loading the planning run…" />
+  if (run.error) return <ErrorState error={run.error} onRetry={run.refetch} />
+  if (!run.detail) return <PreviewNotice />
+  return (
+    <>
+      <DemoNotice />
+      <RunView detail={{ ...run.detail, proposals: [] }} timeZone={event.timeZone} />
+      {run.detail.proposals.length > 0 ? (
+        <Button asChild size="sm" className="self-start">
+          <Link to={`/organizer/events/${event.id}/proposal`}>Read the demo proposal</Link>
+        </Button>
+      ) : null}
+    </>
   )
 }
 
@@ -70,7 +108,7 @@ export function PlanningTab({ event }: TabProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      <NotEnabledNotice />
+      <RunStatus event={event} />
       {requests.isPending ? (
         <LoadingState label="Loading planning requests…" />
       ) : requests.isError ? (
@@ -136,7 +174,9 @@ function PlanningForm({ event, latest }: { event: TabProps['event']; latest: Eve
       const result = await save.mutateAsync({ eventId: event.id, input: toPlanningInput(values, event.timeZone) })
       toast.success(`Planning request saved (version ${String(result.eventRequest.version)}).`, {
         description:
-          result.aiStatus === 'not-enabled' ? 'AI planning is not enabled yet, so no agent runs.' : undefined,
+          result.aiStatus === 'queued'
+            ? 'A planning run is queued.'
+            : 'The AI service is not connected, so no run starts.',
       })
     } catch (error) {
       applyApiError(error, form.setError, [])
@@ -273,33 +313,40 @@ function PlanningForm({ event, latest }: { event: TabProps['event']; latest: Eve
   )
 }
 
-/** /organizer/events/:id/proposal: there is no proposal until the agents run (Phase 13–17); say so. */
+/** /organizer/events/:id/proposal: the newest proposal, read only; an empty state until there is one. */
 export function ProposalTab({ event }: TabProps) {
+  const run = useLatestRun(event.id, true)
+  const proposal = run.detail?.proposals[0]
+
+  if (run.isPending) return <LoadingState label="Loading the proposal…" />
+  if (run.error) return <ErrorState error={run.error} onRetry={run.refetch} />
+  if (proposal) {
+    return (
+      <div className="flex flex-col gap-6">
+        <DemoNotice />
+        <ProposalView proposal={proposal} timeZone={event.timeZone} />
+        <Button asChild variant="outline" size="sm" className="self-start">
+          <Link to={`/organizer/events/${event.id}/planning`}>Back to AI planning</Link>
+        </Button>
+      </div>
+    )
+  }
   return (
-    <div className="flex flex-col gap-6">
-      <NotEnabledNotice />
-      <EmptyState
-        icon={Bot}
-        title="No AI proposal for this event"
-        description={
-          <>
-            When AI planning is enabled, the agents' proposal appears here: ranked venue options, a resource plan, a
-            cost estimate, risks and the approvals it needs. You review it, and only your approval lets the backend
-            carry it out with the same checks as the manual steps.
-          </>
-        }
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to={`/organizer/events/${event.id}/planning`}>Back to AI planning</Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to={`/organizer/events/${event.id}/venues`}>Plan it manually</Link>
-            </Button>
-          </div>
-        }
-        className="rounded-xl border border-dashed"
-      />
-    </div>
+    <EmptyState
+      icon={Bot}
+      title="No AI proposal for this event"
+      description="A finished planning run puts its proposal here, to read. It cannot be approved or carried out yet."
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/organizer/events/${event.id}/planning`}>Back to AI planning</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link to={`/organizer/events/${event.id}/venues`}>Plan it manually</Link>
+          </Button>
+        </div>
+      }
+      className="rounded-xl border border-dashed"
+    />
   )
 }

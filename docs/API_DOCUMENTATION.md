@@ -105,7 +105,9 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `invalid-condition` | 422 | Approval policy condition is not valid DSL (`errors`, e.g. `condition.all[0].field`) |
 | `invalid-state` | 409 | A planning request for an event that is not Draft, ChangesRequested or PlanningFailed |
 | `currency-not-allowed` | 422 | A planning request's budget limit is not in the platform currency |
-| `ai-not-enabled` | 501 | AI workflows and proposals are defined but not built yet (Phases 13–17) |
+| `ai-not-enabled` | 501 | Proposal review and execution are not built yet (Phases 14–17), or no AI service is configured |
+| `invalid-proposal` | 422 | A proposal from the AI service failed validation (`errors`) |
+| `run-not-active` | 409 | A callback for a run or dispatch that is cancelled, finished or replaced |
 
 ## Anonymous endpoints (the complete list)
 
@@ -845,16 +847,34 @@ is audited (`attendees.exported`).
 
 ## AI planning: contract v1
 
-The shapes are frozen ([ADR 0004](adr/0004-ai-api-contract-v1.md)). Only planning requests work today. **AI is not
-enabled until Phase 13.**
+The shapes are frozen ([ADR 0004](adr/0004-ai-api-contract-v1.md)). Planning requests and runs work; proposal review
+and execution arrive in Phases 14–17. The only model today is the Fake one, so proposals are demo output. Lifecycle:
+SYSTEM_ARCHITECTURE.md, AI run lifecycle.
 
-| Method & path | Permission | Body | Success | Errors |
+| Method & path | Permission | Body / query | Success | Errors |
 |---|---|---|---|---|
-| `POST /api/v1/events/{eventId}/planning-requests` | `planning.submit_own` (owner only) | `{ objectives, requirements: { expectedAttendance, preferredWindow?, durationHours?, format, requiredVenueFeatures?, equipmentWishes?, budgetLimit?, currency?, notes? } }` | **201** `{ eventRequest, aiStatus: "not-enabled", workflowId: null }`: a new stored version; no workflow starts and the status does not change | 400; 404; 409 `invalid-state`; 422 `currency-not-allowed` |
+| `POST /api/v1/events/{eventId}/planning-requests` | `planning.submit_own` (owner only) | `{ objectives, requirements: { expectedAttendance, preferredWindow?, durationHours?, format, requiredVenueFeatures?, equipmentWishes?, budgetLimit?, currency?, notes? } }` | **201** `{ eventRequest, aiStatus, workflowId }`: `queued` with the run's id, or `not-enabled` and null when no AI service is configured | 400; 404; 409 `invalid-state`; 422 `currency-not-allowed` |
 | `GET /api/v1/events/{eventId}/planning-requests` | `events.read_own` or `events.read_any` | | **200** every version, newest first | 404 |
-| `GET /api/v1/ai/workflows/{id}`, `.../steps` | `proposals.read_own` or `read_any` | | | **501** `ai-not-enabled` |
+| `GET /api/v1/ai/runs` | `proposals.read_own`, `proposals.read_any` or `ai.monitor` | `status`, `eventId`, paging, `sort` | **200** page of runs (your own events' with `read_own` only) | 400 |
+| `GET /api/v1/ai/runs/{id}` | same | | **200** `{ run, steps, proposals, canCancel, canRetry }` | 404 |
+| `POST /api/v1/ai/runs/{id}/cancel` | `planning.submit_own` or `ai.monitor` | | **200** the run | 404; 409 |
+| `POST /api/v1/ai/runs/{id}/retry` | same | | **200** the run, `Queued` | 404; 409; 501 `ai-not-enabled` |
+| `GET /api/v1/ai/workflows/{id}`, `.../steps` | `proposals.read_own` or `read_any` | | **200** | 404 |
 | `GET /api/v1/proposals/{id}`, `.../validation` | `proposals.read_own` or `read_any` | | | **501** `ai-not-enabled` |
 | `POST /api/v1/proposals/{id}/execute` | `proposals.execute_own` or `execute_any` | `{ proposalVersion }` + `Idempotency-Key` | | **501** `ai-not-enabled` |
+
+### Service endpoints (the AI service only)
+
+These accept only a service token ([ADR 0005](adr/0005-ai-service-authentication.md)); a user token gets 401.
+
+| Method & path | Scope | Notes |
+|---|---|---|
+| `GET /api/v1/ai/context/events/{eventId}` | `ai.read_context` | Only while the event has an active run (else 404); no personal data |
+| `GET /api/v1/ai/context/venues?from&to&minCapacity&feature` | `ai.read_context` | Venues free for the window, with price estimates |
+| `GET /api/v1/ai/context/equipment?from&to` | `ai.read_context` | Quantity available in the window |
+| `GET /api/v1/ai/context/budget-rules` | `ai.read_context` | Active rules |
+| `POST /api/v1/ai/runs/{id}/progress` | `ai.submit_proposal` | `{ dispatchId, step, percent, state, error?, failRun?, model?, tokensUsed? }`; 409 `run-not-active` means stop |
+| `POST /api/v1/ai/proposals` | `ai.submit_proposal` | Proposal schema 1.0; 422 `invalid-proposal`; repeating it returns the stored proposal |
 
 ## Notifications: `/api/v1/notifications` (any signed-in user, own notifications only)
 
@@ -864,6 +884,8 @@ enabled until Phase 13.**
 | `GET /notifications/unread-count` | | **200** `{ unread }` | |
 | `POST /notifications/{id}/read` | | **200** the notification (idempotent: reading it again keeps the first `readAt`) | 404 (missing or another user's) |
 | `POST /notifications/read-all` | | **200** `{ marked, unread }` | |
+
+The type `ai.proposal_ready` tells the organizer and approvers that a planning run produced a proposal.
 
 `link` is app-relative (`/app/tickets`, `/organizer/events/{id}`) or null. `data` holds ids from the outbox payload
 (`eventId`, `registrationId`, …), never e-mail addresses. Notifications are written by the outbox dispatcher

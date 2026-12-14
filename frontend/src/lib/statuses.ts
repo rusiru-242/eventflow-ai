@@ -37,7 +37,7 @@ export const STATUS_TONES = {
     Released: 'neutral',
     Cancelled: 'neutral',
   },
-  /** ai_workflow_runs.status */
+  /** ai_workflows.status */
   aiWorkflow: {
     Queued: 'neutral',
     Running: 'ai',
@@ -45,6 +45,7 @@ export const STATUS_TONES = {
     Failed: 'danger',
     TimedOut: 'danger',
     Cancelled: 'neutral',
+    AwaitingReview: 'warning',
   },
   /** ai_workflow_steps.status */
   aiStep: {

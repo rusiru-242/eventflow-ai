@@ -391,7 +391,7 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - **Atomic scheduling.** Approved → Scheduled re-checks every precondition inside the transaction that locks the
   budget and changes the status, so a hold released or a rule changed in between cannot slip through; if any write
   fails nothing is committed.
-- **AI boundary.** Policies already carry `appliesTo: Proposal` for Phase 13, but nothing an agent produces can
+- **AI boundary.** Policies already carry `appliesTo: Proposal` for Phase 17, but nothing an agent produces can
   approve or schedule an event: those steps run only through these endpoints with a human decision.
 
 ## 16. Notifications, live updates and the public site
@@ -424,8 +424,8 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - The attendee export omits e-mail addresses unless the caller has `attendees.read_any`, neutralizes spreadsheet
   formulas, is rate limited per IP and audited. The limiter runs before authentication, so it cannot count per user.
 - Readiness and the dashboard only report; every command checks again inside its transaction.
-- AI endpoints other than planning requests answer 501. Authorization runs first, so 401 and 403 behave as they
-  will once the agents exist. No agent can change data.
+- Proposal review and execution (`/proposals/*`) answer 501. Authorization runs first, so 401 and 403 behave as they
+  will once they exist. No agent can change data (§19).
 - Notification preferences list and accept only the types that apply to the caller's permissions.
 
 ## 18. Staff administration
@@ -441,4 +441,22 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - **System health and overview** return counts, job names, timings and the app version: no configuration values,
   connection strings, host names or message contents. Each overview section needs its own permission.
 - **The web app hides** pages and actions a role cannot use; the API checks every request regardless.
+
+## 19. AI service
+
+- **Identity** ([ADR 0005](adr/0005-ai-service-authentication.md)): a machine identity with two scopes,
+  short-lived tokens, a secret of its own. It cannot approve, execute or call any human endpoint, and user tokens do
+  not work on service endpoints.
+- **No database access.** The service reads only `/ai/context` and writes only progress and proposals. Event context is
+  served only while the event has an active run.
+- **Prompt injection.** Text typed by users (objectives, notes) is treated as data: it is delimited in the prompt, the
+  model has no tools, and its output must parse into a fixed schema. Ids, availability and prices are taken from the
+  API's context, not from the model, and the API validates a proposal again before storing it. A successful injection
+  can at worst produce misleading wording in a proposal that a person reads; nothing executes it.
+- **Minimal data to the model provider.** Context holds no names or e-mail addresses, and e-mail addresses and phone
+  numbers in free text are redacted by the API. Only the Fake model exists in use today; no data leaves the system.
+  Before a real provider is enabled (Phase 14), decide what its data-retention terms allow.
+- **Logs** hold run ids, steps, timings and sanitised errors: no tokens, keys, prompts or model output.
+- **Exposure:** `/health/live` and `/health/ready` are open and say nothing about the inside. The service is meant for
+  an internal network only.
 

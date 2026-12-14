@@ -606,7 +606,12 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 |---|---|---|---|---|
 | event_id | uuid | no | | FK → events RESTRICT |
 | event_request_id | uuid | no | | FK → event_requests RESTRICT |
-| status | varchar(32) | no | `'Queued'` | CK in (`Queued`, `Running`, `Succeeded`, `Failed`, `TimedOut`, `Cancelled`) |
+| status | varchar(32) | no | `'Queued'` | CK in (`Queued`, `Running`, `Succeeded`, `Failed`, `TimedOut`, `Cancelled`, `AwaitingReview`) |
+| progress_step ➕ | varchar(64) | yes | | Last step the AI service reported |
+| progress_percent ➕ | integer | no | 0 | `CK BETWEEN 0 AND 100` |
+| attempt_count ➕ | integer | no | 0 | Dispatch attempts; `CK >= 0` |
+| dispatch_id ➕ | uuid | yes | | Current dispatch (the outbox message id); callbacks for another are refused |
+| correlation_id ➕ | varchar(64) | yes | | Request id shared by both services' logs |
 | started_at | timestamptz | yes | | |
 | finished_at | timestamptz | yes | | `CK finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)` |
 | error | text | yes | | Sanitised message only; never prompts or secrets |
@@ -1073,6 +1078,7 @@ Because the row lock is held until commit, two allocations for the same item can
   or isn't approved. CLAUDE.md rule 6 applies: AI only proposes, and execution needs the backend checks plus human approval.
 
 ### 5.5 AI callbacks
+Every callback names its dispatch and is applied under the event and run locks; a stale one is refused.
 `ux_ai_workflow_steps_workflow_id_step_key` makes callbacks idempotent: `INSERT … ON CONFLICT (workflow_id, step_key) DO NOTHING`,
 then a conditional status update. `ux_ai_workflows_one_active_per_event` prevents concurrent planning runs for one event.
 
@@ -1389,6 +1395,16 @@ Notes:
   `TRUNCATE`. Instead the migrations are applied once to a template database, and every test collection gets its
   own `CREATE DATABASE … TEMPLATE …` copy.
 - Later phases add migrations only for their own changes (e.g. new enum values change a CHECK).
+
+---
+
+| # | Migration | Contents | Kind |
+|---|---|---|---|
+| 6 | `AiRunLifecycle` (Phase 13) | `ai_workflows`: `progress_step`, `progress_percent`, `attempt_count`, `dispatch_id`, `correlation_id` with two CHECKs; `AwaitingReview` joins the status CHECK. Includes `Down()` (fails while a row is `AwaitingReview`). | EF-generated |
+
+Why migration 6 was needed: a run has to record how far it got, how often it was sent and which dispatch may still
+report on it, and a finished run that waits for a person is not `Succeeded`. No table is added (still 52) and no
+existing row changes. The indexes on active runs still cover only `Queued` and `Running`.
 
 ---
 

@@ -24,6 +24,7 @@ public static class OutboxTypes
     public const string ApprovalReminder = "approval.reminder";
     public const string EventScheduled = "event.scheduled";
     public const string ResourceShortageDetected = "resource.shortage_detected";
+    public const string AiProposalReady = "ai.proposal_ready";
 }
 
 internal static class Outbox
@@ -31,12 +32,12 @@ internal static class Outbox
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Adds a message to the context; it is saved in the caller's transaction (no ticket codes or secrets).</summary>
-    public static void Add(EventFlowDbContext db, string type, object payload, DateTime utcNow) =>
+    public static OutboxMessage Add(EventFlowDbContext db, string type, object payload, DateTime utcNow) =>
         db.OutboxMessages.Add(new OutboxMessage
         {
             Type = type,
             Payload = JsonSerializer.Serialize(payload, Json),
             OccurredAt = utcNow,
             NextAttemptAt = utcNow,
-        });
+        }).Entity;
 }

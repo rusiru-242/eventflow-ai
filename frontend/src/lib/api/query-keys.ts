@@ -138,6 +138,11 @@ export const queryKeys = {
     planningRequests: (id: string) => ['events', 'planning-requests', id] as const,
   },
   organizerDashboard: ['organizer', 'dashboard'] as const,
+  aiRuns: {
+    all: ['ai-runs'] as const,
+    list: (params: Record<string, unknown>) => ['ai-runs', 'list', params] as const,
+    detail: (id: string) => ['ai-runs', 'detail', id] as const,
+  },
   publicEvents: {
     all: ['public-events'] as const,
     list: (params: PublicEventsParams = {}) => ['public-events', 'list', params] as const,

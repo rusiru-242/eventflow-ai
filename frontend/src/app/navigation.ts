@@ -234,10 +234,10 @@ const adminPages: PortalPage[] = [
     title: 'AI workflows',
     description: 'Monitor agent runs, steps and tool calls.',
     permissions: ['ai.monitor'],
-    phase: 11,
-    aiPhase: 17,
+    phase: 13,
     nav: { label: 'AI workflows', icon: Bot },
   },
+  { path: 'ai-workflows/:id', title: 'AI run', permissions: ['ai.monitor', 'proposals.read_any'], phase: 13 },
   {
     path: 'audit-logs',
     title: 'Audit logs',

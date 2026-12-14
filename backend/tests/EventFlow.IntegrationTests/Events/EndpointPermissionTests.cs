@@ -22,6 +22,10 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
     /// <summary>Any signed-in user (the fallback policy): the endpoint only touches the caller's own data.</summary>
     private const string Authenticated = "authenticated";
 
+    /// <summary>Only the AI service's token: every user, whatever the role, is unauthenticated there.</summary>
+    private const string ReadContext = "service:ai.read_context";
+    private const string SubmitProposal = "service:ai.submit_proposal";
+
     private static readonly Dictionary<string, string> DemoUserByRole = new(StringComparer.Ordinal)
     {
         ["Attendee"] = EventKit.Attendee,
@@ -170,6 +174,18 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "proposals/{id:guid}/validation", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("POST", "proposals/{id:guid}/execute", [Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny]),
 
+        // Phase 13: AI runs for people, and the AI service's own endpoints.
+        ("GET", "ai/runs/", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny, Permissions.Ai.Monitor]),
+        ("GET", "ai/runs/{id:guid}", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny, Permissions.Ai.Monitor]),
+        ("POST", "ai/runs/{id:guid}/cancel", [Permissions.Planning.SubmitOwn, Permissions.Ai.Monitor]),
+        ("POST", "ai/runs/{id:guid}/retry", [Permissions.Planning.SubmitOwn, Permissions.Ai.Monitor]),
+        ("GET", "ai/context/events/{eventId:guid}", [ReadContext]),
+        ("GET", "ai/context/venues", [ReadContext]),
+        ("GET", "ai/context/equipment", [ReadContext]),
+        ("GET", "ai/context/budget-rules", [ReadContext]),
+        ("POST", "ai/runs/{id:guid}/progress/", [SubmitProposal]),
+        ("POST", "ai/proposals/", [SubmitProposal]),
+
         // Phase 12: push registrations of the signed-in user.
         ("GET", "me/devices", [Authenticated]),
         ("POST", "me/devices", [Authenticated]),
@@ -269,6 +285,12 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         }
 
         var response = await fixture.Client().SendAsync(request);
+
+        if (permissions.Any(p => p.StartsWith("service:", StringComparison.Ordinal)))
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"a user token must not work on {method} {route}");
+            return;
+        }
 
         var allowed = permissions.Contains(Anonymous) || permissions.Contains(Authenticated)
                       || permissions.Any(p => DesignMatrix.Read().Single(c => c.Role == role && c.Permission == p).Granted);

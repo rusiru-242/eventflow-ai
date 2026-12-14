@@ -116,6 +116,8 @@ const AXE_PAGES: { name: string; path: string; ready: string }[] = [
   { name: 'approval detail', path: '/admin/approvals/apr-1', ready: 'Readiness' },
   { name: 'reservation calendar', path: '/admin/venues/reservations', ready: 'Bookings in this view' },
   { name: 'audit logs', path: '/admin/audit-logs', ready: 'No entries match' },
+  { name: 'AI workflows', path: '/admin/ai-workflows', ready: 'Harbour Jazz Night' },
+  { name: 'AI run', path: '/admin/ai-workflows/run-1', ready: 'Planning run' },
 ]
 
 for (const theme of ['light', 'dark'] as const) {

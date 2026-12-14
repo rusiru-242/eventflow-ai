@@ -104,7 +104,7 @@ user, in the same transaction.
 Solid arrows are available through the API. `POST /api/v1/events/{id}/transitions` runs the Draft/Scheduled/
 Published ones (Phase 05); the approval path (Phase 08) has its own endpoints: `submit-for-approval`, decisions on
 `/approvals/{id}/decisions` and `schedule`. `/transitions` answers 409 `transition-not-available` for those, with
-`use` naming the endpoint. Dashed statuses are reached only through later phases (the planning agent, Phase 13).
+`use` naming the endpoint. Dashed statuses are reached only through later phases (the planning agent, a later phase).
 
 ```mermaid
 stateDiagram-v2
@@ -121,7 +121,7 @@ stateDiagram-v2
     Published --> Cancelled : organizer / admin (cascade)
     Published --> Completed : organizer / admin / system (guard ended)
 
-    Draft --> Submitted : later (Phase 13)
+    Draft --> Submitted : later (Phase 14+)
     Submitted --> Planning : later, system
     Planning --> ProposalReady : later, system
     Planning --> PlanningFailed : later, system
@@ -145,7 +145,7 @@ transition, is the source of truth: `backend/src/EventFlow.Domain/Events/EventSt
 
 | From | To | Triggered by | API |
 |---|---|---|---|
-| Draft | Submitted | organizer, admin | no (planning, Phase 13) |
+| Draft | Submitted | organizer, admin | no (planning, a later phase) |
 | Draft | Cancelled | organizer, admin | `/transitions` |
 | Draft | UnderReview | organizer, admin | `submit-for-approval` (Phase 08) |
 | Submitted | Planning | system | no |
@@ -339,6 +339,47 @@ against both, including cases where the exact peak is well below the conservativ
 is checked first); they appear when capacity drops afterwards (stock adjustment, damage, loss, a retired unit). A
 stock reduction returns them as warnings, and `GET /resources/shortages` lists them with the allocations involved.
 
+## AI run lifecycle
+
+The API is the only caller of the AI service and the only thing the service can call. Without `AiService:BaseUrl` and
+`AiService:SharedSecret` the feature is off: planning requests are stored and nothing is dispatched.
+
+```mermaid
+sequenceDiagram
+    actor O as Organizer
+    participant API
+    participant DB as PostgreSQL
+    participant AI as AI service
+    O->>API: POST /events/{id}/planning-requests
+    API->>DB: one transaction: request, run (Queued), outbox ai.run_requested, audit
+    API-->>O: 201 aiStatus "queued", workflowId
+    API->>AI: POST /v1/runs (service token, Idempotency-Key = dispatch id)
+    AI-->>API: 202 accepted
+    API->>DB: run Running
+    AI->>API: GET /ai/context/... (event, venues, equipment, budget rules)
+    AI->>API: POST /ai/runs/{id}/progress (each step)
+    AI->>API: POST /ai/proposals
+    API->>DB: one transaction: proposal, run AwaitingReview, outbox ai.proposal_ready
+    API-->>O: live notification (also to approvers)
+```
+
+- **States:** `Queued` → `Running` → `AwaitingReview`; `Queued` or `Running` → `Failed` or `Cancelled`; `Failed` →
+  `Queued` (retry). `Succeeded` and `TimedOut` exist in the schema and are not reached yet.
+- **Dispatch** (`AiRunDispatcher` job, woken when the transaction commits): messages are leased, then sent outside any
+  transaction. A failed call is retried with exponential backoff (10 s doubling, at most 5 minutes); after 5 attempts
+  the run is `Failed` with a sanitised reason and can be retried. After 3 failures in a row nothing is sent for 1 minute
+  (circuit breaker, per instance). A running run that reports nothing for 15 minutes is failed.
+- **Idempotency:** each dispatch has its own id. The service accepts it once; callbacks carry it, and a callback for an
+  older or cancelled dispatch gets 409 `run-not-active`, which makes the service stop. Submitting the same proposal
+  again returns the stored one.
+- **One active run per event:** saving a newer planning request cancels the active run and queues another. A new
+  proposal supersedes older Draft proposals of the event.
+- **The event status does not change.** A run only produces a proposal to read; moving the event to `Planning` would
+  block the manual path while nothing can execute a proposal yet.
+- **In the service** the graph is: collect context → plan (model) → check venue → check resources → check budget →
+  assemble proposal. Only `plan` uses a model; ids, availability and prices come from the API's context. Each run has
+  a time limit, a step budget and a model-call budget.
+
 ## Background jobs
 
 Recurring work runs inside the API process as hosted services (`RecurringJobService<TJob>`), not in a separate
@@ -351,6 +392,7 @@ worker:
 | `CleanupIdempotencyKeys` | 1 hour | Deletes `idempotency_keys` rows past their 24-hour expiry |
 | `OutboxDispatcher` | 30 seconds (a fallback poll: it is woken as soon as outbox rows commit) | Delivers outbox messages: in-app notifications, then e-mail (see Outbox dispatcher) |
 | `CleanupProcessedOutbox` | 1 hour | Deletes processed outbox rows older than `Notifications:OutboxRetention` (30 days, at least 7) |
+| `AiRunDispatcher` | 30 seconds (also woken on commit) | Sends queued AI runs and fails stalled ones (see AI run lifecycle) |
 | `ApprovalReminders` | 15 minutes | Writes an `approval.reminder` outbox message for each Pending approval request waiting longer than `Approvals:ReminderAfter` (24 h) since it was requested or last reminded |
 
 - **One runner at a time**: each run takes `pg_try_advisory_xact_lock` on a key derived from the job name (first 8
@@ -361,7 +403,7 @@ worker:
 - **Failure**: an exception is logged and the next tick runs again; the hosted service never stops the API.
 - **Configuration**: `Jobs:<Name>:Enabled`, `Interval`, `InitialDelay` (default 15 s), `BatchSize`,
   `MaxBatchesPerRun`, validated at start-up. `appsettings.json` enables every job; `appsettings.Development.json`
-  disables them all except `OutboxDispatcher`, which polls every 10 minutes there and otherwise runs only when woken
+  disables them all except `OutboxDispatcher` and `AiRunDispatcher`, which poll every 10 minutes there and otherwise run only when woken
 (a local API would otherwise keep the Neon dev database awake), and an environment variable such
   as `Jobs__ReleaseExpiredVenueHolds__Enabled=true` turns one on. At start-up the API logs
   `Recurring jobs enabled: <names>` (or `none`). Integration tests disable the jobs and run them explicitly.

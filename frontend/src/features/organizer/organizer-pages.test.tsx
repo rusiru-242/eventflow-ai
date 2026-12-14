@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { OrganizerDashboard, Readiness } from '@/lib/api/types'
 import { useAuthStore } from '@/stores/auth-store'
 import { eventFixture, pageOf, ticketTypeFixture } from '@/test/api-fixtures'
+import { aiRunDetailFixture } from '@/test/ai-fixtures'
 import { API, server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 import { meAs } from '@/test/roles'
@@ -62,6 +63,7 @@ function readinessFixture(overrides: Partial<Readiness> = {}): Readiness {
 
 function workspace(readiness: Readiness = readinessFixture(), event = eventFixture()) {
   server.use(
+    http.get(`${API}/api/v1/ai/runs`, () => HttpResponse.json(pageOf([]))),
     http.get(`${API}/api/v1/events/e1`, () => HttpResponse.json(event)),
     http.get(`${API}/api/v1/events/e1/readiness`, () => HttpResponse.json(readiness)),
     http.get(`${API}/api/v1/events/e1/history`, () =>
@@ -385,7 +387,7 @@ describe('event workspace', () => {
 })
 
 describe('AI planning', () => {
-  it('says plainly that AI is not enabled and saves a real planning request', async () => {
+  it('says what saving does before there is a run, and saves a real planning request', async () => {
     signIn()
     workspace()
     let body: unknown
@@ -414,7 +416,7 @@ describe('AI planning', () => {
     )
     renderApp('/organizer/events/e1/planning')
 
-    expect(await screen.findByText('AI planning is not enabled yet')).toBeInTheDocument()
+    expect(await screen.findByText('AI planning is a preview')).toBeInTheDocument()
     await userEvent.type(await screen.findByLabelText('Objectives'), 'Launch the product to 200 partners.')
     await userEvent.clear(screen.getByLabelText('Expected attendance'))
     await userEvent.type(screen.getByLabelText('Expected attendance'), '200')
@@ -440,7 +442,7 @@ describe('AI planning', () => {
     })
   })
 
-  it('shows the proposal page as not enabled, without any made-up proposal', async () => {
+  it('shows an empty proposal page without any made-up proposal', async () => {
     signIn()
     workspace()
     renderApp('/organizer/events/e1/proposal')
@@ -452,5 +454,65 @@ describe('AI planning', () => {
     expect(
       within(screen.getByRole('navigation', { name: 'Event sections' })).getByRole('link', { name: 'AI planning' }),
     ).toBeInTheDocument()
+  })
+
+  function withRun(detail = aiRunDetailFixture()) {
+    server.use(
+      http.get(`${API}/api/v1/events/e1/planning-requests`, () => HttpResponse.json([])),
+      http.get(`${API}/api/v1/ai/runs`, () => HttpResponse.json(pageOf([detail.run]))),
+      http.get(`${API}/api/v1/ai/runs/run-1`, () => HttpResponse.json(detail)),
+    )
+  }
+
+  it('shows the latest run, labelled as demo output, with a link to its proposal', async () => {
+    signIn()
+    workspace()
+    withRun()
+    renderApp('/organizer/events/e1/planning')
+
+    expect(await screen.findByText('Demo output: no real AI model is used yet')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Run progress' })).toHaveAttribute('value', '100')
+    expect(screen.getByRole('link', { name: 'Read the demo proposal' })).toHaveAttribute(
+      'href',
+      '/organizer/events/e1/proposal',
+    )
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('retries a failed run', async () => {
+    signIn()
+    workspace()
+    withRun(
+      aiRunDetailFixture('e1', {
+        status: 'Failed',
+        progressPercent: 0,
+        error: 'The AI service could not be reached.',
+        proposalId: null,
+      }),
+    )
+    let retried = false
+    server.use(
+      http.post(`${API}/api/v1/ai/runs/run-1/retry`, () => {
+        retried = true
+        return HttpResponse.json(aiRunDetailFixture('e1', { status: 'Queued', proposalId: null }).run)
+      }),
+    )
+    renderApp('/organizer/events/e1/planning')
+
+    expect(await screen.findByText('The AI service could not be reached.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Run queued again.')).toBeInTheDocument()
+    expect(retried).toBe(true)
+  })
+
+  it('shows a proposal read only', async () => {
+    signIn()
+    workspace()
+    withRun()
+    renderApp('/organizer/events/e1/proposal')
+
+    expect(await screen.findByText('Demo summary for 200 guests.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Proposal, version 1 (demo)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /approve|execute/i })).not.toBeInTheDocument()
   })
 })

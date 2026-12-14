@@ -110,8 +110,6 @@ public class AiContractTests(AuthFixture fixture) : IClassFixture<AuthFixture>
     }
 
     [Theory]
-    [InlineData("GET", "ai/workflows/{0}")]
-    [InlineData("GET", "ai/workflows/{0}/steps")]
     [InlineData("GET", "proposals/{0}")]
     [InlineData("GET", "proposals/{0}/validation")]
     public async Task The_other_ai_endpoints_answer_501_ai_not_enabled(string method, string route)

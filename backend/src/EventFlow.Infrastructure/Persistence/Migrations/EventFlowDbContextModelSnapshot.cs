@@ -581,6 +581,16 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("correlation_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
@@ -589,6 +599,10 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DispatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dispatch_id");
 
                     b.Property<string>("Error")
                         .HasColumnType("text")
@@ -610,6 +624,16 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("model");
+
+                    b.Property<int>("ProgressPercent")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("progress_percent");
+
+                    b.Property<string>("ProgressStep")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("progress_step");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -669,9 +693,13 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ai_workflows", null, t =>
                         {
+                            t.HasCheckConstraint("ck_ai_workflows_attempt_count", "attempt_count >= 0");
+
                             t.HasCheckConstraint("ck_ai_workflows_finished", "finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)");
 
-                            t.HasCheckConstraint("ck_ai_workflows_status_enum", "status IN ('Queued', 'Running', 'Succeeded', 'Failed', 'TimedOut', 'Cancelled')");
+                            t.HasCheckConstraint("ck_ai_workflows_progress_percent", "progress_percent BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_ai_workflows_status_enum", "status IN ('Queued', 'Running', 'Succeeded', 'Failed', 'TimedOut', 'Cancelled', 'AwaitingReview')");
 
                             t.HasCheckConstraint("ck_ai_workflows_tokens_used", "tokens_used >= 0");
                         });

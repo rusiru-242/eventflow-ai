@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using EventFlow.Infrastructure.Ai;
 using EventFlow.Infrastructure.Jobs;
 using EventFlow.Infrastructure.Notifications;
 using FluentAssertions;
@@ -15,12 +16,15 @@ public class JobConfigurationTests
         JsonNode.Parse(File.ReadAllText(RepoPaths.File("backend", "src", "EventFlow.Api", file)))?["Jobs"];
 
     [Fact]
-    public void Every_job_except_the_outbox_dispatcher_is_disabled_in_Development()
+    public void Every_job_except_the_outbox_dispatchers_is_disabled_in_Development()
     {
         var jobs = Jobs("appsettings.Development.json");
         jobs?[OutboxDispatcherJob.JobName]?["Enabled"]?.GetValue<bool>().Should()
             .BeTrue("notifications are delivered locally; the dispatcher is kick-driven, so it rarely touches the database");
-        foreach (var name in JobsDependencyInjection.JobNames.Where(n => n != OutboxDispatcherJob.JobName))
+        jobs?[AiRunDispatcherJob.JobName]?["Enabled"]?.GetValue<bool>().Should()
+            .BeTrue("AI runs are dispatched from the outbox too, also kick-driven");
+        string[] dispatchers = [OutboxDispatcherJob.JobName, AiRunDispatcherJob.JobName];
+        foreach (var name in JobsDependencyInjection.JobNames.Where(n => !dispatchers.Contains(n)))
         {
             jobs?[name]?["Enabled"]?.GetValue<bool>().Should().Be(false, $"{name} must be disabled in Development");
             jobs?[name]?["Enabled"].Should().NotBeNull($"appsettings.Development.json must list {name}");

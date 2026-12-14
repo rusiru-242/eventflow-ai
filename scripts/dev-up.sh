@@ -10,7 +10,7 @@ if [[ "${1:-}" != "--native" ]]; then
   docker compose up --build -d
   echo
   echo "API:        http://localhost:5000  (swagger: /swagger, health: /health)"
-  echo "AI service: http://localhost:8000/health"
+  echo "AI service: http://localhost:8000/health/ready"
   echo "Web:        cd frontend && npm run dev   -> http://localhost:5173"
   echo "Stop:       docker compose down"
   exit 0

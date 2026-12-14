@@ -145,13 +145,18 @@ export type Readiness = Schemas['ReadinessResponse']
 export type ReadinessItem = Schemas['ReadinessItem']
 export type ReadinessAction = Schemas['ReadinessAction']
 
-// AI API contract v1 (ADR 0004; everything but planning requests answers 501 until Phase 13)
+// AI API contract v1 (ADR 0004; proposal review and execution answer 501 until Phase 17)
 export type EventFormat = Schemas['EventFormat']
 export type PlanningRequestInput = Schemas['PlanningRequestInput']
 export type PlanningRequirementsInput = Schemas['PlanningRequirementsInput']
 export type PlanningRequestResult = Schemas['PlanningRequestResult']
 export type EventRequest = Schemas['EventRequestResponse']
 export type ProposalV1 = Schemas['ProposalV1']
+// AI runs (Phase 13)
+export type AiRunSummary = Schemas['AiRunSummary']
+export type AiRunDetail = Schemas['AiRunDetail']
+export type AiRunPage = Schemas['AiRunSummaryPagedResponse']
+export type AiWorkflowStatus = Schemas['AiWorkflowStatus']
 
 /** Query parameters shared by every paged list. */
 export interface PageParams {

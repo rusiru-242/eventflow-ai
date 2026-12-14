@@ -2524,3 +2524,77 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows DROP CONSTRAINT ck_ai_workflows_status_enum;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD attempt_count integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD correlation_id character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD dispatch_id uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD progress_percent integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD progress_step character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD CONSTRAINT ck_ai_workflows_attempt_count CHECK (attempt_count >= 0);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD CONSTRAINT ck_ai_workflows_progress_percent CHECK (progress_percent BETWEEN 0 AND 100);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    ALTER TABLE ai_workflows ADD CONSTRAINT ck_ai_workflows_status_enum CHECK (status IN ('Queued', 'Running', 'Succeeded', 'Failed', 'TimedOut', 'Cancelled', 'AwaitingReview'));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261214075647_AiRunLifecycle') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261214075647_AiRunLifecycle', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

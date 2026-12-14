@@ -11,7 +11,7 @@ namespace EventFlow.Infrastructure.Common;
 /// fallback poll. Several kicks while it is busy collapse into one wake-up. It only reaches the dispatcher of this API
 /// instance; messages written by another instance are picked up by that instance's kick or by the poll.
 /// </summary>
-public sealed class OutboxSignal : IJobTrigger, IDisposable
+public class OutboxSignal : IJobTrigger, IDisposable
 {
     private readonly SemaphoreSlim signal = new(0, 1);
     private long kicks;
@@ -34,16 +34,31 @@ public sealed class OutboxSignal : IJobTrigger, IDisposable
     public async Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
         await signal.WaitAsync(timeout, cancellationToken);
 
-    public void Dispose() => signal.Dispose();
+    public void Dispose()
+    {
+        signal.Dispose();
+        GC.SuppressFinalize(this);
+    }
 }
+
+/// <summary>Outbox types that are work for another dispatcher, not notifications.</summary>
+public static class AiMessageTypes
+{
+    /// <summary>Send one AI run to the AI service (delivered by the AI run dispatcher).</summary>
+    public const string RunRequested = "ai.run_requested";
+}
+
+/// <summary>The kick of the AI run dispatcher: the same mechanism, woken only by <c>ai.run_requested</c> messages.</summary>
+public sealed class AiDispatchSignal : OutboxSignal;
 
 /// <summary>
 /// Kicks the dispatcher after outbox rows are committed: on <c>SaveChanges</c> outside a transaction, or when the
 /// explicit transaction that saved them commits. A rolled-back transaction sends no kick. Scoped (one per DbContext).
 /// </summary>
-public sealed class OutboxKickInterceptor(OutboxSignal signal) : SaveChangesInterceptor, IDbTransactionInterceptor
+public sealed class OutboxKickInterceptor(OutboxSignal signal, AiDispatchSignal aiSignal) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     private bool pending;
+    private bool aiPending;
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -79,20 +94,31 @@ public sealed class OutboxKickInterceptor(OutboxSignal signal) : SaveChangesInte
         return Task.CompletedTask;
     }
 
-    public void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) => pending = false;
+    public void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) => pending = aiPending = false;
 
     public Task TransactionRolledBackAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
     {
-        pending = false;
+        pending = aiPending = false;
         return Task.CompletedTask;
     }
 
     private void Track(DbContext? context)
     {
-        if (context is not null &&
-            context.ChangeTracker.Entries<OutboxMessage>().Any(e => e.State == EntityState.Added))
+        if (context is null)
         {
-            pending = true;
+            return;
+        }
+
+        foreach (var entry in context.ChangeTracker.Entries<OutboxMessage>().Where(e => e.State == EntityState.Added))
+        {
+            if (entry.Entity.Type == AiMessageTypes.RunRequested)
+            {
+                aiPending = true;
+            }
+            else
+            {
+                pending = true;
+            }
         }
     }
 
@@ -110,6 +136,12 @@ public sealed class OutboxKickInterceptor(OutboxSignal signal) : SaveChangesInte
         {
             pending = false;
             signal.Kick();
+        }
+
+        if (aiPending)
+        {
+            aiPending = false;
+            aiSignal.Kick();
         }
     }
 }

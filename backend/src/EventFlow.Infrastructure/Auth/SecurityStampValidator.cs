@@ -14,7 +14,10 @@ namespace EventFlow.Infrastructure.Auth;
 public sealed class SecurityStampValidator(
     IMemoryCache cache, IServiceScopeFactory scopeFactory, IOptions<JwtOptions> options, TimeProvider timeProvider)
 {
-    private sealed record Entry(string? StampHash);
+    /// <summary>Extra time a stale entry stays in memory; freshness is decided by <see cref="Entry.FreshUntil"/>.</summary>
+    private static readonly TimeSpan EvictionMargin = TimeSpan.FromMinutes(5);
+
+    private sealed record Entry(string? StampHash, DateTimeOffset FreshUntil);
 
     public async Task<bool> IsCurrentAsync(Guid userId, string? stampHash, CancellationToken cancellationToken = default)
     {
@@ -24,13 +27,13 @@ public sealed class SecurityStampValidator(
         }
 
         var key = CacheKey(userId);
-        if (!cache.TryGetValue(key, out Entry? entry) || entry is null)
+        if (!cache.TryGetValue(key, out Entry? entry) || entry is null || timeProvider.GetUtcNow() >= entry.FreshUntil)
         {
             entry = await LoadAsync(userId, cancellationToken);
-            var seconds = options.Value.SecurityStampCacheSeconds;
-            if (seconds > 0)
+            var window = TimeSpan.FromSeconds(options.Value.SecurityStampCacheSeconds);
+            if (window > TimeSpan.Zero)
             {
-                cache.Set(key, entry, TimeSpan.FromSeconds(seconds));
+                cache.Set(key, entry, window + EvictionMargin);
             }
         }
 
@@ -41,6 +44,8 @@ public sealed class SecurityStampValidator(
 
     private async Task<Entry> LoadAsync(Guid userId, CancellationToken cancellationToken)
     {
+        var now = timeProvider.GetUtcNow();
+        var freshUntil = now.AddSeconds(options.Value.SecurityStampCacheSeconds);
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<EventFlowDbContext>();
         var user = await db.Users.AsNoTracking()
@@ -48,12 +53,12 @@ public sealed class SecurityStampValidator(
             .Select(u => new { u.SecurityStamp, u.LockoutEnd })
             .SingleOrDefaultAsync(cancellationToken);
 
-        if (user is null || (user.LockoutEnd is { } end && end > timeProvider.GetUtcNow()))
+        if (user is null || (user.LockoutEnd is { } end && end > now))
         {
-            return new Entry(null);
+            return new Entry(null, freshUntil);
         }
 
-        return new Entry(TokenHashing.SecurityStampHash(user.SecurityStamp));
+        return new Entry(TokenHashing.SecurityStampHash(user.SecurityStamp), freshUntil);
     }
 
     private static string CacheKey(Guid userId) => "auth:sst:" + userId.ToString("N");

@@ -85,6 +85,8 @@ export const RouteModules = {
   ApprovalsPage: lazyPage(() => import('@/features/admin/approvals-page').then((m) => ({ default: m.ApprovalsPage }))),
   ApprovalPage: lazyPage(() => import('@/features/admin/approval-page').then((m) => ({ default: m.ApprovalPage }))),
   PoliciesPage: lazyPage(() => import('@/features/admin/policies-page').then((m) => ({ default: m.PoliciesPage }))),
+  AiRunsPage: lazyPage(() => import('@/features/admin/ai-runs-page').then((m) => ({ default: m.AiRunsPage }))),
+  AiRunPage: lazyPage(() => import('@/features/admin/ai-run-page').then((m) => ({ default: m.AiRunPage }))),
   AuditLogsPage: lazyPage(() => import('@/features/admin/audit-page').then((m) => ({ default: m.AuditLogsPage }))),
   SettingsPage: lazyPage(() => import('@/features/admin/settings-page').then((m) => ({ default: m.SettingsPage }))),
   ContactMessagesPage: lazyPage(() =>
@@ -127,6 +129,8 @@ export const PORTAL_PAGES: Partial<Record<string, (typeof RouteModules)['Dashboa
   'admin:approvals': RouteModules.ApprovalsPage,
   'admin:approvals/:id': RouteModules.ApprovalPage,
   'admin:approvals/policies': RouteModules.PoliciesPage,
+  'admin:ai-workflows': RouteModules.AiRunsPage,
+  'admin:ai-workflows/:id': RouteModules.AiRunPage,
   'admin:audit-logs': RouteModules.AuditLogsPage,
   'admin:settings': RouteModules.SettingsPage,
   'admin:contact-messages': RouteModules.ContactMessagesPage,

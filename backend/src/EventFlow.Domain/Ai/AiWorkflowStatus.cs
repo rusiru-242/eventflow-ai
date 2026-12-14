@@ -8,4 +8,7 @@ public enum AiWorkflowStatus
     Failed,
     TimedOut,
     Cancelled,
+
+    /// <summary>A proposal was submitted and waits for a human.</summary>
+    AwaitingReview,
 }

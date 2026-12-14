@@ -7,6 +7,7 @@ using EventFlow.Api.Seeding;
 using EventFlow.Application;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure.Admin;
+using EventFlow.Infrastructure.Ai;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Jobs;
@@ -64,6 +65,7 @@ builder.Services.AddSignalR(options =>
         options.EnableDetailedErrors = false;
     })
     .AddJsonProtocol(options => JsonConfiguration.Apply(options.PayloadSerializerOptions));
+builder.Services.AddAiServices(builder.Configuration);               // AI runs, dispatch and service callbacks
 builder.Services.AddAdministration(builder.Configuration);           // staff screens (overview, audit, settings)
 builder.Services.AddBackgroundJobs(builder.Configuration);           // recurring jobs (Jobs:<Name>:Enabled)
 builder.Services.AddConfiguredJson();
@@ -155,6 +157,7 @@ app.MapApprovalEndpoints();
 app.MapNotificationEndpoints();
 app.MapOrganizerEndpoints();
 app.MapAiEndpoints();
+app.MapAiRunEndpoints();
 app.MapStaffEndpoints();
 app.MapHub<NotificationsHub>(NotificationsHub.Path, options =>
     {

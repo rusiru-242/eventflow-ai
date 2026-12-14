@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddSingleton<UtcDateTimeInterceptor>();
         services.AddScoped<AuditInterceptor>();
         services.TryAddSingleton<Common.OutboxSignal>();
+        services.TryAddSingleton<Common.AiDispatchSignal>();
         services.AddScoped<Common.OutboxKickInterceptor>();
         services.AddScoped<DatabaseSeeder>();
 

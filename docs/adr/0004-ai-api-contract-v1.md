@@ -40,4 +40,6 @@ frontend, the mobile app and the AI service to code against a stable shape now, 
 ## Consequences
 - The portal can ship the AI planning tab now with real stored requests and a truthful disabled proposal view.
 - Phase 13 replaces the 501 handlers and sets `aiStatus: "queued"` with a `workflowId`; clients need no shape change.
+- Phase 13 note: planning requests now queue runs and `/ai/workflows/*` returns them. The status enum gained
+  `AwaitingReview` (additive). `/proposals/*` still answers 501; execution (decision 4) arrives in Phases 14–17.
 - The frozen-shape test fails on any accidental contract change, which forces this ADR to be revisited.

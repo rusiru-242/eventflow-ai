@@ -12,7 +12,7 @@ if (-not $Native) {
     if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
     Write-Host ''
     Write-Host 'API:        http://localhost:5000  (swagger: /swagger, health: /health)'
-    Write-Host 'AI service: http://localhost:8000/health'
+    Write-Host 'AI service: http://localhost:8000/health/ready'
     Write-Host 'Web:        cd frontend; npm run dev   -> http://localhost:5173'
     Write-Host 'Stop:       docker compose down'
     return

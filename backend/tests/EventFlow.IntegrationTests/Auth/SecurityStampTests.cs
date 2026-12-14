@@ -1,5 +1,7 @@
 using System.Net;
+using EventFlow.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EventFlow.IntegrationTests.Auth;
 
@@ -23,6 +25,14 @@ public class SecurityStampTests(AuthFixture fixture) : IClassFixture<AuthFixture
             s["Jwt:SigningKey"] = fixture.Factory.SigningKey;
             s["Jwt:SecurityStampCacheSeconds"] = "2";
         });
+        // The window is measured on a clock the test controls, so a slow machine cannot expire it early.
+        var clock = new ManualTimeProvider();
+        var configure = other.ConfigureServices!;
+        other.ConfigureServices = services =>
+        {
+            configure(services);
+            services.AddSingleton<TimeProvider>(clock);
+        };
         var otherClient = fixture.Client(other);
         (await AuthApi.GetAsync(otherClient, "/api/v1/me", user.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -37,7 +47,9 @@ public class SecurityStampTests(AuthFixture fixture) : IClassFixture<AuthFixture
 
         // The other instance still has the old stamp cached, then rejects the token once the window has passed.
         (await AuthApi.GetAsync(otherClient, "/api/v1/me", user.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
-        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        clock.Advance(TimeSpan.FromSeconds(1.9));
+        (await AuthApi.GetAsync(otherClient, "/api/v1/me", user.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+        clock.Advance(TimeSpan.FromSeconds(0.2));
         (await AuthApi.GetAsync(otherClient, "/api/v1/me", user.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // Refresh tokens were revoked too; a new login carries the new roles.

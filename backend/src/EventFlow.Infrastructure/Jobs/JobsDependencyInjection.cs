@@ -1,3 +1,4 @@
+using EventFlow.Infrastructure.Ai;
 using EventFlow.Infrastructure.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +13,7 @@ public static class JobsDependencyInjection
     public static IReadOnlyList<string> JobNames { get; } =
         [
             ReleaseExpiredVenueHoldsJob.JobName, ReleaseExpiredAllocationHoldsJob.JobName, CleanupIdempotencyKeysJob.JobName,
-            ApprovalReminderJob.JobName, OutboxDispatcherJob.JobName, CleanupProcessedOutboxJob.JobName,
+            ApprovalReminderJob.JobName, OutboxDispatcherJob.JobName, CleanupProcessedOutboxJob.JobName, AiRunDispatcherJob.JobName,
         ];
 
     /// <summary>The recurring jobs of the API. Each can be turned off with <c>Jobs:&lt;Name&gt;:Enabled=false</c>.</summary>
@@ -44,6 +45,13 @@ public static class JobsDependencyInjection
             o.Interval = TimeSpan.FromSeconds(30);
             o.InitialDelay = TimeSpan.FromSeconds(5);
             o.BatchSize = 100;
+        });
+        // Kick-driven (AiDispatchSignal); the interval only picks up other instances' runs and stalled ones.
+        services.AddRecurringJob<AiRunDispatcherJob>(configuration, AiRunDispatcherJob.JobName, o =>
+        {
+            o.Interval = TimeSpan.FromSeconds(30);
+            o.InitialDelay = TimeSpan.FromSeconds(5);
+            o.BatchSize = 10;
         });
         services.AddRecurringJob<CleanupProcessedOutboxJob>(configuration, CleanupProcessedOutboxJob.JobName, o =>
         {

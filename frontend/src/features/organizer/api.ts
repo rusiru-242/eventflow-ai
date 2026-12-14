@@ -71,8 +71,8 @@ export function usePlanningRequests(eventId: string | undefined) {
 }
 
 /**
- * Saves a new planning request version. Until the AI service is enabled (Phase 13) the answer has
- * `aiStatus: "not-enabled"`: the request is stored, but no agent runs. Errors to expect: `invalid-state` (the
+ * Saves a new planning request version. With the AI service configured the answer has `aiStatus: "queued"` and a run
+ * starts; otherwise it is `not-enabled` and the request is only stored. Errors to expect: `invalid-state` (the
  * event is past planning), `currency-not-allowed`, 400 with field errors.
  */
 export function useSavePlanningRequest() {
@@ -81,11 +81,14 @@ export function useSavePlanningRequest() {
     mutationFn: ({ eventId, input }: { eventId: string; input: PlanningRequestInput }) =>
       apiRequest<PlanningRequestResult>(`${eventPath(eventId)}/planning-requests`, { method: 'POST', body: input }),
     onSuccess: (_result, { eventId }) =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.events.planningRequests(eventId) }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.events.planningRequests(eventId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.aiRuns.all }),
+      ]),
   })
 }
 
-/** The AI service is not enabled yet: every workflow and proposal endpoint answers 501 with this problem type. */
+/** Proposal review and execution are not enabled yet: those endpoints answer 501 with this problem type. */
 export function isAiNotEnabled(error: unknown): boolean {
   return error instanceof ApiError && error.is('ai-not-enabled')
 }

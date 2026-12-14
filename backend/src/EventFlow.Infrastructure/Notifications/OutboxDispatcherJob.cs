@@ -61,6 +61,7 @@ public sealed partial class OutboxDispatcherJob(
                     $"""
                      SELECT * FROM outbox_messages
                       WHERE processed_at IS NULL AND next_attempt_at <= {now} AND attempts < {settings.MaxAttempts}
+                        AND type <> {AiMessageTypes.RunRequested}
                       ORDER BY next_attempt_at, id
                       LIMIT {batchSize}
                       FOR UPDATE SKIP LOCKED
