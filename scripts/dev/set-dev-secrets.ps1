@@ -4,9 +4,10 @@
 
 .DESCRIPTION
     The API refuses to start without Jwt:Issuer, Jwt:Audience, a Jwt:SigningKey of at least 32 bytes and a
-    Qr:SigningKey (ticket QR codes) of at least 32 bytes. This script:
-      - generates a random 64-byte key (base64) for Jwt:SigningKey and for Qr:SigningKey, unless one is
-        already stored (use -Rotate to replace them, -Only to pick one);
+    Qr:SigningKey (ticket QR codes) of at least 32 bytes. AI planning runs also need AiService:SharedSecret,
+    which signs the tokens between the API and the AI service. This script:
+      - generates a random 64-byte key (base64) for Jwt:SigningKey, Qr:SigningKey and AiService:SharedSecret,
+        unless one is already stored (use -Rotate to replace them, -Only to pick one);
       - sets Jwt:Issuer and Jwt:Audience to local-development values if they are missing.
 
     The key is created in memory, sent to `dotnet user-secrets` as JSON on standard input (never as a
@@ -18,19 +19,20 @@
         pwsh scripts/dev/set-dev-secrets.ps1 -Rotate
 
 .PARAMETER Rotate
-    Replace the existing signing keys (both, or the one named by -Only).
+    Replace the existing signing keys (all, or the one named by -Only).
     Jwt: every access token issued with the old key stops working; signed-in users get a new one from the
     refresh cookie on their next request (refresh tokens are not signed with it).
     Qr: every ticket QR code shown so far stops scanning; attendees fetch a new one from GET /tickets/{id}/qr.
+    Ai: restart the API and the AI service together (scripts/dev/run-ai-service.ps1 reads the new value).
 
 .PARAMETER Only
-    With -Rotate: rotate only the Jwt or only the Qr key. Missing keys are always created.
+    With -Rotate: rotate only the Jwt, Qr or Ai key. Missing keys are always created.
 #>
 [CmdletBinding()]
 param(
     [switch]$Rotate,
 
-    [ValidateSet('All', 'Jwt', 'Qr')][string]$Only = 'All',
+    [ValidateSet('All', 'Jwt', 'Qr', 'Ai')][string]$Only = 'All',
 
     # Test-only: use a throwaway user-secrets id instead of the EventFlow.Api one.
     [Parameter(DontShow)][string]$TestUserSecretsId
@@ -157,16 +159,18 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 $target = if ($TestUserSecretsId) { "user-secrets id $TestUserSecretsId (test)" } else { 'EventFlow.Api user-secrets' }
 Write-Host "EventFlow AI: signing keys and JWT settings for local development ($target)" -ForegroundColor Cyan
 
-$stored = Get-StoredValues @('Jwt:SigningKey', 'Jwt:Issuer', 'Jwt:Audience', 'Qr:SigningKey')
+$keyNames = [ordered]@{ 'Jwt' = 'Jwt:SigningKey'; 'Qr' = 'Qr:SigningKey'; 'Ai' = 'AiService:SharedSecret' }
+$stored = Get-StoredValues @('Jwt:SigningKey', 'Jwt:Issuer', 'Jwt:Audience', 'Qr:SigningKey', 'AiService:SharedSecret')
 $updates = [ordered]@{}
 $messages = New-Object System.Collections.Generic.List[string]
 
 $keyNotes = @{
     'Jwt' = 'Access tokens signed with the old key no longer work.'
     'Qr'  = 'Ticket QR codes issued with the old key no longer scan.'
+    'Ai'  = 'Restart the API and the AI service.'
 }
-foreach ($kind in @('Jwt', 'Qr')) {
-    $name = "${kind}:SigningKey"
+foreach ($kind in @($keyNames.Keys)) {
+    $name = $keyNames[$kind]
     $existingKeyBytes = Get-KeyByteCount $stored[$name]
     $rotateThis = $Rotate -and ($Only -eq 'All' -or $Only -eq $kind)
     if ($existingKeyBytes -eq 0) {

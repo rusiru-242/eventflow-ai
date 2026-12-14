@@ -32,7 +32,7 @@ public sealed record ProposalSubmissionResponse(Guid ProposalId, int Version, Gu
 
 public sealed record AiEventContext(
     Guid EventId, string Title, string? Description, string? Category, string TimeZone, DateTime? StartsAt, DateTime? EndsAt,
-    string Objectives, PlanningRequirements Requirements);
+    string Objectives, PlanningRequirements Requirements, string PlatformCurrency);
 
 public sealed record AiVenueContext(
     Guid VenueId, string Name, string City, int Capacity, IReadOnlyList<string> Features, string PriceEstimate, string Currency);

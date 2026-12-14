@@ -17,7 +17,7 @@ namespace EventFlow.Infrastructure.Ai;
 /// </summary>
 public sealed partial class AiContextService(
     EventFlowDbContext db, VenueAvailabilityService venues, EquipmentStock stock, PlanningRequestService requests,
-    TimeProvider timeProvider)
+    PlatformSettings platform, TimeProvider timeProvider)
 {
     private const int MaxCatalogueItems = 100;
 
@@ -39,7 +39,7 @@ public sealed partial class AiContextService(
             EquipmentWishes = [.. request.Requirements.EquipmentWishes.Select(w => w with { CategoryOrItem = Redact(w.CategoryOrItem)! })],
         };
         return new AiEventContext(ev.Id, Redact(ev.Title)!, Redact(ev.Description), category, ev.TimeZone, ev.StartsAt, ev.EndsAt,
-            Redact(request.Objectives)!, requirements);
+            Redact(request.Objectives)!, requirements, await platform.DefaultCurrencyAsync(ct));
     }
 
     public async Task<IReadOnlyList<AiVenueContext>> VenuesAsync(
