@@ -24,10 +24,16 @@ internal sealed class AiWorkflowConfiguration : IEntityTypeConfiguration<AiWorkf
             t.HasCheckConstraint("ck_ai_workflows_finished",
                 "finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)");
             t.HasCheckConstraint("ck_ai_workflows_tokens_used", "tokens_used >= 0");
+            t.HasCheckConstraint("ck_ai_workflows_progress_percent", "progress_percent BETWEEN 0 AND 100");
+            t.HasCheckConstraint("ck_ai_workflows_attempt_count", "attempt_count >= 0");
         });
         b.Property(x => x.Status).HasDbDefault(AiWorkflowStatus.Queued);
         b.Property(x => x.Model).HasMaxLength(100);
         b.Property(x => x.TokensUsed).HasDbDefault(0);
+        b.Property(x => x.ProgressStep).HasMaxLength(64);
+        b.Property(x => x.ProgressPercent).HasDbDefault(0);
+        b.Property(x => x.AttemptCount).HasDbDefault(0);
+        b.Property(x => x.CorrelationId).HasMaxLength(64);
         b.RefersTo<AiWorkflow, Event>(x => x.EventId);
         b.RefersTo<AiWorkflow, EventRequest>(x => x.EventRequestId);
         b.RefersToUser(x => x.TriggeredBy);

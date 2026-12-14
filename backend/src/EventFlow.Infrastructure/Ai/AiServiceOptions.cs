@@ -1,0 +1,79 @@
+using System.Text;
+
+namespace EventFlow.Infrastructure.Ai;
+
+/// <summary>
+/// Configuration section <c>AiService</c>. Without a base URL and a shared secret the AI service is "not enabled":
+/// planning requests are only stored, and nothing is dispatched.
+/// </summary>
+public sealed class AiServiceOptions
+{
+    public const string SectionName = "AiService";
+    public const int MinSecretBytes = 32;
+
+    public string BaseUrl { get; set; } = "";
+
+    /// <summary>Signs and verifies service tokens in both directions. Never the JWT or QR key.</summary>
+    public string SharedSecret { get; set; } = "";
+
+    /// <summary>Accepted (never used to sign) while the secret is being rotated.</summary>
+    public string PreviousSharedSecret { get; set; } = "";
+
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    public int MaxDispatchAttempts { get; set; } = 5;
+
+    public TimeSpan RetryBaseDelay { get; set; } = TimeSpan.FromSeconds(10);
+
+    public TimeSpan RetryMaxDelay { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>A running run that reports nothing for this long is failed.</summary>
+    public TimeSpan RunTimeout { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>Consecutive failed calls after which dispatching pauses.</summary>
+    public int CircuitFailureThreshold { get; set; } = 3;
+
+    public TimeSpan CircuitBreakDuration { get; set; } = TimeSpan.FromMinutes(1);
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl) && !string.IsNullOrWhiteSpace(SharedSecret);
+
+    public TimeSpan Backoff(int failures)
+    {
+        var delay = RetryBaseDelay.TotalSeconds * Math.Pow(2, Math.Clamp(failures - 1, 0, 30));
+        return TimeSpan.FromSeconds(Math.Min(delay, RetryMaxDelay.TotalSeconds));
+    }
+
+    /// <summary>The first problem, or null. Messages never contain a secret.</summary>
+    public string? Validate(string? jwtSigningKey)
+    {
+        foreach (var (name, secret) in new[] { (nameof(SharedSecret), SharedSecret), (nameof(PreviousSharedSecret), PreviousSharedSecret) })
+        {
+            if (string.IsNullOrWhiteSpace(secret))
+            {
+                continue;
+            }
+
+            if (Encoding.UTF8.GetByteCount(secret) < MinSecretBytes)
+            {
+                return $"AiService:{name} must be at least {MinSecretBytes} bytes.";
+            }
+
+            if (secret == jwtSigningKey)
+            {
+                return $"AiService:{name} must differ from Jwt:SigningKey, or the AI service could issue user tokens.";
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(BaseUrl) &&
+            (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
+        {
+            return "AiService:BaseUrl must be an absolute http or https URL.";
+        }
+
+        return MaxDispatchAttempts is < 1 or > 20 ? "AiService:MaxDispatchAttempts must be between 1 and 20."
+            : CircuitFailureThreshold < 1 ? "AiService:CircuitFailureThreshold must be at least 1."
+            : RequestTimeout <= TimeSpan.Zero || RetryBaseDelay <= TimeSpan.Zero || RunTimeout <= TimeSpan.Zero
+                ? "AiService timeouts and delays must be positive."
+                : null;
+    }
+}

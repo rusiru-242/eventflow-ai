@@ -28,7 +28,7 @@ public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyD
 
             // No-op
             await db.Database.MigrateAsync();
-            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(5);
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(6);
             (await fixture.ScalarAsync<long>(ReminderIndex)).Should().Be(1, "migration 4 adds the approval reminder index in raw SQL");
 
             // Down to migration 1 (reverts 4, 3, then 2): the raw-SQL objects go, the tables stay; then up again.
@@ -89,7 +89,7 @@ public class MigrationScriptTests(EmptyDatabaseFixture fixture) : IClassFixture<
         await fixture.ExecuteAsync(script);
         await fixture.ExecuteAsync(script);
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(5);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(6);
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
     }
 }
