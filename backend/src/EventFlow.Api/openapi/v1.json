@@ -805,7 +805,7 @@
         "tags": [
           "AI planning"
         ],
-        "summary": "Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). Until Phase 13 aiStatus is not-enabled: no workflow starts and the event status does not change.",
+        "summary": "Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). aiStatus is queued with a workflowId when the AI service is configured, else not-enabled; a newer request cancels the active run. The event status does not change.",
         "operationId": "SubmitPlanningRequest",
         "parameters": [
           {
@@ -930,7 +930,7 @@
         "tags": [
           "AI planning"
         ],
-        "summary": "A planning workflow and its status. 501 ai-not-enabled until Phase 13.",
+        "summary": "A planning workflow and its status.",
         "operationId": "GetAiWorkflow",
         "parameters": [
           {
@@ -982,7 +982,7 @@
         "tags": [
           "AI planning"
         ],
-        "summary": "The agent steps of a workflow, in order. 501 ai-not-enabled until Phase 13.",
+        "summary": "The agent steps of a workflow, in order.",
         "operationId": "ListAiWorkflowSteps",
         "parameters": [
           {
@@ -1226,6 +1226,510 @@
           },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/runs": {
+      "get": {
+        "tags": [
+          "AI runs"
+        ],
+        "summary": "AI planning runs, newest first: your own events', or all with ai.monitor or proposals.read_any.",
+        "operationId": "ListAiRuns",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRunSummaryPagedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/runs/{id}": {
+      "get": {
+        "tags": [
+          "AI runs"
+        ],
+        "summary": "A run with its progress, steps and proposals.",
+        "operationId": "GetAiRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRunDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/runs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "AI runs"
+        ],
+        "summary": "Cancels a queued or running run (your own events', or any with ai.monitor).",
+        "operationId": "CancelAiRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRunDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/runs/{id}/retry": {
+      "post": {
+        "tags": [
+          "AI runs"
+        ],
+        "summary": "Queues a failed run again (your own events', or any with ai.monitor).",
+        "operationId": "RetryAiRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRunDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/context/events/{eventId}": {
+      "get": {
+        "tags": [
+          "AI service"
+        ],
+        "summary": "Service only. What planning needs about an event with an active run; no personal data.",
+        "operationId": "GetAiEventContext",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiEventContext"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/context/venues": {
+      "get": {
+        "tags": [
+          "AI service"
+        ],
+        "summary": "Service only. Venues free for the window, smallest first, with price estimates.",
+        "operationId": "SearchAiVenueContext",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "minCapacity",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "feature",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiVenueContext"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/context/equipment": {
+      "get": {
+        "tags": [
+          "AI service"
+        ],
+        "summary": "Service only. Equipment with the quantity available in the window.",
+        "operationId": "GetAiEquipmentContext",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiEquipmentContext"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/context/budget-rules": {
+      "get": {
+        "tags": [
+          "AI service"
+        ],
+        "summary": "Service only. The active budget rules.",
+        "operationId": "GetAiBudgetRuleContext",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiBudgetRuleContext"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/runs/{id}/progress": {
+      "post": {
+        "tags": [
+          "AI service"
+        ],
+        "summary": "Service only. Progress of the current dispatch; 409 run-not-active means stop.",
+        "operationId": "ReportAiRunProgress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProgressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProgressResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/proposals": {
+      "post": {
+        "tags": [
+          "AI service"
+        ],
+        "summary": "Service only. Stores an immutable proposal (schema 1.0) and hands the run to human review.",
+        "operationId": "SubmitAiProposal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalSubmissionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalSubmissionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8725,6 +9229,178 @@
         },
         "additionalProperties": false
       },
+      "AiBudgetRuleContext": {
+        "required": [
+          "code",
+          "name",
+          "parameters",
+          "ruleType",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ruleType": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "parameters": {}
+        },
+        "additionalProperties": false
+      },
+      "AiEquipmentContext": {
+        "required": [
+          "available",
+          "capacity",
+          "category",
+          "currency",
+          "dailyRate",
+          "equipmentId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "equipmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dailyRate": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AiEventContext": {
+        "required": [
+          "eventId",
+          "objectives",
+          "requirements",
+          "timeZone",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "objectives": {
+            "type": "string"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/PlanningRequirements"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AiProgressInput": {
+        "required": [
+          "dispatchId",
+          "failRun",
+          "percent",
+          "state",
+          "step"
+        ],
+        "type": "object",
+        "properties": {
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiStepStatus"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "failRun": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "tokensUsed": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AiProgressResponse": {
+        "required": [
+          "runId",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiWorkflowStatus"
+          }
+        },
+        "additionalProperties": false
+      },
       "AiProposalStatus": {
         "enum": [
           "Draft",
@@ -8738,6 +9414,147 @@
         ],
         "type": "string"
       },
+      "AiRunDetail": {
+        "required": [
+          "canCancel",
+          "canRetry",
+          "proposals",
+          "run",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/AiRunSummary"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiWorkflowStepResponse"
+            }
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalV1"
+            }
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "canRetry": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AiRunSummary": {
+        "required": [
+          "attemptCount",
+          "createdAt",
+          "eventId",
+          "eventTitle",
+          "id",
+          "progressPercent",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventTitle": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiWorkflowStatus"
+          },
+          "progressStep": {
+            "type": "string",
+            "nullable": true
+          },
+          "progressPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "correlationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AiRunSummaryPagedResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiRunSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "AiStepStatus": {
         "enum": [
           "Pending",
@@ -8747,6 +9564,47 @@
           "Skipped"
         ],
         "type": "string"
+      },
+      "AiVenueContext": {
+        "required": [
+          "capacity",
+          "city",
+          "currency",
+          "features",
+          "name",
+          "priceEstimate",
+          "venueId"
+        ],
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priceEstimate": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "AiWorkflowResponse": {
         "required": [
@@ -8806,7 +9664,8 @@
           "Succeeded",
           "Failed",
           "TimedOut",
-          "Cancelled"
+          "Cancelled",
+          "AwaitingReview"
         ],
         "type": "string"
       },
@@ -13170,6 +14029,98 @@
         },
         "additionalProperties": false
       },
+      "ProposalSubmissionInput": {
+        "required": [
+          "complianceFlags",
+          "costEstimate",
+          "dispatchId",
+          "requiredApprovals",
+          "requirements",
+          "resourcePlan",
+          "risks",
+          "runId",
+          "schemaVersion",
+          "venueOptions"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schemaVersion": {
+            "type": "string"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/RequirementsSummary"
+          },
+          "venueOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueOption"
+            }
+          },
+          "resourcePlan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourcePlanLine"
+            }
+          },
+          "costEstimate": {
+            "$ref": "#/components/schemas/ProposalCostEstimate"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalRisk"
+            }
+          },
+          "requiredApprovals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequiredApproval"
+            }
+          },
+          "complianceFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplianceFlag"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalSubmissionResponse": {
+        "required": [
+          "proposalId",
+          "runId",
+          "runStatus",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runStatus": {
+            "$ref": "#/components/schemas/AiWorkflowStatus"
+          }
+        },
+        "additionalProperties": false
+      },
       "ProposalV1": {
         "required": [
           "complianceFlags",
@@ -15747,6 +16698,12 @@
     },
     {
       "name": "AI planning"
+    },
+    {
+      "name": "AI runs"
+    },
+    {
+      "name": "AI service"
     },
     {
       "name": "Approval policies"

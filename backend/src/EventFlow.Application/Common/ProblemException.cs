@@ -66,6 +66,10 @@ public static class ProblemTypes
     public const string BadRequest = "bad-request";
     public const string Forbidden = "forbidden";
 
+    // AI runs and proposals
+    public const string InvalidProposal = "invalid-proposal";
+    public const string RunNotActive = "run-not-active";
+
     // Optimistic concurrency (ETag / If-Match)
     public const string PreconditionFailed = "precondition-failed";
     public const string PreconditionRequired = "precondition-required";

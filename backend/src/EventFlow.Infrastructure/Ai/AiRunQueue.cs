@@ -1,0 +1,67 @@
+using EventFlow.Domain.Ai;
+using EventFlow.Infrastructure.Auth;
+using EventFlow.Infrastructure.Common;
+using EventFlow.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace EventFlow.Infrastructure.Ai;
+
+public static class AiAuditActions
+{
+    public const string RunEntity = "AiRun";
+    public const string RunQueued = "ai.run_queued";
+    public const string RunCancelled = "ai.run_cancelled";
+    public const string RunRetried = "ai.run_retried";
+    public const string RunFailed = "ai.run_failed";
+    public const string ProposalSubmitted = "ai.proposal_submitted";
+}
+
+/// <summary>Queues runs: the run row and its dispatch message are written in the caller's transaction.</summary>
+public sealed class AiRunQueue(
+    EventFlowDbContext db, AuditWriter audit, IOptions<AiServiceOptions> options, TimeProvider timeProvider,
+    IHttpContextAccessor http)
+{
+    public bool IsEnabled => options.Value.IsConfigured;
+
+    /// <summary>
+    /// The caller holds the event row lock. An event has at most one active run, so an older Queued or Running one is
+    /// cancelled: the newer request replaces it.
+    /// </summary>
+    public async Task<AiWorkflow> QueueAsync(Guid eventId, Guid eventRequestId, Guid userId, CancellationToken ct)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var active = await db.AiWorkflows.FromSql(
+                $"SELECT w.*, w.xmin FROM ai_workflows w WHERE w.event_id = {eventId} AND w.status IN ('Queued', 'Running') FOR UPDATE")
+            .ToListAsync(ct);
+        foreach (var old in active)
+        {
+            old.Cancel(now);
+            audit.Add(AiAuditActions.RunCancelled, AiAuditActions.RunEntity, old.Id.ToString(), userId,
+                new { eventId, reason = "superseded" });
+        }
+
+        if (active.Count > 0)
+        {
+            await db.SaveChangesAsync(ct); // before the insert: the one-active-run index
+        }
+
+        var run = new AiWorkflow
+        {
+            EventId = eventId,
+            EventRequestId = eventRequestId,
+            TriggeredBy = userId,
+            CorrelationId = http.HttpContext?.TraceIdentifier is { Length: > 0 and <= 64 } id ? id : Guid.NewGuid().ToString("N"),
+        };
+        db.AiWorkflows.Add(run);
+        run.DispatchId = Dispatch(run.Id, now);
+        audit.Add(AiAuditActions.RunQueued, AiAuditActions.RunEntity, run.Id.ToString(), userId, new { eventId, eventRequestId });
+        await db.SaveChangesAsync(ct);
+        return run;
+    }
+
+    /// <summary>A new dispatch message for the run; its id is the idempotency key of this attempt.</summary>
+    public Guid Dispatch(Guid runId, DateTime now) =>
+        Outbox.Add(db, AiMessageTypes.RunRequested, new { runId }, now).Id;
+}

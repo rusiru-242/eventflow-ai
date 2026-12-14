@@ -19,11 +19,13 @@ public sealed record PlanningRequestCommand(
 
 /// <summary>
 /// Planning requests (AI contract v1). Saving one stores a new immutable <c>event_requests</c> version (max + 1 under
-/// the event row lock), audited as <c>planning.request_saved</c>. Until Phase 13 nothing else happens: no workflow is
-/// created, the event keeps its status, and the answer says <c>aiStatus: not-enabled</c>.
+/// the event row lock), audited as <c>planning.request_saved</c>. With the AI service configured, a run is queued in the
+/// same transaction (<c>aiStatus: queued</c>); otherwise nothing else happens (<c>not-enabled</c>). The event keeps its
+/// status either way.
 /// </summary>
 public sealed class PlanningRequestService(
-    EventFlowDbContext db, EventAccess access, PlatformSettings platform, AuditWriter audit, TimeProvider timeProvider)
+    EventFlowDbContext db, EventAccess access, PlatformSettings platform, AuditWriter audit, TimeProvider timeProvider,
+    AiRunQueue runs)
 {
     /// <summary>Statuses in which an organizer may (re)describe the event for the planners.</summary>
     public static readonly IReadOnlySet<EventStatus> PlannableStatuses = new HashSet<EventStatus>
@@ -89,12 +91,14 @@ public sealed class PlanningRequestService(
             };
             db.EventRequests.Add(row);
             audit.Add(EventAuditActions.PlanningRequestSaved, EventAuditActions.EventEntity, eventId.ToString(), access.UserId,
-                new { eventRequestId = row.Id, version, aiStatus = AiStatuses.NotEnabled });
+                new { eventRequestId = row.Id, version, aiStatus = runs.IsEnabled ? AiStatuses.Queued : AiStatuses.NotEnabled });
             await db.SaveChangesAsync(c);
-            return row;
+            var run = runs.IsEnabled ? await runs.QueueAsync(eventId, row.Id, access.UserId, c) : null;
+            return (Row: row, RunId: run?.Id);
         }, ct);
 
-        return new PlanningRequestResult(ToResponse(saved), AiStatuses.NotEnabled, WorkflowId: null);
+        return new PlanningRequestResult(
+            ToResponse(saved.Row), saved.RunId is null ? AiStatuses.NotEnabled : AiStatuses.Queued, saved.RunId);
     }
 
     /// <summary>Every version, newest first (the event's organizer or events.read_any).</summary>
@@ -105,6 +109,9 @@ public sealed class PlanningRequestService(
             .OrderByDescending(r => r.Version).ToListAsync(ct);
         return [.. rows.Select(ToResponse)];
     }
+
+    /// <summary>A stored version as the planners read it (no access check: the caller is the AI context service).</summary>
+    internal EventRequestResponse ToContext(EventRequest row) => ToResponse(row);
 
     private static EventRequestResponse ToResponse(EventRequest row)
     {

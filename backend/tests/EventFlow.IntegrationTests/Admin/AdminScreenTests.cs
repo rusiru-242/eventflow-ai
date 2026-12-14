@@ -56,7 +56,7 @@ public class AdminScreenTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 
         var body = JsonNode.Parse(text)!;
         body["databaseHealthy"]!.GetValue<bool>().Should().BeTrue();
-        body["jobs"]!.AsArray().Should().HaveCount(6).And.OnlyContain(j => !j!["enabled"]!.GetValue<bool>(), "tests disable jobs");
+        body["jobs"]!.AsArray().Should().HaveCount(7).And.OnlyContain(j => !j!["enabled"]!.GetValue<bool>(), "tests disable jobs");
         text.Should().NotContainAny("Host=", "Password", "Username=", "SigningKey");
     }
 

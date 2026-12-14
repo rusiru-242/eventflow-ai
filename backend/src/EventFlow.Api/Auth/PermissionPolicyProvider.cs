@@ -39,6 +39,17 @@ internal sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> op
             }
         }
 
+        // Service endpoints: the AI service's scheme only, with the named scope.
+        if (policyName.StartsWith(ServiceAuthentication.PolicyPrefix, StringComparison.Ordinal))
+        {
+            var scope = policyName[ServiceAuthentication.PolicyPrefix.Length..];
+            return Task.FromResult<AuthorizationPolicy?>(_policies.GetOrAdd(policyName, _ =>
+                new AuthorizationPolicyBuilder(ServiceAuthentication.Scheme)
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(context => ServiceAuthentication.HasScope(context.User, scope))
+                    .Build()));
+        }
+
         return base.GetPolicyAsync(policyName);
     }
 }

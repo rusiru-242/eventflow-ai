@@ -73,7 +73,7 @@ public class NotificationEndpointTests(AuthFixture fixture) : IClassFixture<Auth
     private static readonly string[] OrganizerTypes =
     [
         "reservation.confirmed", "reservation.released", "reservation.expired", "reservation.cancelled",
-        "allocation.confirmed", "allocation.released", "allocation.expired", "approval.decided", "event.scheduled", "resource.shortage_detected",
+        "allocation.confirmed", "allocation.released", "allocation.expired", "approval.decided", "event.scheduled", "resource.shortage_detected", "ai.proposal_ready",
     ];
 
     public static TheoryData<string, string[]> TypesByRole() => new()
@@ -82,7 +82,7 @@ public class NotificationEndpointTests(AuthFixture fixture) : IClassFixture<Auth
         { EventKit.Organizer, OrganizerTypes },
         { EventKit.VenueManager, ["reservation.held"] },
         { EventKit.ResourceManager, ["allocation.held", "resource.shortage_detected"] },
-        { EventKit.Approver, ["approval.requested", "approval.reminder"] },
+        { EventKit.Approver, ["approval.requested", "approval.reminder", "ai.proposal_ready"] },
         { EventKit.Admin, [.. OrganizerTypes, "reservation.held", "allocation.held", "approval.requested", "approval.reminder"] },
     };
 

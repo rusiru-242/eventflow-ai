@@ -58,6 +58,7 @@ internal static class AuthenticationSetup
                 };
             });
 
+        services.AddAiServiceAuthentication();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)

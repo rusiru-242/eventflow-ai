@@ -8,13 +8,13 @@ using EventFlow.Infrastructure.Ai;
 namespace EventFlow.Api.Endpoints;
 
 /// <summary>
-/// AI API contract v1 (docs/adr/0004-ai-api-contract-v1.md). Planning requests are stored now; workflows, proposals,
+/// AI API contract v1 (docs/adr/0004-ai-api-contract-v1.md). Planning requests and workflows are real; proposals,
 /// validation and execution are defined (their OpenAPI shapes are frozen) and answer 501 <c>ai-not-enabled</c> until
-/// Phases 13–17. Authorization runs first, so the permission sweep and 403/401 behave as they will later.
+/// Phase 17. Authorization runs first, so the permission sweep and 403/401 behave as they will later.
 /// </summary>
 internal static class AiEndpoints
 {
-    private const string NotEnabledTitle = "AI planning is not enabled yet. It arrives in Phases 13–17; use the manual path meanwhile.";
+    private const string NotEnabledTitle = "Proposal review and execution are not enabled yet. They arrive in Phase 17; use the manual path meanwhile.";
 
     private static readonly string ReadEvent = PermissionPolicies.AnyOf(Permissions.Events.ReadOwn, Permissions.Events.ReadAny);
     private static readonly string ReadProposals = PermissionPolicies.AnyOf(Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny);
@@ -33,7 +33,7 @@ internal static class AiEndpoints
             .RequireAuthorization(Permissions.Planning.SubmitOwn)
             .Validate<PlanningRequestInput>()
             .WithName("SubmitPlanningRequest")
-            .WithSummary("Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). Until Phase 13 aiStatus is not-enabled: no workflow starts and the event status does not change.")
+            .WithSummary("Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). aiStatus is queued with a workflowId when the AI service is configured, else not-enabled; a newer request cancels the active run. The event status does not change.")
             .Produces<PlanningRequestResult>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -48,17 +48,19 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         var workflows = app.MapV1("/ai/workflows").WithTags("AI planning");
-        workflows.MapGet("/{id:guid}", (Guid id) => NotEnabled())
+        workflows.MapGet("/{id:guid}", async (Guid id, AiRunService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.GetWorkflowAsync(id, ct)))
             .RequireAuthorization(ReadProposals)
             .WithName("GetAiWorkflow")
-            .WithSummary("A planning workflow and its status. 501 ai-not-enabled until Phase 13.")
+            .WithSummary("A planning workflow and its status.")
             .Produces<AiWorkflowResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status501NotImplemented);
-        workflows.MapGet("/{id:guid}/steps", (Guid id) => NotEnabled())
+        workflows.MapGet("/{id:guid}/steps", async (Guid id, AiRunService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ListStepsAsync(id, ct)))
             .RequireAuthorization(ReadProposals)
             .WithName("ListAiWorkflowSteps")
-            .WithSummary("The agent steps of a workflow, in order. 501 ai-not-enabled until Phase 13.")
+            .WithSummary("The agent steps of a workflow, in order.")
             .Produces<IReadOnlyList<AiWorkflowStepResponse>>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status501NotImplemented);
