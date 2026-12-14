@@ -20,7 +20,7 @@ for t in "${targets[@]}"; do
       ;;
     mobile)
       step "mobile: pub get + analyze + test"
-      (cd "$ROOT/mobile" && flutter pub get && flutter analyze && flutter test)
+      (cd "$ROOT/mobile" && flutter pub get && dart format --output=none --set-exit-if-changed lib test integration_test test_driver && flutter analyze && flutter test)
       ;;
     ai)
       step "ai-service: ruff + mypy + pytest"

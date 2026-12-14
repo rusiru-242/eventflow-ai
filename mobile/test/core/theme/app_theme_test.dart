@@ -1,17 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:eventflow_mobile/app.dart';
 import 'package:eventflow_mobile/core/theme/app_theme.dart';
 import 'package:eventflow_mobile/core/theme/app_tokens.dart';
-import 'package:eventflow_mobile/features/system/data/ping_repository.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _OkPingRepository implements PingRepository {
-  @override
-  Future<PingResult> ping() async => PingResult(status: 'ok', version: '0.1.0', timestampUtc: DateTime.utc(2026));
-}
+import '../../support/fakes.dart';
+import '../../support/pump.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -21,30 +16,19 @@ double _contrast(Color a, Color b) {
 
 void main() {
   for (final (brightness, palette) in [(Brightness.light, AppPalette.light), (Brightness.dark, AppPalette.dark)]) {
-    testWidgets('the ping screen uses the ${brightness.name} design tokens', (tester) async {
+    testWidgets('the app uses the ${brightness.name} design tokens', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [pingRepositoryProvider.overrideWithValue(_OkPingRepository())],
-          child: const EventFlowApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(Harness().app());
+      await settle(tester);
 
-      final context = tester.element(find.byKey(const Key('ping-success')));
-      final theme = Theme.of(context);
+      final theme = Theme.of(tester.element(find.text('Sign in to EventFlow')));
       expect(theme.brightness, brightness);
       expect(theme.colorScheme.primary, palette.primary);
       expect(theme.colorScheme.surface, palette.background);
-      expect(AppPalette.of(context), same(palette));
-
-      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor ?? theme.scaffoldBackgroundColor, palette.background);
-      final icon = tester.widget<Icon>(find.byKey(const Key('ping-success-icon')));
-      expect(icon.color, palette.statusSuccessForeground);
-      expect(find.text('API status: ok'), findsOneWidget);
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
+      await closeApp(tester);
     });
   }
 
