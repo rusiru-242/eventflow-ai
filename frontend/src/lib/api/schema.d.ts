@@ -2294,6 +2294,7 @@ export interface components {
             endsAt?: string | null;
             objectives: string;
             requirements: components["schemas"]["PlanningRequirements"];
+            platformCurrency: string;
         };
         AiProgressInput: {
             /** Format: uuid */

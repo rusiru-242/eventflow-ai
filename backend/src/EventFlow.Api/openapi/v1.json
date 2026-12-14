@@ -9298,6 +9298,7 @@
         "required": [
           "eventId",
           "objectives",
+          "platformCurrency",
           "requirements",
           "timeZone",
           "title"
@@ -9337,6 +9338,9 @@
           },
           "requirements": {
             "$ref": "#/components/schemas/PlanningRequirements"
+          },
+          "platformCurrency": {
+            "type": "string"
           }
         },
         "additionalProperties": false
