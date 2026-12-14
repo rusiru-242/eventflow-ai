@@ -5,6 +5,9 @@ import 'app_tokens.dart';
 /// Material 3 themes built from the EventFlow design tokens (same colours, type scale and radius as the web).
 /// Widgets read the extra roles (success, warning, info, status tones) with `AppPalette.of(context)`.
 abstract final class AppTheme {
+  /// Bundled (assets/fonts, OFL), the same family as the web.
+  static const fontFamily = 'Inter';
+
   static ThemeData light() => _build(AppPalette.light, Brightness.light);
 
   static ThemeData dark() => _build(AppPalette.dark, Brightness.dark);
@@ -46,7 +49,13 @@ abstract final class AppTheme {
     );
 
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.radiusMd));
-    final base = ThemeData(colorScheme: scheme, useMaterial3: true, brightness: brightness);
+    final base = ThemeData(
+      colorScheme: scheme,
+      useMaterial3: true,
+      brightness: brightness,
+      fontFamily: fontFamily,
+      materialTapTargetSize: MaterialTapTargetSize.padded, // 48 dp targets on every platform
+    );
 
     return base.copyWith(
       scaffoldBackgroundColor: p.background,
@@ -88,7 +97,13 @@ abstract final class AppTheme {
   }
 
   static TextStyle? _style(TextStyle? base, ({double size, double height}) t, FontWeight weight, Color color) =>
-      base?.copyWith(fontSize: t.size, height: t.height / t.size, fontWeight: weight, color: color);
+      base?.copyWith(
+        fontSize: t.size,
+        height: t.height / t.size,
+        fontWeight: weight,
+        color: color,
+        fontVariations: [FontVariation('wght', weight.value.toDouble())], // Inter is a variable font
+      );
 
   static TextTheme _textTheme(TextTheme base, AppPalette p) => base.copyWith(
     displaySmall: _style(base.displaySmall, AppTokens.textDisplay, FontWeight.w700, p.foreground),

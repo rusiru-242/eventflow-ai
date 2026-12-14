@@ -185,4 +185,15 @@ as a failing test.
 the OKLCH tokens to sRGB), radius and type scale; `app_theme.dart` builds the Material 3 `ThemeData` from them.
 Widgets read extra roles with `AppPalette.of(context).statusSuccess`. A frontend unit test
 (`src/styles/mobile-tokens.test.ts`) recomputes the colours from `index.css` and fails if the Dart file drifts.
-The mobile app uses the platform font until Phase 12 bundles Inter.
+Inter is bundled (`mobile/assets/fonts`, SIL Open Font License), so the app needs no font download.
+
+- **Navigation:** a bottom bar built from permissions (Discover, Tickets, My events, Approvals, Alerts); the account
+  is in the app bar. Detail screens are pushed above it.
+- **States:** every screen that loads uses `AsyncView` (loading, error with retry, empty, content, pull to refresh)
+  from `lib/shared/widgets/states.dart`.
+- **Status:** `StatusChip` shows an icon, a word and the status colour; colour is never the only signal.
+- **Accessibility:** 48 dp targets (`MaterialTapTargetSize.padded`), semantics labels on icons and the QR code, live
+  regions for scan results and errors, and layouts that scroll. Widget tests run the screens at 2.0 text scale in
+  light and dark.
+- **Times and money:** times in the event's time zone with its offset; money from the API's decimal strings.
+- **The QR code** is always black on white, and the screen brightens while it is shown.

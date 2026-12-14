@@ -417,3 +417,29 @@ Handler map (`OutboxRouter`):
 | `resource.shortage_detected` | users with `allocations.confirm`, and each affected event's organizer who did not get that note | `/admin/resources/shortages`; organizers: their event |
 | `notification.email` | (sends one e-mail) | |
 
+## Push provider boundary
+
+The outbox dispatcher applies the user's `Push` preference and, for each active device whose session is still alive,
+writes one `notification.push` message (device id and notification id, no token). Handling it reads the token and
+calls `IPushSender`:
+
+| Environment | Sender | Behaviour |
+|---|---|---|
+| Development | `LoggingPushSender` | logs the notification id and type; nothing is delivered |
+| Others | `NotConfiguredPushSender` | nothing is queued |
+
+`InvalidToken` revokes the device; a temporary failure is an exception and the message is retried like any other.
+
+The FCM sender (Phase 19) will replace these. Configuration keys it will need (names only; values come from the
+environment or a secret store, never from the repository): `Push:Fcm:ProjectId` and `Push:Fcm:ServiceAccountJson`.
+In the app, `PushTokenProvider` is the matching boundary: `NoPushTokenProvider` returns no token until Firebase is
+added, so no device registers yet. iOS will also need an APNs key uploaded to Firebase.
+
+## Mobile app
+
+`mobile/lib` has `core` (configuration, API client, auth, router, theme), `features/<name>` (repository and screens)
+and `shared`. State is Riverpod; navigation is GoRouter with a redirect guard based on the session and permissions.
+The API client and models are written by hand against `openapi/v1.json` (only the endpoints the app uses). Live
+notifications use a small SignalR JSON-protocol client over a WebSocket: it negotiates through the authenticated HTTP
+client, reconnects with backoff (1 to 30 s) and on resume, and reloads after each connect. The camera and the hub
+socket sit behind providers, so tests replace them.

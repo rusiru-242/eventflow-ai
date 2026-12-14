@@ -35,7 +35,9 @@ function readinessFixture(overrides: Partial<Readiness> = {}): Readiness {
         key: 'dates',
         label: 'Start and end time',
         ok: true,
-        detail: '2027-03-01T13:30:00Z to 2027-03-01T17:30:00Z (Asia/Colombo).',
+        detail: 'Set.',
+        startsAt: '2027-03-01T13:30:00Z',
+        endsAt: '2027-03-01T17:30:00Z',
         link: '/organizer/events/e1',
         requiredFor: ['submit'],
         expiresAt: null,
@@ -52,6 +54,7 @@ function readinessFixture(overrides: Partial<Readiness> = {}): Readiness {
     ],
     warnings: [],
     evaluatedAt: '2026-12-13T10:00:00Z',
+    timeZone: 'Asia/Colombo',
     version: '41',
     ...overrides,
   }

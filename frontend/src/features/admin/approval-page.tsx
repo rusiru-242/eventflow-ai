@@ -22,6 +22,7 @@ import { Facts } from '@/features/admin/ui'
 import { usePermission } from '@/features/auth/session'
 import { useEventReadiness } from '@/features/organizer/api'
 import type { ApprovalDecisionType, ApprovalDetail } from '@/lib/api/types'
+import { readinessDetail } from '@/lib/readiness'
 import { eventWhen, formatDateTime } from '@/lib/dates'
 import { describeError } from '@/lib/errors'
 import { usePageMeta } from '@/lib/seo'
@@ -150,7 +151,7 @@ function ReadinessSnapshot({ eventId }: { eventId: string }) {
               <span>{item.label}</span>
               <span className="text-muted-foreground">
                 {item.ok ? 'Done' : 'Not done'}
-                {item.detail ? ` — ${item.detail}` : ''}
+                {item.detail ? ` — ${readinessDetail(item, readiness.data.timeZone)}` : ''}
               </span>
             </li>
           ))}

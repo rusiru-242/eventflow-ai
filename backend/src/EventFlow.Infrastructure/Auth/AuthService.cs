@@ -199,7 +199,7 @@ public sealed partial class AuthService(
             return null;
         }
 
-        var (accessToken, accessExpires) = await CreateAccessTokenAsync(user, cancellationToken);
+        var (accessToken, accessExpires) = await CreateAccessTokenAsync(user, rotation.FamilyId!.Value, cancellationToken);
         return new AuthSession(accessToken, accessExpires, rotation.Token!, rotation.ExpiresAt!.Value);
     }
 
@@ -368,18 +368,18 @@ public sealed partial class AuthService(
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
             ?? throw new InvalidOperationException("The user disappeared during login.");
-        var (accessToken, accessExpires) = await CreateAccessTokenAsync(user, cancellationToken);
         var (refreshToken, entity) = await refreshTokens.IssueAsync(userId, familyId, ip, cancellationToken);
+        var (accessToken, accessExpires) = await CreateAccessTokenAsync(user, entity.FamilyId, cancellationToken);
         return new AuthSession(accessToken, accessExpires, refreshToken, new DateTimeOffset(entity.ExpiresAt, TimeSpan.Zero));
     }
 
     private async Task<(string Token, DateTimeOffset ExpiresAt)> CreateAccessTokenAsync(
-        ApplicationUser user, CancellationToken cancellationToken)
+        ApplicationUser user, Guid sessionId, CancellationToken cancellationToken)
     {
         var (roles, permissions) = await LoadAccessAsync(user.Id, cancellationToken);
         var profile = await db.UserProfiles.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == user.Id, cancellationToken);
         var name = profile is null ? user.Email! : $"{profile.FirstName} {profile.LastName}".Trim();
-        return accessTokens.Create(new AccessTokenSubject(user.Id, user.Email!, name, user.SecurityStamp, roles, permissions));
+        return accessTokens.Create(new AccessTokenSubject(user.Id, user.Email!, name, user.SecurityStamp, roles, permissions, sessionId));
     }
 
     /// <summary>After a password change or reset: every session ends (the stamp was already rotated by Identity).</summary>

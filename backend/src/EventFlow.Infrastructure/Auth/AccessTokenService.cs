@@ -9,7 +9,7 @@ namespace EventFlow.Infrastructure.Auth;
 /// <summary>Who an access token is for.</summary>
 public sealed record AccessTokenSubject(
     Guid UserId, string Email, string DisplayName, string? SecurityStamp,
-    IReadOnlyCollection<string> Roles, IReadOnlyCollection<string> Permissions);
+    IReadOnlyCollection<string> Roles, IReadOnlyCollection<string> Permissions, Guid SessionId);
 
 /// <summary>Creates HS256 access tokens (15 minutes by default).</summary>
 public sealed class AccessTokenService(IOptions<JwtOptions> options, TimeProvider timeProvider)
@@ -30,6 +30,7 @@ public sealed class AccessTokenService(IOptions<JwtOptions> options, TimeProvide
             new(AuthClaims.Name, subject.DisplayName),
             new(AuthClaims.SecurityStampHash, TokenHashing.SecurityStampHash(subject.SecurityStamp)),
             new(AuthClaims.TokenId, Guid.CreateVersion7().ToString("N")),
+            new(AuthClaims.SessionId, subject.SessionId.ToString()),
         };
         claims.AddRange(subject.Roles.Order(StringComparer.Ordinal).Select(r => new Claim(AuthClaims.Role, r)));
         claims.AddRange(subject.Permissions.Order(StringComparer.Ordinal).Select(p => new Claim(AuthClaims.Permission, p)));

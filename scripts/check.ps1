@@ -35,7 +35,9 @@ foreach ($t in $Targets) {
         }
         'mobile' {
             Invoke-CheckStep 'mobile: pub get + analyze + test' 'mobile' @(
-                { flutter pub get }, { flutter analyze }, { flutter test })
+                { flutter pub get },
+                { dart format --output=none --set-exit-if-changed lib test integration_test test_driver },
+                { flutter analyze }, { flutter test })
         }
         'ai' {
             $script:bin = Join-Path $root 'ai-service\.venv\Scripts'

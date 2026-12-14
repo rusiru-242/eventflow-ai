@@ -1,8 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required for release builds to call the EventFlow API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- QR check-in scanner and (Android 13+) notifications; both asked for at run time. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
-        android:label="eventflow_mobile"
+        android:label="EventFlow"
+        android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

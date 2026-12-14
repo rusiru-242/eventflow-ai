@@ -82,4 +82,38 @@ public class ShortageNotificationTests(AuthFixture fixture) : IClassFixture<Auth
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         (await MessagesAsync(item)).Should().Be(1);
     }
+
+    [Theory]
+    [InlineData("Maintenance")]
+    [InlineData("Retired")]
+    public async Task Taking_a_needed_unit_out_of_service_by_hand_notifies(string status)
+    {
+        var item = await kit.EquipmentAsync(2, serialized: true);
+        await AllocationAsync(item, 2, status == "Maintenance" ? 44 : 45);
+        var units = await EventKit.JsonAsync(await AuthApi.GetAsync(kit.Client, $"/api/v1/equipment/{item}/units", await kit.ManagerAsync()));
+        var unit = units.AsArray()[0]!;
+
+        var response = await AuthApi.SendAsync(kit.Client, HttpMethod.Put, $"/api/v1/equipment-units/{unit["id"]}",
+            new { serialNumber = unit["serialNumber"]!.GetValue<string>(), status }, await kit.ManagerAsync());
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await MessagesAsync(item)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_damaged_unit_that_another_booking_needs_notifies()
+    {
+        var item = await kit.EquipmentAsync(2, serialized: true);
+        var now = await AllocationAsync(item, 1, 46);
+        await AllocationAsync(item, 2, 47);
+        (await kit.ConfirmAsync(now)).EnsureSuccessStatusCode();
+        var units = await EventKit.JsonAsync(await AuthApi.GetAsync(kit.Client, $"/api/v1/equipment/{item}/units", await kit.ManagerAsync()));
+        var unit = units.AsArray()[0]!["id"]!.GetValue<Guid>();
+        (await kit.MoveAsync(now, "CheckOut", 1, unit)).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await MessagesAsync(item)).Should().Be(0);
+
+        (await kit.MoveAsync(now, "Damaged", 1, unit)).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        (await MessagesAsync(item)).Should().Be(1);
+    }
 }

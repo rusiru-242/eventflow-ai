@@ -346,6 +346,7 @@ export function createStaffMock(role: RoleName) {
           items: [{ key: 'dates', label: 'Start and end time', ok: true, detail: '', link: null, requiredFor: [] }],
           warnings: [],
           evaluatedAt: at(0),
+          timeZone: 'Asia/Colombo',
           version: '1',
         })
       case 'GET /approval-policies':

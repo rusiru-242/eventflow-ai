@@ -17,6 +17,9 @@ public static class NotificationCatalog
     /// <summary>Internal outbox type: one e-mail to one user, written by the dispatcher (never a notification type).</summary>
     public const string EmailMessageType = "notification.email";
 
+    /// <summary>Internal outbox type: one push to one device, written by the dispatcher (never a notification type).</summary>
+    public const string PushMessageType = "notification.push";
+
     public static IReadOnlyList<string> Types { get; } =
     [
         OutboxTypes.EventCancelled, OutboxTypes.RegistrationCancelled, OutboxTypes.RegistrationPromoted,
@@ -27,8 +30,8 @@ public static class NotificationCatalog
         OutboxTypes.EventScheduled, OutboxTypes.ResourceShortageDetected,
     ];
 
-    /// <summary>The channels a user can turn on or off (Push arrives with the mobile app, Phase 12).</summary>
-    public static IReadOnlyList<NotificationChannel> Channels { get; } = [NotificationChannel.InApp, NotificationChannel.Email];
+    /// <summary>The channels a user can turn on or off (Push reaches registered phones; delivery needs Phase 19).</summary>
+    public static IReadOnlyList<NotificationChannel> Channels { get; } = [NotificationChannel.InApp, NotificationChannel.Email, NotificationChannel.Push];
 
     public static bool IsKnownType(string type) => Types.Contains(type, StringComparer.Ordinal);
 
@@ -66,10 +69,10 @@ public static class NotificationCatalog
         return [.. Types.Where(t => Audience[t] is var audience && (audience.Length == 0 || audience.Any(hasPermission)))];
     }
 
-    /// <summary>Defaults: in-app for everything; e-mail for approvals, registrations and event cancellations.</summary>
+    /// <summary>Defaults: in-app and push for everything; e-mail for approvals, registrations and event cancellations.</summary>
     public static bool DefaultEnabled(NotificationChannel channel, string type) => channel switch
     {
-        NotificationChannel.InApp => true,
+        NotificationChannel.InApp or NotificationChannel.Push => true,
         NotificationChannel.Email => type.StartsWith("approval.", StringComparison.Ordinal)
                                      || type.StartsWith("registration.", StringComparison.Ordinal)
                                      || type == OutboxTypes.EventCancelled,

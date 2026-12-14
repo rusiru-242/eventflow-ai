@@ -28,11 +28,12 @@ public sealed class AuditInterceptor(
         "RequestHash", "ResponseBody", "Arguments", "Payload", "RowVersion",
     };
 
+    // Device registrations are audited explicitly (DeviceService): refreshing last_seen_at is not worth a row.
     // Delivery records are not business state: the outbox (written with each business change, then marked processed by
     // the dispatcher) and in-app notifications (created by the dispatcher, marked read by their owner). Auditing them
     // would add a row for every message and every click and copy notification text into the audit log.
     private static readonly HashSet<Type> ExcludedEntities =
-        [typeof(RefreshToken), typeof(ApplicationUserToken), typeof(OutboxMessage), typeof(Notification)];
+        [typeof(RefreshToken), typeof(ApplicationUserToken), typeof(OutboxMessage), typeof(Notification), typeof(DeviceToken)];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {

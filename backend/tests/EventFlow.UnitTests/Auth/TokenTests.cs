@@ -28,7 +28,7 @@ public class TokenTests
 
     private static readonly AccessTokenSubject Subject = new(
         Guid.CreateVersion7(), "ada@example.test", "Ada Lovelace", "STAMP-1",
-        ["EventOrganizer", "Attendee"], ["events.create", "registrations.create"]);
+        ["EventOrganizer", "Attendee"], ["events.create", "registrations.create"], Guid.CreateVersion7());
 
     [Fact]
     public async Task Access_token_has_the_designed_claims_and_a_15_minute_lifetime()

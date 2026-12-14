@@ -16,6 +16,7 @@ internal static class RateLimitPolicies
     public const string NotificationsHub = "notifications-hub";
     public const string AttendeeExport = "attendee-export";
     public const string AuditExport = "audit-export";
+    public const string Devices = "devices";
 }
 
 internal static class RateLimitingConfiguration
@@ -50,6 +51,8 @@ internal static class RateLimitingConfiguration
             AddPerMinute(options, RateLimitPolicies.AttendeeExport, configuration.GetValue("RateLimiting:AttendeeExportsPerMinute", 5));
 
             AddPerMinute(options, RateLimitPolicies.AuditExport, configuration.GetValue("RateLimiting:AuditExportsPerMinute", 3));
+            // Push registrations per IP (an app registers once per start and on token changes).
+            AddPerMinute(options, RateLimitPolicies.Devices, configuration.GetValue("RateLimiting:DeviceChangesPerMinute", 20));
 
             options.OnRejected = async (context, cancellationToken) =>
             {

@@ -154,8 +154,27 @@ API log (no e-mail is sent).
 | `PUT /me/profile` | `{ firstName, lastName, timeZone }` | **204** | 400 |
 | `POST /me/change-password` | `{ currentPassword, newPassword }` | **204**: every session ends (sign in again) | 400 (wrong current password, policy, same as current) |
 | `GET /me/dashboard` | | **200** `{ upcomingRegistrations, nextRegistrations: [registration, at most 5], validTickets, waitlistEntries, unreadNotifications, recentNotifications: [notification, at most 5] }` | 401 |
-| `GET /me/notification-preferences` | | **200** `{ channels: ["InApp","Email"], types: [..], items: [{ channel, type, enabled, isDefault }] }`: every channel × type that applies to the caller (attendee types for everyone, staff types by permission) with its effective setting; `isDefault` when no stored preference overrides it (the default is on) | 401 |
+| `GET /me/notification-preferences` | | **200** `{ channels: ["InApp","Email","Push"], types: [..], items: [{ channel, type, enabled, isDefault }] }`: every channel × type that applies to the caller (attendee types for everyone, staff types by permission) with its effective setting; `isDefault` when no stored preference overrides it (the default is on) | 401 |
 | `PUT /me/notification-preferences` | `{ items: [{ channel, type, enabled }] }` (`type` `*` = every type of the channel) | **200** the same shape as `GET`. Only the given pairs change | 400 (unknown channel or type, or a type that does not apply to the caller) |
+
+### Push devices: `/api/v1/me/devices`
+
+A registration belongs to the caller and to the sign-in session it was made in. The token is write-only: no response,
+audit entry or log contains it.
+
+| Method & path | Body | Success | Errors |
+|---|---|---|---|
+| `GET /me/devices` | | **200** `[{ id, platform, createdAt, lastSeenAt, currentSession }]`: the caller's active devices | 401 |
+| `POST /me/devices` | `{ platform: "android"\|"ios", token }` (printable, at most 512 characters) | **200** the device. Idempotent: registering the same token again refreshes it | 400; 401; 429 |
+| `DELETE /me/devices/{id}` | | **204** | 401; 404 (missing or another user's); 429 |
+
+- At most 10 active devices per user; a new one replaces the one seen longest ago.
+- A token registered by another account moves to the latest one (the same phone, a different user).
+- `POST` and `DELETE` are limited to 20 a minute (`RateLimiting:DeviceChangesPerMinute`).
+- Logout, logout-all, password change or reset, an admin lock or role change and refresh-token reuse revoke the
+  registrations of the sessions they end.
+- Push is a third notification preference channel. No push is delivered yet (see SYSTEM_ARCHITECTURE.md, Push
+  provider boundary).
 
 ## Administration
 

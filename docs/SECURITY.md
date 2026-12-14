@@ -74,6 +74,30 @@ Reloading the web app runs a **silent refresh**: the cookie is exchanged for a n
 call triggers one shared refresh and one retry. If the refresh fails, the session is cleared and protected pages go to
 sign-in.
 
+### The mobile app
+
+- The refresh token is the only credential stored, in `flutter_secure_storage` (Android Keystore / iOS Keychain,
+  `first_unlock_this_device`). The access token lives in memory. `android:allowBackup="false"` keeps app data out of
+  device backups.
+- The same storage holds the offline copies of the account (`GET /me`) and of the attendee's tickets with their QR
+  payloads. A QR payload admits its holder, so it is treated like a credential.
+- Refreshing is **single-flight**: concurrent requests share one refresh, because a second use of a rotated token
+  would end the whole session. A refused refresh (expired, revoked, reused) signs the user out and wipes the storage.
+  Being offline does not sign anyone out.
+- Sign-out calls the API (which also revokes this session's push registration) and then wipes the storage, even when
+  the API cannot be reached.
+- The app logs no requests, tokens or personal data. The hub token is sent in the `Authorization` header, never in
+  the URL.
+- Release builds require HTTPS; only Android debug builds allow plain HTTP, and only to `10.0.2.2` and localhost.
+  There is no certificate pinning.
+- The app switcher shows a blank cover; Android 13+ also gets no recents screenshot.
+
+### Push device tokens
+
+`device_tokens.token` is needed to send later, so it is stored as given (opaque provider token, not encrypted by the
+application) and set to NULL when revoked; `token_hash` (SHA-256) is used to find it. It is never logged, audited,
+put in an outbox payload or returned by the API.
+
 ### Security stamp: revoking issued access tokens
 
 Access tokens are stateless, so each authenticated request also checks the token's `sst` against the user's current

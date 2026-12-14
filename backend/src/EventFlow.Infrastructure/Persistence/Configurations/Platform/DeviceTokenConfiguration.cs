@@ -22,7 +22,8 @@ internal sealed class DeviceTokenConfiguration : IEntityTypeConfiguration<Device
         b.ToTable("device_tokens");
         b.Property(x => x.Token).HasMaxLength(512);
         b.RefersToUser(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-        b.HasIndex(x => x.Token).IsUnique().HasDatabaseName("ux_device_tokens_token");
-        b.HasIndex(x => x.UserId);
+        b.HasIndex(x => new { x.UserId, x.TokenHash }).IsUnique().HasDatabaseName("ux_device_tokens_user_id_token_hash");
+        b.HasIndex(x => x.TokenHash);
+        b.HasIndex(x => x.SessionId);
     }
 }

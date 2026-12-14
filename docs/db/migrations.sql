@@ -2422,3 +2422,105 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    DROP INDEX ix_device_tokens_user_id;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    DROP INDEX ux_device_tokens_token;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    ALTER TABLE device_tokens DROP CONSTRAINT ck_device_tokens_platform_enum;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    ALTER TABLE device_tokens ALTER COLUMN token DROP NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    ALTER TABLE device_tokens ADD revoked_at timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    ALTER TABLE device_tokens ADD session_id uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    ALTER TABLE device_tokens ADD token_hash bytea NOT NULL DEFAULT BYTEA E'\\x';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    DELETE FROM device_tokens WHERE platform = 'Web';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    UPDATE device_tokens SET token_hash = sha256(convert_to(token, 'UTF8'));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    CREATE INDEX ix_device_tokens_session_id ON device_tokens (session_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    CREATE INDEX ix_device_tokens_token_hash ON device_tokens (token_hash);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    CREATE UNIQUE INDEX ux_device_tokens_user_id_token_hash ON device_tokens (user_id, token_hash);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    ALTER TABLE device_tokens ADD CONSTRAINT ck_device_tokens_platform_enum CHECK (platform IN ('Android', 'iOS'));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261213142801_DeviceTokenSessions') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261213142801_DeviceTokenSessions', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

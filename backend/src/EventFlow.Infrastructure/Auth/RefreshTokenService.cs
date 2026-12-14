@@ -1,5 +1,6 @@
 using System.Net;
 using EventFlow.Domain.Access;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -136,11 +137,21 @@ public sealed class RefreshTokenService(EventFlowDbContext db, IOptions<JwtOptio
         return token is null ? null : (token.UserId, token.FamilyId);
     }
 
-    public Task<int> RevokeFamilyAsync(Guid familyId, string reason, CancellationToken cancellationToken = default) =>
-        RevokeWhereAsync(db.RefreshTokens.Where(t => t.FamilyId == familyId), reason, cancellationToken);
+    /// <summary>Ends one login session: its refresh tokens and the devices it registered for push.</summary>
+    public async Task<int> RevokeFamilyAsync(Guid familyId, string reason, CancellationToken cancellationToken = default)
+    {
+        await DeviceService.RevokeAsync(db.DeviceTokens.Where(d => d.SessionId == familyId), Now, cancellationToken);
+        return await RevokeWhereAsync(db.RefreshTokens.Where(t => t.FamilyId == familyId), reason, cancellationToken);
+    }
 
-    public Task<int> RevokeAllForUserAsync(Guid userId, string reason, CancellationToken cancellationToken = default) =>
-        RevokeWhereAsync(db.RefreshTokens.Where(t => t.UserId == userId), reason, cancellationToken);
+    /// <summary>Ends every session of a user, and so every push registration.</summary>
+    public async Task<int> RevokeAllForUserAsync(Guid userId, string reason, CancellationToken cancellationToken = default)
+    {
+        await DeviceService.RevokeAsync(db.DeviceTokens.Where(d => d.UserId == userId), Now, cancellationToken);
+        return await RevokeWhereAsync(db.RefreshTokens.Where(t => t.UserId == userId), reason, cancellationToken);
+    }
+
+    private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
     private Task<int> RevokeWhereAsync(IQueryable<RefreshToken> tokens, string reason, CancellationToken cancellationToken)
     {

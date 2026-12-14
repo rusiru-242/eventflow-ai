@@ -1,7 +1,8 @@
 import { CircleCheck, CircleDashed, Clock, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Readiness } from '@/lib/api/types'
-import { formatDateTime, relativeTime } from '@/lib/dates'
+import { relativeTime } from '@/lib/dates'
+import { readinessDetail } from '@/lib/readiness'
 
 const STEP_LABELS: Record<string, string> = {
   submit: 'submit',
@@ -13,13 +14,6 @@ const STEP_LABELS: Record<string, string> = {
 /** The API's links are app-relative paths; anything else is shown without a link. */
 function appLink(link: string | null | undefined): string | null {
   return link && link.startsWith('/') && !link.startsWith('//') ? link : null
-}
-
-const UTC_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z/g
-
-/** The API writes times in its sentences as UTC ISO-8601; show them in the event's time zone. */
-function localTimes(text: string, timeZone: string): string {
-  return text.replace(UTC_TIME, (iso) => formatDateTime(iso, timeZone))
 }
 
 /**
@@ -53,7 +47,7 @@ export function ReadinessChecklist({ readiness, timeZone }: { readiness: Readine
                     </span>
                   ) : null}
                 </div>
-                <p className="text-sm text-muted-foreground">{localTimes(item.detail, timeZone)}</p>
+                <p className="text-sm text-muted-foreground">{readinessDetail(item, timeZone)}</p>
                 {item.expiresAt ? (
                   <p className="inline-flex items-center gap-1 text-xs text-status-warning-foreground">
                     <Clock className="size-3.5" aria-hidden="true" />
