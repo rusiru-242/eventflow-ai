@@ -1,0 +1,119 @@
+{
+  "name": "workshop",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Pottery workshop",
+    "description": "A hands-on beginner workshop.",
+    "category": "Workshop",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T07:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 20,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T07:00:00Z"
+      },
+      "durationHours": 3,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Sinks"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Tables",
+          "quantity": 6
+        }
+      ],
+      "budgetLimit": "60000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A three hour beginner workshop for 20 people.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Welcome",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 10
+          },
+          {
+            "title": "Demonstration",
+            "startOffsetMinutes": 10,
+            "durationMinutes": 30
+          },
+          {
+            "title": "Hands-on practice",
+            "startOffsetMinutes": 40,
+            "durationMinutes": 100
+          },
+          {
+            "title": "Wrap-up",
+            "startOffsetMinutes": 140,
+            "durationMinutes": 40
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Book the studio",
+            "dueDaysBeforeEvent": 30,
+            "priority": "High"
+          },
+          {
+            "title": "Order clay",
+            "dueDaysBeforeEvent": 14,
+            "priority": "Medium"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 20,
+          "requiredFeatures": [
+            "Sinks"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Tables",
+            "quantity": 6
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Studio hire",
+              "amount": "30000.00"
+            },
+            {
+              "category": "Other",
+              "description": "Clay and tools",
+              "amount": "20000.00"
+            }
+          ],
+          "total": "50000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "Participants bring an apron."
+        ]
+      },
+      "risks": [
+        {
+          "message": "Kiln availability",
+          "severity": "Info"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

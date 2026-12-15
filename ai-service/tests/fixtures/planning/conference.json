@@ -1,0 +1,159 @@
+{
+  "name": "conference",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Colombo Data Conference",
+    "description": "A one day conference for data engineers.",
+    "category": "Conference",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T12:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 300,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T12:00:00Z"
+      },
+      "durationHours": 8,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Projector",
+        "WiFi"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Microphones",
+          "quantity": 10
+        },
+        {
+          "categoryOrItem": "Projector",
+          "quantity": 3
+        }
+      ],
+      "budgetLimit": "2500000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A one day conference for about 300 engineers with two tracks and a networking break.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Registration",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 45
+          },
+          {
+            "title": "Keynote",
+            "startOffsetMinutes": 45,
+            "durationMinutes": 60
+          },
+          {
+            "title": "Track sessions",
+            "startOffsetMinutes": 105,
+            "durationMinutes": 180
+          },
+          {
+            "title": "Lunch",
+            "startOffsetMinutes": 285,
+            "durationMinutes": 60
+          },
+          {
+            "title": "Panel",
+            "startOffsetMinutes": 345,
+            "durationMinutes": 75
+          },
+          {
+            "title": "Closing",
+            "startOffsetMinutes": 420,
+            "durationMinutes": 60
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Confirm venue",
+            "dueDaysBeforeEvent": 90,
+            "priority": "High"
+          },
+          {
+            "title": "Invite speakers",
+            "dueDaysBeforeEvent": 75,
+            "priority": "High"
+          },
+          {
+            "title": "Open registration",
+            "dueDaysBeforeEvent": 60,
+            "priority": "Medium"
+          },
+          {
+            "title": "Print badges",
+            "dueDaysBeforeEvent": 5,
+            "priority": "Low"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 300,
+          "requiredFeatures": [
+            "Projector",
+            "WiFi"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Microphones",
+            "quantity": 10
+          },
+          {
+            "category": "Projector",
+            "quantity": 3
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Hall hire",
+              "amount": "900000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Lunch and refreshments",
+              "amount": "750000.00"
+            },
+            {
+              "category": "Equipment",
+              "description": "AV hire",
+              "amount": "250000.00"
+            },
+            {
+              "category": "Marketing",
+              "description": "Promotion",
+              "amount": "150000.00"
+            }
+          ],
+          "total": "2050000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "Speakers confirm by the due date."
+        ]
+      },
+      "risks": [
+        {
+          "message": "Speaker cancellation",
+          "severity": "Warning"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

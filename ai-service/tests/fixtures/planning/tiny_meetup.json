@@ -1,0 +1,88 @@
+{
+  "name": "tiny_meetup",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Rust meetup",
+    "description": "An informal evening talk.",
+    "category": "Meetup",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T06:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 8,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T06:00:00Z"
+      },
+      "durationHours": 2,
+      "format": "InPerson",
+      "requiredVenueFeatures": [],
+      "equipmentWishes": [],
+      "budgetLimit": "15000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A small two hour meetup for 8 people.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Arrivals",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 15
+          },
+          {
+            "title": "Talk",
+            "startOffsetMinutes": 15,
+            "durationMinutes": 45
+          },
+          {
+            "title": "Discussion",
+            "startOffsetMinutes": 60,
+            "durationMinutes": 60
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Book a room",
+            "dueDaysBeforeEvent": 14,
+            "priority": "Medium"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 8,
+          "requiredFeatures": [],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Small room",
+              "amount": "8000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Snacks",
+              "amount": "4000.00"
+            }
+          ],
+          "total": "12000.00",
+          "currency": "LKR"
+        },
+        "assumptions": []
+      },
+      "risks": []
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

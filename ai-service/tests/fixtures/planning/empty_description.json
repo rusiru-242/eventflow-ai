@@ -1,0 +1,105 @@
+{
+  "name": "empty_description",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Team offsite",
+    "description": null,
+    "category": null,
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T09:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 25,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T09:00:00Z"
+      },
+      "durationHours": 5,
+      "format": "InPerson",
+      "requiredVenueFeatures": [],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Whiteboards",
+          "quantity": 3
+        }
+      ],
+      "budgetLimit": null,
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A five hour team offsite for 25 people.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Kick-off",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 30
+          },
+          {
+            "title": "Workshops",
+            "startOffsetMinutes": 30,
+            "durationMinutes": 180
+          },
+          {
+            "title": "Lunch",
+            "startOffsetMinutes": 210,
+            "durationMinutes": 60
+          },
+          {
+            "title": "Planning",
+            "startOffsetMinutes": 270,
+            "durationMinutes": 30
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Book a room",
+            "dueDaysBeforeEvent": 14,
+            "priority": "Medium"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 25,
+          "requiredFeatures": [],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Whiteboards",
+            "quantity": 3
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Room hire",
+              "amount": "60000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Lunch",
+              "amount": "40000.00"
+            }
+          ],
+          "total": "100000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "No budget limit was given."
+        ]
+      },
+      "risks": []
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}
