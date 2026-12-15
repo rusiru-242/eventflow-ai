@@ -185,12 +185,15 @@ public sealed class AiRunService(
     {
         var rows = await db.AiProposals.AsNoTracking().Where(p => p.WorkflowId == runId)
             .OrderByDescending(p => p.Version).ToListAsync(ct);
-        return [.. rows.Select(StoredProposal.ToContract)];
+        var ids = rows.Select(r => r.Id).ToList();
+        var results = (await db.AiValidationResults.AsNoTracking().Where(v => ids.Contains(v.ProposalId)).OrderBy(v => v.Id).ToListAsync(ct))
+            .ToLookup(v => v.ProposalId);
+        return [.. rows.Select(r => StoredProposal.ToContract(r, [.. results[r.Id].Select(ProposalReviews.ToResult)]))];
     }
 
     private static AiRunSummary Summary(AiWorkflow r, string title, Guid? proposalId) =>
         new(r.Id, r.EventId, title, r.Status, r.ProgressStep, r.ProgressPercent, r.AttemptCount, r.Error, r.Model, r.CorrelationId,
-            r.CreatedAt, r.StartedAt, r.FinishedAt, proposalId);
+            r.CreatedAt, r.StartedAt, r.FinishedAt, proposalId, r.TokensUsed, IsSample: r.CorrelationId is null);
 
     private static ProblemException RunNotFound() => ProblemException.NotFound("The AI run does not exist.");
 }

@@ -15,7 +15,8 @@ namespace EventFlow.Infrastructure.Ai;
 /// bounded and checked against the database before anything is stored, and nothing in it books anything.
 /// </summary>
 public sealed partial class AiCallbackService(
-    EventFlowDbContext db, AuditWriter audit, PlatformSettings platform, TimeProvider timeProvider)
+    EventFlowDbContext db, AuditWriter audit, PlatformSettings platform, TimeProvider timeProvider,
+    Microsoft.Extensions.Options.IOptions<AiServiceOptions> options)
 {
     private const int MaxText = 500;
 
@@ -74,11 +75,19 @@ public sealed partial class AiCallbackService(
         return await WithRunAsync(input.RunId, input.DispatchId, async (run, now) =>
         {
             var version = (await db.AiProposals.Where(p => p.EventId == run.EventId).MaxAsync(p => (int?)p.Version, ct) ?? 0) + 1;
+            AiProposalStatus[] replaceable = [AiProposalStatus.Draft, AiProposalStatus.Validated, AiProposalStatus.Invalid];
             foreach (var older in await db.AiProposals
-                         .Where(p => p.EventId == run.EventId && p.Status == AiProposalStatus.Draft).ToListAsync(ct))
+                         .Where(p => p.EventId == run.EventId && replaceable.Contains(p.Status)).ToListAsync(ct))
             {
                 older.Status = AiProposalStatus.Superseded;
             }
+
+            var ev = await db.Events.AsNoTracking().FirstAsync(e => e.Id == run.EventId, ct);
+            var request = await db.EventRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == run.EventRequestId, ct);
+            var facts = new ProposalFacts(ev.StartsAt, ev.EndsAt, request?.ExpectedAttendance ?? input.Requirements.ExpectedAttendance,
+                request?.BudgetLimit, await platform.DefaultCurrencyAsync(ct), options.Value.BudgetTolerancePercent);
+            var results = ProposalValidator.Validate(input, facts);
+            var valid = ProposalValidator.IsValid(results);
 
             var proposal = new AiProposal
             {
@@ -87,25 +96,31 @@ public sealed partial class AiCallbackService(
                 Version = version,
                 SchemaVersion = input.SchemaVersion,
                 Payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, input.VenueOptions, input.ResourcePlan,
-                    input.CostEstimate, input.Risks, input.RequiredApprovals, input.ComplianceFlags), StoredProposal.Json),
+                    input.CostEstimate, input.Risks, input.RequiredApprovals, input.ComplianceFlags, input.Plan), StoredProposal.Json),
+                Status = valid ? AiProposalStatus.Validated : AiProposalStatus.Invalid,
             };
             db.AiProposals.Add(proposal);
             db.AiProposalItems.AddRange(Items(proposal.Id, input));
+            db.AiValidationResults.AddRange(results.Select(r => new AiValidationResult
+            {
+                ProposalId = proposal.Id, RuleCode = r.RuleCode, Severity = r.Severity, Passed = r.Passed, Message = r.Message,
+            }));
             run.AwaitReview(now);
-            Outbox.Add(db, OutboxTypes.AiProposalReady, new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id }, now);
+            Outbox.Add(db, valid ? OutboxTypes.AiProposalReady : OutboxTypes.AiProposalInvalid,
+                new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id }, now);
             audit.Add(AiAuditActions.ProposalSubmitted, AiAuditActions.RunEntity, run.Id.ToString(), null,
-                new { run.EventId, proposalId = proposal.Id, version });
-            return new ProposalSubmissionResponse(proposal.Id, version, run.Id, run.Status);
+                new { run.EventId, proposalId = proposal.Id, version, valid, failed = results.Where(r => !r.Passed).Select(r => r.RuleCode) });
+            return new ProposalSubmissionResponse(proposal.Id, version, run.Id, run.Status, proposal.Status);
         }, ct);
     }
 
     private async Task<ProposalSubmissionResponse?> ExistingAsync(Guid runId, CancellationToken ct)
     {
         var found = await db.AiProposals.AsNoTracking().Where(p => p.WorkflowId == runId)
-            .OrderByDescending(p => p.Version).Select(p => new { p.Id, p.Version }).FirstOrDefaultAsync(ct);
+            .OrderByDescending(p => p.Version).Select(p => new { p.Id, p.Version, p.Status }).FirstOrDefaultAsync(ct);
         return found is null
             ? null
-            : new ProposalSubmissionResponse(found.Id, found.Version, runId, AiWorkflowStatus.AwaitingReview);
+            : new ProposalSubmissionResponse(found.Id, found.Version, runId, AiWorkflowStatus.AwaitingReview, found.Status);
     }
 
     /// <summary>Runs a change under the event and run locks, only for the current dispatch of an active run.</summary>

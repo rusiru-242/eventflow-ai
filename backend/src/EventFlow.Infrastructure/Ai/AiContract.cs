@@ -82,6 +82,27 @@ public sealed record ProposalCostEstimate(IReadOnlyList<ProposalCostLine> Lines,
 
 public sealed record ProposalRisk(string Code, ValidationSeverity Severity, string Message);
 
+// ---- Planning section (Phase 14, additive and optional) ----------------------------------------------------------
+// Written by the planning agent. Times are offsets from the event start; nothing here is a date the model chose.
+
+public sealed record PlanAgendaItem(string Title, int StartOffsetMinutes, int DurationMinutes, string? Description);
+
+public sealed record PlanTask(string Title, int DueDaysBeforeEvent, string Priority);
+
+public sealed record PlanVenueCriteria(
+    int MinCapacity, IReadOnlyList<string> RequiredFeatures, IReadOnlyList<string> PreferredFeatures, string? Notes);
+
+public sealed record PlanEquipmentNeed(string Category, int Quantity, string? Notes);
+
+public sealed record PlanBudgetLine(BudgetCategory Category, string Description, string Amount);
+
+public sealed record PlanBudgetOutline(IReadOnlyList<PlanBudgetLine> Lines, string Total, string Currency);
+
+/// <summary>Agenda, tasks, venue criteria, equipment needs, budget outline and assumptions of a planning proposal.</summary>
+public sealed record PlanningSection(
+    IReadOnlyList<PlanAgendaItem> Agenda, IReadOnlyList<PlanTask> Tasks, PlanVenueCriteria VenueCriteria,
+    IReadOnlyList<PlanEquipmentNeed> EquipmentNeeds, PlanBudgetOutline BudgetOutline, IReadOnlyList<string> Assumptions);
+
 /// <summary>An approval the proposal needs before it can run (routed like the manual path's policies).</summary>
 public sealed record RequiredApproval(string Role, int MinApprovals, string Reason);
 
@@ -95,7 +116,8 @@ public sealed record ProposalV1(
     Guid Id, Guid EventId, Guid WorkflowId, int Version, string SchemaVersion, AiProposalStatus Status,
     RequirementsSummary Requirements, IReadOnlyList<VenueOption> VenueOptions, IReadOnlyList<ResourcePlanLine> ResourcePlan,
     ProposalCostEstimate CostEstimate, IReadOnlyList<ProposalRisk> Risks, IReadOnlyList<RequiredApproval> RequiredApprovals,
-    IReadOnlyList<ComplianceFlag> ComplianceFlags, DateTime CreatedAt)
+    IReadOnlyList<ComplianceFlag> ComplianceFlags, DateTime CreatedAt, PlanningSection? Plan = null,
+    IReadOnlyList<ProposalValidationResult>? Validation = null)
 {
     public const string CurrentSchemaVersion = "1.0";
 }

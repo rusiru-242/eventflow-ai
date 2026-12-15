@@ -43,6 +43,11 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
                 return planned;
             }
 
+            case OutboxTypes.AiProposalInvalid:
+                return One(ev?.OrganizerId, $"AI proposal not usable: {title}",
+                    $"The AI planning proposal for {title} failed the checks and was not applied. Open it to see which ones.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/proposal", p);
+
             case OutboxTypes.EventCancelled:
             {
                 var waitlist = Text(p, "kind") == "waitlist";

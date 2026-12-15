@@ -333,7 +333,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A proposal (ProposalV1, schemaVersion 1.0). 501 ai-not-enabled until Phase 17. */
+        /** A proposal (ProposalV1, schemaVersion 1.0) with its validation results; your own events', or any with proposals.read_any. */
         get: operations["GetProposal"];
         put?: never;
         post?: never;
@@ -350,10 +350,44 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The backend's validation of a proposal. 501 ai-not-enabled until Phase 17. */
+        /** The backend's per-rule validation of a proposal. Valid = no blocking rule failed. */
         get: operations["GetProposalValidation"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accepts a validated proposal of your own event (planning.submit_own and events.update_own; Draft, ChangesRequested or PlanningFailed). Applies only what can be applied deterministically (the budget outline, as lines of an existing budget); the rest stays proposal-only. The event status does not change and nothing is booked or sent for approval. Audited with before and after. Approved means accepted by the organizer, not approval of the event. */
+        post: operations["AcceptProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejects a validated proposal of your own event, with a reason. Nothing is applied. Audited. */
+        post: operations["RejectProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2346,6 +2380,9 @@ export interface components {
             finishedAt?: string | null;
             /** Format: uuid */
             proposalId?: string | null;
+            /** Format: int32 */
+            tokensUsed: number;
+            isSample: boolean;
         };
         AiRunSummaryPagedResponse: {
             items: components["schemas"]["AiRunSummary"][];
@@ -3601,6 +3638,43 @@ export interface components {
             /** Format: date-time */
             timestampUtc: string;
         };
+        PlanAgendaItem: {
+            title: string;
+            /** Format: int32 */
+            startOffsetMinutes: number;
+            /** Format: int32 */
+            durationMinutes: number;
+            description?: string | null;
+        };
+        PlanBudgetLine: {
+            category: components["schemas"]["BudgetCategory"];
+            description: string;
+            amount: string;
+        };
+        PlanBudgetOutline: {
+            lines: components["schemas"]["PlanBudgetLine"][];
+            total: string;
+            currency: string;
+        };
+        PlanEquipmentNeed: {
+            category: string;
+            /** Format: int32 */
+            quantity: number;
+            notes?: string | null;
+        };
+        PlanTask: {
+            title: string;
+            /** Format: int32 */
+            dueDaysBeforeEvent: number;
+            priority: string;
+        };
+        PlanVenueCriteria: {
+            /** Format: int32 */
+            minCapacity: number;
+            requiredFeatures: string[];
+            preferredFeatures: string[];
+            notes?: string | null;
+        };
         PlanningRequestInput: {
             objectives: string;
             requirements: components["schemas"]["PlanningRequirementsInput"];
@@ -3636,6 +3710,14 @@ export interface components {
             budgetLimit?: string | null;
             currency?: string | null;
             notes?: string | null;
+        };
+        PlanningSection: {
+            agenda: components["schemas"]["PlanAgendaItem"][];
+            tasks: components["schemas"]["PlanTask"][];
+            venueCriteria: components["schemas"]["PlanVenueCriteria"];
+            equipmentNeeds: components["schemas"]["PlanEquipmentNeed"][];
+            budgetOutline: components["schemas"]["PlanBudgetOutline"];
+            assumptions: string[];
         };
         PriceEstimate: {
             amount: string;
@@ -3678,6 +3760,15 @@ export interface components {
             /** Format: date-time */
             executedAt: string;
         };
+        ProposalOnlySection: {
+            section: string;
+            reason: string;
+        };
+        ProposalReviewResult: {
+            proposal: components["schemas"]["ProposalV1"];
+            applied: string[];
+            proposalOnly: components["schemas"]["ProposalOnlySection"][];
+        };
         ProposalRisk: {
             code: string;
             severity: components["schemas"]["ValidationSeverity"];
@@ -3696,6 +3787,7 @@ export interface components {
             risks: components["schemas"]["ProposalRisk"][];
             requiredApprovals: components["schemas"]["RequiredApproval"][];
             complianceFlags: components["schemas"]["ComplianceFlag"][];
+            plan?: components["schemas"]["PlanningSection"];
         };
         ProposalSubmissionResponse: {
             /** Format: uuid */
@@ -3705,6 +3797,7 @@ export interface components {
             /** Format: uuid */
             runId: string;
             runStatus: components["schemas"]["AiWorkflowStatus"];
+            status: components["schemas"]["AiProposalStatus"];
         };
         ProposalV1: {
             /** Format: uuid */
@@ -3726,6 +3819,8 @@ export interface components {
             complianceFlags: components["schemas"]["ComplianceFlag"][];
             /** Format: date-time */
             createdAt: string;
+            plan?: components["schemas"]["PlanningSection"];
+            validation?: components["schemas"]["ProposalValidationResult"][] | null;
         };
         ProposalValidationResponse: {
             /** Format: uuid */
@@ -3891,6 +3986,9 @@ export interface components {
             /** Format: int32 */
             checkedIn: number;
             byEvent: components["schemas"]["DashboardEvent"][];
+        };
+        RejectProposalInput: {
+            reason: string;
         };
         ReleaseAllocationRequest: {
             reason?: string | null;
@@ -5189,15 +5287,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
         };
     };
     GetProposalValidation: {
@@ -5229,8 +5318,101 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+        };
+    };
+    AcceptProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalReviewResult"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RejectProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectProposalInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalReviewResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

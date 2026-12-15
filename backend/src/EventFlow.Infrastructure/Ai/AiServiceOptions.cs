@@ -35,6 +35,9 @@ public sealed class AiServiceOptions
 
     public TimeSpan CircuitBreakDuration { get; set; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>How far a planning proposal's budget outline may be above the request's budget limit (percent).</summary>
+    public decimal BudgetTolerancePercent { get; set; } = 10m;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl) && !string.IsNullOrWhiteSpace(SharedSecret);
 
     public TimeSpan Backoff(int failures)
@@ -68,6 +71,11 @@ public sealed class AiServiceOptions
             (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
         {
             return "AiService:BaseUrl must be an absolute http or https URL.";
+        }
+
+        if (BudgetTolerancePercent is < 0 or > 100)
+        {
+            return "AiService:BudgetTolerancePercent must be between 0 and 100.";
         }
 
         return MaxDispatchAttempts is < 1 or > 20 ? "AiService:MaxDispatchAttempts must be between 1 and 20."

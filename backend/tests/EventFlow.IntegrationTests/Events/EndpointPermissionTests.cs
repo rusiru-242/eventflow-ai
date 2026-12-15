@@ -173,6 +173,8 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
         ("GET", "proposals/{id:guid}", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("GET", "proposals/{id:guid}/validation", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("POST", "proposals/{id:guid}/execute", [Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny]),
+        ("POST", "proposals/{id:guid}/accept", [Permissions.Planning.SubmitOwn]),
+        ("POST", "proposals/{id:guid}/reject", [Permissions.Planning.SubmitOwn]),
 
         // Phase 13: AI runs for people, and the AI service's own endpoints.
         ("GET", "ai/runs/", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny, Permissions.Ai.Monitor]),

@@ -7,7 +7,8 @@ namespace EventFlow.Infrastructure.Ai;
 
 public sealed record AiRunSummary(
     Guid Id, Guid EventId, string EventTitle, AiWorkflowStatus Status, string? ProgressStep, int ProgressPercent, int AttemptCount,
-    string? Error, string? Model, string? CorrelationId, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt, Guid? ProposalId);
+    string? Error, string? Model, string? CorrelationId, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt, Guid? ProposalId,
+    int TokensUsed = 0, bool IsSample = false);
 
 /// <summary>A run with its steps and proposals. <c>canCancel</c> and <c>canRetry</c> are about this caller.</summary>
 public sealed record AiRunDetail(
@@ -24,9 +25,19 @@ public sealed record AiProgressResponse(Guid RunId, AiWorkflowStatus Status);
 public sealed record ProposalSubmissionInput(
     Guid RunId, Guid DispatchId, string SchemaVersion, RequirementsSummary Requirements, IReadOnlyList<VenueOption> VenueOptions,
     IReadOnlyList<ResourcePlanLine> ResourcePlan, ProposalCostEstimate CostEstimate, IReadOnlyList<ProposalRisk> Risks,
-    IReadOnlyList<RequiredApproval> RequiredApprovals, IReadOnlyList<ComplianceFlag> ComplianceFlags);
+    IReadOnlyList<RequiredApproval> RequiredApprovals, IReadOnlyList<ComplianceFlag> ComplianceFlags, PlanningSection? Plan = null);
 
-public sealed record ProposalSubmissionResponse(Guid ProposalId, int Version, Guid RunId, AiWorkflowStatus RunStatus);
+/// <summary><c>status</c> is <c>Validated</c>, or <c>Invalid</c> when a blocking rule failed (the proposal is kept, never applied).</summary>
+public sealed record ProposalSubmissionResponse(Guid ProposalId, int Version, Guid RunId, AiWorkflowStatus RunStatus,
+    AiProposalStatus Status = AiProposalStatus.Validated);
+
+/// <summary>The outcome of accepting a proposal: what was applied to the event, and what stays proposal-only and why.</summary>
+public sealed record ProposalReviewResult(ProposalV1 Proposal, IReadOnlyList<string> Applied, IReadOnlyList<ProposalOnlySection> ProposalOnly);
+
+public sealed record ProposalOnlySection(string Section, string Reason);
+
+/// <summary>The body of POST /proposals/{id}/reject.</summary>
+public sealed record RejectProposalInput(string Reason);
 
 // ---- Context for the AI service: what planning needs, and no names, e-mail addresses or attendees --------------
 
