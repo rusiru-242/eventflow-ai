@@ -597,6 +597,15 @@ describe('AI planning', () => {
     expect(screen.queryByRole('button', { name: 'Accept suggestion' })).not.toBeInTheDocument()
   })
 
+  it('does not call the built-in model a real one', async () => {
+    signIn()
+    workspace()
+    withRun(aiRunDetailFixture('e1', { model: 'fake-demo-model' }))
+    renderApp('/organizer/events/e1/proposal')
+
+    expect(await screen.findByText('Demo output: the built-in Fake model')).toBeInTheDocument()
+  })
+
   it('says demo data only when a real model wrote the proposal', async () => {
     signIn()
     workspace()

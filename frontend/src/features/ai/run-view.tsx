@@ -13,7 +13,8 @@ import { statusLabel } from '@/lib/statuses'
 
 /** Said wherever a proposal or a run appears: which model wrote it and what that means. */
 export function DemoNotice({ model }: { model?: string | null }) {
-  const real = Boolean(model) && model !== 'fake'
+  // The built-in model reports itself as "fake-…"; anything else is a real provider.
+  const real = Boolean(model) && !model?.startsWith('fake')
   return (
     <div
       role="note"
