@@ -87,8 +87,8 @@ test('retry finishes the run, and the organizer and approver are notified live',
   const before = { organizer: await unread(organizer), approver: await unread(approver) }
 
   await organizer.getByRole('button', { name: 'Retry' }).click()
-  await expect(organizer.getByRole('link', { name: 'Read the demo proposal' })).toBeVisible({ timeout: 60_000 })
-  await expect(organizer.getByText('Demo output: no real AI model is used yet')).toBeVisible()
+  await expect(organizer.getByRole('link', { name: 'Read the proposal' })).toBeVisible({ timeout: 60_000 })
+  await expect(organizer.getByText('Demo output: the built-in Fake model')).toBeVisible()
   for (const [page, was] of [
     [organizer, before.organizer],
     [approver, before.approver],
@@ -98,13 +98,13 @@ test('retry finishes the run, and the organizer and approver are notified live',
   // The live toast's own button follows the notification's link.
   await approver.getByRole('button', { name: 'Open', exact: true }).click()
   await expect(approver).toHaveURL(/\/admin\/ai-workflows\/[0-9a-f-]+$/)
-  await expect(approver.getByRole('heading', { name: 'Proposal, version 1 (demo)' })).toBeVisible()
+  await expect(approver.getByRole('heading', { name: 'Proposal, version 1' })).toBeVisible()
   await approver.screenshot({ path: `${shots}/approver-proposal.png`, fullPage: true })
 
   await organizer.screenshot({ path: `${shots}/organizer-run-finished.png`, fullPage: true })
 
-  await organizer.getByRole('link', { name: 'Read the demo proposal' }).click()
-  await expect(organizer.getByRole('heading', { name: 'Proposal, version 1 (demo)' })).toBeVisible()
+  await organizer.getByRole('link', { name: 'Read the proposal' }).click()
+  await expect(organizer.getByRole('heading', { name: 'Proposal, version 1' })).toBeVisible()
   await expect(organizer.getByRole('button', { name: /approve|execute/i })).toHaveCount(0)
   await organizer.screenshot({ path: `${shots}/organizer-proposal.png`, fullPage: true })
 

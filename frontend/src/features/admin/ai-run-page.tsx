@@ -16,7 +16,7 @@ export function AiRunPage() {
   return (
     <>
       <PageHeader title={detail.data.run.eventTitle} description="AI planning run. Times are UTC." />
-      <DemoNotice />
+      <DemoNotice model={detail.data.run.model} />
       <RunView detail={detail.data} timeZone="UTC" />
     </>
   )

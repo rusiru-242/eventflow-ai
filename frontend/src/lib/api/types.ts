@@ -157,6 +157,10 @@ export type AiRunSummary = Schemas['AiRunSummary']
 export type AiRunDetail = Schemas['AiRunDetail']
 export type AiRunPage = Schemas['AiRunSummaryPagedResponse']
 export type AiWorkflowStatus = Schemas['AiWorkflowStatus']
+// Planning proposals (Phase 14)
+export type PlanningSection = Schemas['PlanningSection']
+export type ProposalValidationResult = Schemas['ProposalValidationResult']
+export type ProposalReviewResult = Schemas['ProposalReviewResult']
 
 /** Query parameters shared by every paged list. */
 export interface PageParams {

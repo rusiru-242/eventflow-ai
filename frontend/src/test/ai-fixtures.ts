@@ -19,6 +19,8 @@ export function aiRunDetailFixture(eventId = 'e1', overrides: Partial<Schemas['A
     startedAt: '2026-12-14T08:00:01Z',
     finishedAt: '2026-12-14T08:00:05Z',
     proposalId: 'p1',
+    tokensUsed: 0,
+    isSample: false,
     ...overrides,
   }
   const proposal: Schemas['ProposalV1'] = {
@@ -27,7 +29,7 @@ export function aiRunDetailFixture(eventId = 'e1', overrides: Partial<Schemas['A
     workflowId: run.id,
     version: 1,
     schemaVersion: '1.0',
-    status: 'Draft',
+    status: 'Validated',
     requirements: {
       expectedAttendance: 200,
       format: 'InPerson',
@@ -54,6 +56,28 @@ export function aiRunDetailFixture(eventId = 'e1', overrides: Partial<Schemas['A
     risks: [{ code: 'demo', severity: 'Warning', message: 'This is demo output.' }],
     requiredApprovals: [],
     complianceFlags: [],
+    plan: {
+      agenda: [
+        { title: 'Doors and welcome', startOffsetMinutes: 0, durationMinutes: 30, description: null },
+        { title: 'Main performance', startOffsetMinutes: 30, durationMinutes: 150, description: 'Two sets.' },
+      ],
+      tasks: [{ title: 'Confirm the venue', dueDaysBeforeEvent: 30, priority: 'High' }],
+      venueCriteria: { minCapacity: 250, requiredFeatures: ['projector'], preferredFeatures: [], notes: null },
+      equipmentNeeds: [{ category: 'Microphones', quantity: 4, notes: null }],
+      budgetOutline: {
+        lines: [
+          { category: 'Venue', description: 'Venue hire', amount: '60000.00' },
+          { category: 'Catering', description: 'Refreshments', amount: '20000.00' },
+        ],
+        total: '80000.00',
+        currency: 'LKR',
+      },
+      assumptions: ['Demo numbers.'],
+    },
+    validation: [
+      { ruleCode: 'AGENDA_WITHIN_EVENT', severity: 'Blocking', passed: true, message: 'The agenda fits.' },
+      { ruleCode: 'BUDGET_SUM', severity: 'Blocking', passed: true, message: 'The lines add up.' },
+    ],
     createdAt: '2026-12-14T08:00:05Z',
   }
   const detail: Schemas['AiRunDetail'] = {
