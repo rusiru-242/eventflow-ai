@@ -17,7 +17,7 @@ Status values: Not started · In progress · In review · Done.
 | 11 | Admin Dashboard | Done | Staff screens for approvers, venue and resource managers and administrators (overview and system health, users and staff accounts, role matrix, events, venues and reservation calendar, resources, movements and shortages, budgets and rules, approval center and policy builder, audit logs with CSV export, settings, contact messages); admin API for them; shortage notifications; charts lazy-loaded. Lighthouse accessibility 100 on the overview, approval center and reservation calendar. No migration. |
 | 12 | Flutter Mobile Application | Done | Flutter app for attendees, organizers and approvers (tickets offline, QR check-in, approval decisions, live notifications) with Inter and light/dark themes; push device registration API and sender boundary (no delivery yet); readiness times as structured fields; shortage notification for units moved to maintenance. Checked on an Android emulator against a throwaway database ([screenshots](screenshots/phase-12/)); iOS and a physical phone not run. Migration 5. |
 | 13 | AI Service Foundation | Done | API run lifecycle, dispatch with retries, service authentication ([ADR 0005](adr/0005-ai-service-authentication.md)), context and proposal intake; AI service with a LangGraph workflow and a Fake model (no real model call anywhere); web run panel and admin run monitor. Checked across the real web app, API and AI service on a throwaway database ([screenshots](screenshots/phase-13/)). Migration 6. |
-| 14 | AI Planning & Coordination Agent | In review | |
+| 14 | AI Planning & Coordination Agent | In review | Gemini provider behind a boundary ([ADR 0006](adr/0006-llm-provider-strategy.md)) with tier guard, data minimisation and cost controls; planning agent with typed output and repair retries; backend rule-by-rule validation and organizer accept/reject (budget outline applied, the rest proposal-only); web review UI. CI uses the Fake model and synthetic fixtures; **the real Gemini call has not been run** (the human runs it). No migration. |
 | 15 | AI Venue Scheduling Agent | Not started | |
 | 16 | AI Resource Allocation Agent | Not started | |
 | 17 | AI Budget & Compliance Agent and multi-agent integration | Not started | |
@@ -27,8 +27,9 @@ Status values: Not started · In progress · In review · Done.
 
 ## Known follow-ups
 
-- Gemini adapter: written, never run against Google. Verify it with a key in Phase 14.
-- Seeded demo workflows have statuses but no progress or proposals, so the run monitor shows them as "Not started".
+- Gemini adapter: written and tested with fakes only; never run against Google. Run the opt-in `live_gemini` smoke test with your key (ai-service README) before relying on it.
+- Seeded demo workflows are labelled "Sample definition, never run" in the run monitor (`isSample`).
+- Agenda, tasks, venue criteria and equipment needs of an accepted proposal stay proposal-only: no tables hold them yet (Phase 15–17 may add them).
 - Mobile checks still to do (Phase 18): run on a physical device, TalkBack, 2.0 text scale on the emulator, and watch
   a live approval notification arrive.
 - Configure `ForwardedHeaders:KnownProxies` / `KnownNetworks` for the real proxy, or client IPs (rate limits, audit) are the proxy's (Phase 19).

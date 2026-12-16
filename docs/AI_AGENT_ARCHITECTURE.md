@@ -20,3 +20,13 @@ Agents only propose. Executing a proposal needs backend validation and human app
 | 15 | Venue scheduling agent |
 | 16 | Resource allocation agent |
 | 17 | Budget and compliance agent, multi-agent integration |
+
+## Planning agent (Phase 14)
+
+The first real agent. Input: an allow-listed, scrubbed projection of the event, delimited as data. Output: a typed
+`PlanDraft` (Pydantic, strict, cleaned text) with agenda, tasks, venue criteria, equipment needs, a budget outline,
+assumptions and risks. The model has no tools and chooses no identifiers. `check_plan` re-checks the draft in the
+service (repair retries feed the problems back to the model); the API validates it again with deterministic rules and
+stores each result. Provider choice, tier guard, quotas and key handling: [ADR 0006](adr/0006-llm-provider-strategy.md).
+Fixtures in `ai-service/tests/fixtures/planning` are synthetic, not recordings of Gemini.
+

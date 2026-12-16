@@ -453,9 +453,22 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   model has no tools, and its output must parse into a fixed schema. Ids, availability and prices are taken from the
   API's context, not from the model, and the API validates a proposal again before storing it. A successful injection
   can at worst produce misleading wording in a proposal that a person reads; nothing executes it.
-- **Minimal data to the model provider.** Context holds no names or e-mail addresses, and e-mail addresses and phone
-  numbers in free text are redacted by the API. Only the Fake model exists in use today; no data leaves the system.
-  Before a real provider is enabled (Phase 14), decide what its data-retention terms allow.
+- **Minimal data to the model provider** ([ADR 0006](adr/0006-llm-provider-strategy.md)). The model sees an
+  allow-listed projection of the event; e-mail addresses, links, phone numbers and long digit runs are scrubbed
+  before the call. The free tier may use prompts to improve the provider's products, so it starts only in
+  Development with `AI_ALLOW_UNPAID_TIER_DATA=true` and only demo data may be planned. Check the provider's current
+  terms before sending real data, and use a paid tier for it.
+- **Cost and quota controls.** Token cap, per-run call budget and timeout, a daily request cap, a concurrency limit and
+  capped retries with backoff; a quota failure ends the run with "AI quota reached, try later."
+- **Model output is untrusted.** It parses into a typed plan, is cleaned (links, HTML, markdown links), is validated
+  again by the backend rule by rule and stored with the results. Only an organizer's explicit Accept applies anything,
+  and only the budget outline, to a Draft event, audited with before and after. Reject needs a reason. The AI service
+  identity cannot accept or reject.
+- **Keys.** `GOOGLE_API_KEY` lives in the API's user-secrets (`scripts/dev/set-gemini-key.ps1`) and reaches the
+  service process only through `run-ai-service.ps1`. It is not in the repo, logs, stored errors, API responses or
+  prompts, and CI never has it. Tests provoke provider errors and check that it does not leak.
+- **No prompt text or raw model output** in any API response, log or audit entry (a regression test walks the GET
+  responses and checks their property names).
 - **Logs** hold run ids, steps, timings and sanitised errors: no tokens, keys, prompts or model output.
 - **Exposure:** `/health/live` and `/health/ready` are open and say nothing about the inside. The service is meant for
   an internal network only.
