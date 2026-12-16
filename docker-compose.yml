@@ -48,10 +48,15 @@ services:
       BACKEND_BASE_URL: http://api:8080
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:-}
       SERVICE_SHARED_SECRET_PREVIOUS: ${SERVICE_SHARED_SECRET_PREVIOUS:-}
-      # fake (default) needs no key. gemini arrives in Phase 14.
+      # fake (default) needs no key. gemini needs a key, a model name (no default exists) and a tier decision:
+      # the free tier refuses to start outside ENVIRONMENT=Development without AI_ALLOW_UNPAID_TIER_DATA=true.
       AI_PROVIDER: ${AI_PROVIDER:-fake}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_PROVIDER_TIER: ${AI_PROVIDER_TIER:-free}
+      AI_ALLOW_UNPAID_TIER_DATA: ${AI_ALLOW_UNPAID_TIER_DATA:-false}
+      ENVIRONMENT: ${ENVIRONMENT:-Production}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      AI_DAILY_REQUEST_CAP: ${AI_DAILY_REQUEST_CAP:-100}
     # The AI service must never receive database credentials.
 
   # ---------------------------------------------------------------------------
