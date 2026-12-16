@@ -1,0 +1,134 @@
+{
+  "name": "corporate_dinner",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Annual leadership dinner",
+    "description": "Seated dinner for the leadership team.",
+    "category": "Corporate",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T08:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 60,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T08:00:00Z"
+      },
+      "durationHours": 4,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Private dining"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Microphones",
+          "quantity": 2
+        }
+      ],
+      "budgetLimit": "900000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A seated four hour dinner for 60 leaders with two short speeches.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Reception",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 40
+          },
+          {
+            "title": "Welcome speech",
+            "startOffsetMinutes": 40,
+            "durationMinutes": 15
+          },
+          {
+            "title": "Dinner",
+            "startOffsetMinutes": 55,
+            "durationMinutes": 120
+          },
+          {
+            "title": "Awards",
+            "startOffsetMinutes": 175,
+            "durationMinutes": 40
+          },
+          {
+            "title": "Farewell",
+            "startOffsetMinutes": 215,
+            "durationMinutes": 25
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Reserve the room",
+            "dueDaysBeforeEvent": 40,
+            "priority": "High"
+          },
+          {
+            "title": "Agree the menu",
+            "dueDaysBeforeEvent": 21,
+            "priority": "Medium"
+          },
+          {
+            "title": "Seat plan",
+            "dueDaysBeforeEvent": 5,
+            "priority": "Low"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 60,
+          "requiredFeatures": [
+            "Private dining"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Microphones",
+            "quantity": 2
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Private dining room",
+              "amount": "350000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Seated dinner",
+              "amount": "400000.00"
+            },
+            {
+              "category": "Equipment",
+              "description": "Microphones",
+              "amount": "20000.00"
+            }
+          ],
+          "total": "770000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "Dietary needs are collected early."
+        ]
+      },
+      "risks": [
+        {
+          "message": "Late dietary changes",
+          "severity": "Info"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

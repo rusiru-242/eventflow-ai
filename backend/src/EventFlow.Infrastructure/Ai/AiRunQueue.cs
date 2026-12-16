@@ -16,6 +16,9 @@ public static class AiAuditActions
     public const string RunRetried = "ai.run_retried";
     public const string RunFailed = "ai.run_failed";
     public const string ProposalSubmitted = "ai.proposal_submitted";
+    public const string ProposalAccepted = "ai.proposal_accepted";
+    public const string ProposalRejected = "ai.proposal_rejected";
+    public const string ProposalEntity = "AiProposal";
 }
 
 /// <summary>Queues runs: the run row and its dispatch message are written in the caller's transaction.</summary>

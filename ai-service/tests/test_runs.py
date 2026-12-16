@@ -13,11 +13,19 @@ import pytest
 from app.core.logging import JsonFormatter
 from app.graphs.runner import KeyReused
 from app.llm import FakeModel, LanguageModel
+from app.llm.fake import demo_plan
 from app.main import create_app
 from app.schemas.runs import RunRequest
 from tests.conftest import EQUIPMENT_ID, SECRET, VENUE_ID, FakeBackend, api_token, make_settings, run_body
 
-VALID = json.dumps({"summary": "Scripted summary.", "risks": []})
+VALID = json.dumps(
+    {
+        **demo_plan(
+            {"expectedAttendance": 80, "eventDurationMinutes": 240, "budgetLimit": "1000.00", "currency": "LKR"}
+        ),
+        "summary": "Scripted summary.",
+    }
+)
 
 
 async def run(backend: FakeBackend, model: LanguageModel | None = None, **settings: Any) -> RunRequest:

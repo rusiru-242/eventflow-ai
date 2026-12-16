@@ -21,12 +21,30 @@ class Settings(BaseSettings):
     service_shared_secret: SecretStr | None = None
     service_shared_secret_previous: SecretStr | None = None
 
+    # Where the service runs. Anything but "Development" is treated as production.
+    environment: str = "Production"
+
     ai_provider: Literal["fake", "gemini"] = "fake"
-    # Gemini (used from Phase 14). No model name is defaulted: it must be chosen in configuration.
+    # The provider's plan. The free tier may use what it receives to improve its products, so it may only see demo data.
+    ai_provider_tier: Literal["free", "paid"] = "free"
+    ai_allow_unpaid_tier_data: bool = False
+    # Gemini. The key is read from GOOGLE_API_KEY (GEMINI_API_KEY is accepted too). No model name is defaulted:
+    # it must be chosen in configuration (see README.md).
+    google_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
     gemini_timeout_seconds: float = Field(default=60, gt=0)
     gemini_max_output_tokens: int = Field(default=4096, gt=0)
+    gemini_temperature: float = Field(default=0.2, ge=0, le=1)
+
+    # Cost and quota controls.
+    ai_daily_request_cap: int = Field(default=100, ge=1)
+    ai_max_concurrent_calls: int = Field(default=2, ge=1)
+    ai_max_retries: int = Field(default=3, ge=0, le=6)
+    ai_backoff_base_seconds: float = Field(default=1.0, gt=0)
+    ai_backoff_max_seconds: float = Field(default=30.0, gt=0)
+    # How far a budget outline may exceed the stated limit before the plan is sent back (percent).
+    ai_budget_tolerance_percent: float = Field(default=10.0, ge=0, le=100)
 
     run_timeout_seconds: float = Field(default=120, gt=0)
     run_step_budget: int = Field(default=20, ge=1)
@@ -34,6 +52,10 @@ class Settings(BaseSettings):
     output_retries: int = Field(default=2, ge=0, le=5)
     max_concurrent_runs: int = Field(default=4, ge=1)
     log_level: str = "INFO"
+
+    @property
+    def provider_api_key(self) -> SecretStr | None:
+        return self.google_api_key or self.gemini_api_key
 
     def accepted_secrets(self) -> list[str]:
         """The secrets incoming tokens may be signed with: the current one, and the previous one during rotation."""

@@ -1,0 +1,158 @@
+{
+  "name": "concert",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Open air concert",
+    "description": "Three bands on one stage.",
+    "category": "Concert",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T10:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 1200,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T10:00:00Z"
+      },
+      "durationHours": 6,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Stage",
+        "Power"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Speakers",
+          "quantity": 12
+        },
+        {
+          "categoryOrItem": "Stage lights",
+          "quantity": 20
+        }
+      ],
+      "budgetLimit": "6000000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "An open air evening concert for 1200 people with three acts.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Doors open",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 60
+          },
+          {
+            "title": "Opening act",
+            "startOffsetMinutes": 60,
+            "durationMinutes": 60
+          },
+          {
+            "title": "Second act",
+            "startOffsetMinutes": 130,
+            "durationMinutes": 75
+          },
+          {
+            "title": "Headline act",
+            "startOffsetMinutes": 220,
+            "durationMinutes": 100
+          },
+          {
+            "title": "Close",
+            "startOffsetMinutes": 330,
+            "durationMinutes": 30
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Secure the site",
+            "dueDaysBeforeEvent": 90,
+            "priority": "High"
+          },
+          {
+            "title": "Book bands",
+            "dueDaysBeforeEvent": 80,
+            "priority": "High"
+          },
+          {
+            "title": "Sell tickets",
+            "dueDaysBeforeEvent": 60,
+            "priority": "Medium"
+          },
+          {
+            "title": "Safety briefing",
+            "dueDaysBeforeEvent": 2,
+            "priority": "High"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 1200,
+          "requiredFeatures": [
+            "Stage",
+            "Power"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Speakers",
+            "quantity": 12
+          },
+          {
+            "category": "Stage lights",
+            "quantity": 20
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Site hire",
+              "amount": "2000000.00"
+            },
+            {
+              "category": "Equipment",
+              "description": "Sound and lights",
+              "amount": "1800000.00"
+            },
+            {
+              "category": "Staffing",
+              "description": "Security and stewards",
+              "amount": "1200000.00"
+            },
+            {
+              "category": "Marketing",
+              "description": "Promotion",
+              "amount": "400000.00"
+            }
+          ],
+          "total": "5400000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "Weather is dry."
+        ]
+      },
+      "risks": [
+        {
+          "message": "Weather",
+          "severity": "Warning"
+        },
+        {
+          "message": "Crowd safety",
+          "severity": "Warning"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

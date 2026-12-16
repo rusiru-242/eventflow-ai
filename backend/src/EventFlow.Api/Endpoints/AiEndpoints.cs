@@ -8,9 +8,9 @@ using EventFlow.Infrastructure.Ai;
 namespace EventFlow.Api.Endpoints;
 
 /// <summary>
-/// AI API contract v1 (docs/adr/0004-ai-api-contract-v1.md). Planning requests and workflows are real; proposals,
-/// validation and execution are defined (their OpenAPI shapes are frozen) and answer 501 <c>ai-not-enabled</c> until
-/// Phase 17. Authorization runs first, so the permission sweep and 403/401 behave as they will later.
+/// AI API contract v1 (docs/adr/0004-ai-api-contract-v1.md). Planning requests, workflows, proposals, their validation
+/// and the organizer's accept and reject are real; execution is defined (its OpenAPI shape is frozen) and answers 501
+/// <c>ai-not-enabled</c> until Phase 17. Authorization runs first, so the permission sweep and 403/401 behave as they will later.
 /// </summary>
 internal static class AiEndpoints
 {
@@ -66,20 +66,38 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status501NotImplemented);
 
         var proposals = app.MapV1("/proposals").WithTags("AI planning");
-        proposals.MapGet("/{id:guid}", (Guid id) => NotEnabled())
+        proposals.MapGet("/{id:guid}", async (Guid id, ProposalReviewService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.GetAsync(id, ct)))
             .RequireAuthorization(ReadProposals)
             .WithName("GetProposal")
-            .WithSummary("A proposal (ProposalV1, schemaVersion 1.0). 501 ai-not-enabled until Phase 17.")
+            .WithSummary("A proposal (ProposalV1, schemaVersion 1.0) with its validation results; your own events', or any with proposals.read_any.")
             .Produces<ProposalV1>()
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
-        proposals.MapGet("/{id:guid}/validation", (Guid id) => NotEnabled())
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        proposals.MapGet("/{id:guid}/validation", async (Guid id, ProposalReviewService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ValidationAsync(id, ct)))
             .RequireAuthorization(ReadProposals)
             .WithName("GetProposalValidation")
-            .WithSummary("The backend's validation of a proposal. 501 ai-not-enabled until Phase 17.")
+            .WithSummary("The backend's per-rule validation of a proposal. Valid = no blocking rule failed.")
             .Produces<ProposalValidationResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        proposals.MapPost("/{id:guid}/accept", async (Guid id, ProposalReviewService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.AcceptAsync(id, ct)))
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("AcceptProposal")
+            .WithSummary("Accepts a validated proposal of your own event (planning.submit_own and events.update_own; Draft, ChangesRequested or PlanningFailed). Applies only what can be applied deterministically (the budget outline, as lines of an existing budget); the rest stays proposal-only. The event status does not change and nothing is booked or sent for approval. Audited with before and after. Approved means accepted by the organizer, not approval of the event.")
+            .Produces<ProposalReviewResult>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status501NotImplemented);
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        proposals.MapPost("/{id:guid}/reject", async (Guid id, RejectProposalInput input, ProposalReviewService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.RejectAsync(id, input?.Reason ?? "", ct)))
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("RejectProposal")
+            .WithSummary("Rejects a validated proposal of your own event, with a reason. Nothing is applied. Audited.")
+            .Produces<ProposalReviewResult>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         proposals.MapPost("/{id:guid}/execute", (Guid id, ExecuteProposalInput input) => NotEnabled())
             .RequireAuthorization(ExecuteProposals)
             .Validate<ExecuteProposalInput>()

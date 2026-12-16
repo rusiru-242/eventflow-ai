@@ -1037,7 +1037,7 @@
         "tags": [
           "AI planning"
         ],
-        "summary": "A proposal (ProposalV1, schemaVersion 1.0). 501 ai-not-enabled until Phase 17.",
+        "summary": "A proposal (ProposalV1, schemaVersion 1.0) with its validation results; your own events', or any with proposals.read_any.",
         "operationId": "GetProposal",
         "parameters": [
           {
@@ -1070,16 +1070,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -1089,7 +1079,7 @@
         "tags": [
           "AI planning"
         ],
-        "summary": "The backend's validation of a proposal. 501 ai-not-enabled until Phase 17.",
+        "summary": "The backend's per-rule validation of a proposal. Valid = no blocking rule failed.",
         "operationId": "GetProposalValidation",
         "parameters": [
           {
@@ -1122,9 +1112,133 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{id}/accept": {
+      "post": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "Accepts a validated proposal of your own event (planning.submit_own and events.update_own; Draft, ChangesRequested or PlanningFailed). Applies only what can be applied deterministically (the budget outline, as lines of an existing budget); the rest stays proposal-only. The event status does not change and nothing is booked or sent for approval. Audited with before and after. Approved means accepted by the organizer, not approval of the event.",
+        "operationId": "AcceptProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalReviewResult"
+                }
+              }
+            }
           },
-          "501": {
-            "description": "Not Implemented",
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{id}/reject": {
+      "post": {
+        "tags": [
+          "AI planning"
+        ],
+        "summary": "Rejects a validated proposal of your own event, with a reason. Nothing is applied. Audited.",
+        "operationId": "RejectProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectProposalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalReviewResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9459,8 +9573,10 @@
           "eventId",
           "eventTitle",
           "id",
+          "isSample",
           "progressPercent",
-          "status"
+          "status",
+          "tokensUsed"
         ],
         "type": "object",
         "properties": {
@@ -9520,6 +9636,13 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "tokensUsed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isSample": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -13736,6 +13859,148 @@
         },
         "additionalProperties": false
       },
+      "PlanAgendaItem": {
+        "required": [
+          "durationMinutes",
+          "startOffsetMinutes",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "startOffsetMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanBudgetLine": {
+        "required": [
+          "amount",
+          "category",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/BudgetCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanBudgetOutline": {
+        "required": [
+          "currency",
+          "lines",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanBudgetLine"
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanEquipmentNeed": {
+        "required": [
+          "category",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanTask": {
+        "required": [
+          "dueDaysBeforeEvent",
+          "priority",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "dueDaysBeforeEvent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priority": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanVenueCriteria": {
+        "required": [
+          "minCapacity",
+          "preferredFeatures",
+          "requiredFeatures"
+        ],
+        "type": "object",
+        "properties": {
+          "minCapacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requiredFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preferredFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "PlanningRequestInput": {
         "required": [
           "objectives",
@@ -13871,6 +14136,50 @@
           "notes": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanningSection": {
+        "required": [
+          "agenda",
+          "assumptions",
+          "budgetOutline",
+          "equipmentNeeds",
+          "tasks",
+          "venueCriteria"
+        ],
+        "type": "object",
+        "properties": {
+          "agenda": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanAgendaItem"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanTask"
+            }
+          },
+          "venueCriteria": {
+            "$ref": "#/components/schemas/PlanVenueCriteria"
+          },
+          "equipmentNeeds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanEquipmentNeed"
+            }
+          },
+          "budgetOutline": {
+            "$ref": "#/components/schemas/PlanBudgetOutline"
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -14013,6 +14322,48 @@
         },
         "additionalProperties": false
       },
+      "ProposalOnlySection": {
+        "required": [
+          "reason",
+          "section"
+        ],
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProposalReviewResult": {
+        "required": [
+          "applied",
+          "proposal",
+          "proposalOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/ProposalV1"
+          },
+          "applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proposalOnly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalOnlySection"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ProposalRisk": {
         "required": [
           "code",
@@ -14094,6 +14445,9 @@
             "items": {
               "$ref": "#/components/schemas/ComplianceFlag"
             }
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanningSection"
           }
         },
         "additionalProperties": false
@@ -14103,6 +14457,7 @@
           "proposalId",
           "runId",
           "runStatus",
+          "status",
           "version"
         ],
         "type": "object",
@@ -14121,6 +14476,9 @@
           },
           "runStatus": {
             "$ref": "#/components/schemas/AiWorkflowStatus"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiProposalStatus"
           }
         },
         "additionalProperties": false
@@ -14205,6 +14563,16 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanningSection"
+          },
+          "validation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalValidationResult"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -14786,6 +15154,18 @@
             "items": {
               "$ref": "#/components/schemas/DashboardEvent"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RejectProposalInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         },
         "additionalProperties": false

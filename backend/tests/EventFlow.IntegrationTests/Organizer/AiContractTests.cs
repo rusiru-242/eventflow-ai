@@ -109,18 +109,6 @@ public class AiContractTests(AuthFixture fixture) : IClassFixture<AuthFixture>
             HttpStatusCode.Conflict, "invalid-state");
     }
 
-    [Theory]
-    [InlineData("GET", "proposals/{0}")]
-    [InlineData("GET", "proposals/{0}/validation")]
-    public async Task The_other_ai_endpoints_answer_501_ai_not_enabled(string method, string route)
-    {
-        var url = "/api/v1/" + string.Format(System.Globalization.CultureInfo.InvariantCulture, route, Guid.NewGuid());
-        var response = await AuthApi.SendAsync(kit.Client, new HttpMethod(method), url, null, await kit.TokenAsync(EventKit.Organizer));
-        await EventKit.ShouldBeProblemAsync(response, HttpStatusCode.NotImplemented, "ai-not-enabled");
-        (await AuthApi.SendAsync(kit.Client, new HttpMethod(method), url, null, await kit.TokenAsync(EventKit.Attendee)))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden, "authorization runs before the 501");
-    }
-
     [Fact]
     public async Task Executing_a_proposal_needs_an_idempotency_key_and_answers_501()
     {
@@ -134,7 +122,10 @@ public class AiContractTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 
     /// <summary>ADR 0004 freezes these shapes: changing one must be a deliberate, reviewed change of this list and the ADR.</summary>
     [Theory]
-    [InlineData("ProposalV1", "id,eventId,workflowId,version,schemaVersion,status,requirements,venueOptions,resourcePlan,costEstimate,risks,requiredApprovals,complianceFlags,createdAt")]
+    [InlineData("ProposalV1", "id,eventId,workflowId,version,schemaVersion,status,requirements,venueOptions,resourcePlan,costEstimate,risks,requiredApprovals,complianceFlags,createdAt,plan,validation")]
+    [InlineData("PlanningSection", "agenda,tasks,venueCriteria,equipmentNeeds,budgetOutline,assumptions")]
+    [InlineData("PlanBudgetOutline", "lines,total,currency")]
+    [InlineData("ProposalReviewResult", "proposal,applied,proposalOnly")]
     [InlineData("VenueOption", "venueId,rank,window,fitReasons,conflicts,priceEstimate,currency")]
     [InlineData("ResourcePlanLine", "equipmentId,quantity,window,alternatives,shortage")]
     [InlineData("ProposalCostEstimate", "lines,total,currency")]

@@ -6,11 +6,10 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.base import ApiModel
+from app.schemas.common import MONEY, Category, Severity
 from app.schemas.context import TimeWindow
+from app.schemas.plan import PlanningSection
 
-MONEY = r"^\d{1,12}(\.\d{1,2})?$"
-Severity = Literal["Info", "Warning", "Blocking"]
-Category = Literal["Venue", "Equipment", "Catering", "Staffing", "Marketing", "Other"]
 Text = Field(min_length=1, max_length=500)
 
 
@@ -78,3 +77,5 @@ class ProposalSubmission(ApiModel):
     risks: list[Risk] = Field(default_factory=list, max_length=20)
     required_approvals: list[RequiredApproval] = Field(default_factory=list, max_length=10)
     compliance_flags: list[Risk] = Field(default_factory=list, max_length=20)
+    # Added in Phase 14 (optional, so schema 1.0 stays valid): the planning agent's sections.
+    plan: PlanningSection | None = None

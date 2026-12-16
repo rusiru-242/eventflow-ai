@@ -64,6 +64,7 @@ class BackendClient:
         percent: int,
         state: str,
         model: str | None = None,
+        tokens_used: int | None = None,
         error: str | None = None,
         fail_run: bool = False,
     ) -> None:
@@ -73,6 +74,7 @@ class BackendClient:
             "percent": percent,
             "state": state,
             "model": model,
+            "tokensUsed": tokens_used,
             "error": error,
             "failRun": fail_run,
         }

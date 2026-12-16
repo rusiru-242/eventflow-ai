@@ -1,0 +1,154 @@
+{
+  "name": "wedding",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Perera wedding reception",
+    "description": "Evening reception with dinner and dancing.",
+    "category": "Wedding",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T10:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 150,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T10:00:00Z"
+      },
+      "durationHours": 6,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Dance floor",
+        "Parking"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Sound system",
+          "quantity": 1
+        },
+        {
+          "categoryOrItem": "Lighting",
+          "quantity": 8
+        }
+      ],
+      "budgetLimit": "1800000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "An evening reception for 150 guests with dinner, speeches and dancing.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Guests arrive",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 45
+          },
+          {
+            "title": "Welcome and toasts",
+            "startOffsetMinutes": 45,
+            "durationMinutes": 45
+          },
+          {
+            "title": "Dinner",
+            "startOffsetMinutes": 90,
+            "durationMinutes": 90
+          },
+          {
+            "title": "Dancing",
+            "startOffsetMinutes": 180,
+            "durationMinutes": 150
+          },
+          {
+            "title": "Send-off",
+            "startOffsetMinutes": 330,
+            "durationMinutes": 30
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Book the hall",
+            "dueDaysBeforeEvent": 120,
+            "priority": "High"
+          },
+          {
+            "title": "Choose the menu",
+            "dueDaysBeforeEvent": 60,
+            "priority": "High"
+          },
+          {
+            "title": "Send invitations",
+            "dueDaysBeforeEvent": 45,
+            "priority": "Medium"
+          },
+          {
+            "title": "Final headcount",
+            "dueDaysBeforeEvent": 7,
+            "priority": "Medium"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 150,
+          "requiredFeatures": [
+            "Dance floor",
+            "Parking"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Sound system",
+            "quantity": 1
+          },
+          {
+            "category": "Lighting",
+            "quantity": 8
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Hall hire",
+              "amount": "650000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Dinner for 150",
+              "amount": "700000.00"
+            },
+            {
+              "category": "Equipment",
+              "description": "Sound and lighting",
+              "amount": "150000.00"
+            },
+            {
+              "category": "Other",
+              "description": "Flowers",
+              "amount": "100000.00"
+            }
+          ],
+          "total": "1600000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "Guests have dinner at the venue."
+        ]
+      },
+      "risks": [
+        {
+          "message": "Rain for outdoor arrivals",
+          "severity": "Info"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

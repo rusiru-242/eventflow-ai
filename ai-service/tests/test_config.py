@@ -1,6 +1,6 @@
 import pytest
 
-from app.llm import CallBudget, FakeModel, GeminiModel, ModelNotConfigured, build_model
+from app.llm import FakeModel, ModelNotConfigured, build_model
 from app.main import create_app
 from tests.conftest import make_settings
 
@@ -23,17 +23,10 @@ def test_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_gemini_without_a_key_stops_the_start() -> None:
-    with pytest.raises(ModelNotConfigured, match="GEMINI_API_KEY"):
+    with pytest.raises(ModelNotConfigured, match="GOOGLE_API_KEY"):
         create_app(make_settings(ai_provider="gemini", gemini_model="some-model"))
 
 
 def test_gemini_without_a_model_name_stops_the_start() -> None:
     with pytest.raises(ModelNotConfigured, match="GEMINI_MODEL"):
         create_app(make_settings(ai_provider="gemini", gemini_api_key="not-a-real-key"))
-
-
-async def test_the_gemini_stub_answers_nothing() -> None:
-    model = GeminiModel(make_settings(gemini_api_key="not-a-real-key", gemini_model="some-model"))
-
-    with pytest.raises(ModelNotConfigured, match="Phase 14"):
-        await model.generate("", "", type(make_settings()), CallBudget(1))

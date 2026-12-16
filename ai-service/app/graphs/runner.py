@@ -12,7 +12,15 @@ from app.clients.backend import BackendClient, BackendError, RunNotActive
 from app.core.config import Settings
 from app.core.logging import request_id_var, run_id_var
 from app.graphs.planning import RunScope, build_graph
-from app.llm.base import CallBudget, CallBudgetExceeded, InvalidModelOutput, LanguageModel, ModelNotConfigured
+from app.llm.base import (
+    CallBudget,
+    CallBudgetExceeded,
+    InvalidModelOutput,
+    LanguageModel,
+    ModelNotConfigured,
+    ProviderFailure,
+    QuotaReached,
+)
 from app.schemas.runs import RunRequest
 
 logger = logging.getLogger(__name__)
@@ -67,7 +75,13 @@ class RunManager:
         run_id_var.set(str(request.run_id))
         request_id_var.set(request.correlation_id)
         budget = CallBudget(self._settings.run_call_budget)
-        scope = RunScope(request, self._client, self._model, budget)
+        scope = RunScope(
+            request,
+            self._client,
+            self._model,
+            budget,
+            budget_tolerance_percent=self._settings.ai_budget_tolerance_percent,
+        )
         started = time.monotonic()
         outcome, failure = "succeeded", None
         try:
@@ -83,10 +97,12 @@ class RunManager:
             failure = "The run used all of its model calls."
         except InvalidModelOutput:
             failure = "The model did not return valid output."
-        except (BackendError, ModelNotConfigured) as error:
+        except QuotaReached:
+            failure = "AI quota reached, try later."
+        except (BackendError, ModelNotConfigured, ProviderFailure) as error:
             failure = str(error)  # our own messages: no data in them
         except Exception as error:
-            logger.exception("Run failed unexpectedly")
+            logger.exception("Run failed unexpectedly")  # the formatter logs the type only, never the message
             failure = f"The run failed unexpectedly ({type(error).__name__})."
 
         if failure:
@@ -100,6 +116,9 @@ class RunManager:
                 "step": scope.current_step,
                 "duration_ms": round((time.monotonic() - started) * 1000),
                 "llm_calls": budget.used,
+                "input_tokens": budget.input_tokens,
+                "output_tokens": budget.output_tokens,
+                "latency_ms": budget.latency_ms,
             },
         )
 

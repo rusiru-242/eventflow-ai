@@ -470,9 +470,9 @@ describe('AI planning', () => {
     withRun()
     renderApp('/organizer/events/e1/planning')
 
-    expect(await screen.findByText('Demo output: no real AI model is used yet')).toBeInTheDocument()
+    expect(await screen.findByText('Demo output: the built-in Fake model')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Run progress' })).toHaveAttribute('value', '100')
-    expect(screen.getByRole('link', { name: 'Read the demo proposal' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Read the proposal' })).toHaveAttribute(
       'href',
       '/organizer/events/e1/proposal',
     )
@@ -505,14 +505,114 @@ describe('AI planning', () => {
     expect(retried).toBe(true)
   })
 
-  it('shows a proposal read only', async () => {
+  it('shows the plan sections, the checks and the review label', async () => {
     signIn()
     workspace()
     withRun()
     renderApp('/organizer/events/e1/proposal')
 
     expect(await screen.findByText('Demo summary for 200 guests.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Proposal, version 1 (demo)' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /approve|execute/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Proposal, version 1' })).toBeInTheDocument()
+    for (const name of [
+      'Event outline',
+      'Tasks',
+      'Venue criteria',
+      'Equipment needs',
+      'Budget outline',
+      'Assumptions',
+    ]) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument()
+    }
+    expect(screen.getByText('The agenda fits inside the event')).toBeInTheDocument()
+    expect(screen.getAllByText('AI-generated suggestion — review before accepting').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Accept suggestion' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /execute/i })).not.toBeInTheDocument()
+  })
+
+  it('accepts after confirming', async () => {
+    signIn()
+    workspace()
+    withRun()
+    let accepted = false
+    server.use(
+      http.post(`${API}/api/v1/proposals/p1/accept`, () => {
+        accepted = true
+        return HttpResponse.json({
+          proposal: aiRunDetailFixture().proposals[0],
+          applied: ['budgetOutline'],
+          proposalOnly: [],
+        })
+      }),
+    )
+    renderApp('/organizer/events/e1/proposal')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Accept suggestion' }))
+    expect(accepted).toBe(false)
+    await user.click(await screen.findByRole('button', { name: 'Accept' }))
+
+    await waitFor(() => {
+      expect(accepted).toBe(true)
+    })
+  })
+
+  it('rejects only with a reason', async () => {
+    signIn()
+    workspace()
+    withRun()
+    let body: unknown = null
+    server.use(
+      http.post(`${API}/api/v1/proposals/p1/reject`, async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ proposal: aiRunDetailFixture().proposals[0], applied: [], proposalOnly: [] })
+      }),
+    )
+    renderApp('/organizer/events/e1/proposal')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Reject' }))
+    const confirm = await screen.findByRole('button', { name: 'Reject suggestion' })
+    expect(confirm).toBeDisabled()
+    await user.type(screen.getByLabelText('Reason'), 'Too expensive.')
+    await user.click(confirm)
+
+    await waitFor(() => {
+      expect(body).toEqual({ reason: 'Too expensive.' })
+    })
+  })
+
+  it('explains a proposal that failed the checks and offers no accept', async () => {
+    signIn()
+    workspace()
+    const detail = aiRunDetailFixture()
+    const proposal = detail.proposals[0]
+    if (!proposal) throw new Error('fixture')
+    proposal.status = 'Invalid'
+    proposal.validation = [{ ruleCode: 'CURRENCY', severity: 'Blocking', passed: false, message: 'Wrong currency.' }]
+    withRun(detail)
+    renderApp('/organizer/events/e1/proposal')
+
+    expect(await screen.findByText('Wrong currency.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('failed the checks')
+    expect(screen.queryByRole('button', { name: 'Accept suggestion' })).not.toBeInTheDocument()
+  })
+
+  it('does not call the built-in model a real one', async () => {
+    signIn()
+    workspace()
+    withRun(aiRunDetailFixture('e1', { model: 'fake-demo-model' }))
+    renderApp('/organizer/events/e1/proposal')
+
+    expect(await screen.findByText('Demo output: the built-in Fake model')).toBeInTheDocument()
+  })
+
+  it('says demo data only when a real model wrote the proposal', async () => {
+    signIn()
+    workspace()
+    const detail = aiRunDetailFixture('e1', { model: 'some-model' })
+    withRun(detail)
+    renderApp('/organizer/events/e1/proposal')
+
+    expect(await screen.findByText('Demo data only: non-production AI tier')).toBeInTheDocument()
   })
 })

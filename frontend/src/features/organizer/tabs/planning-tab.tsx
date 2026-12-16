@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAiRun, useAiRuns } from '@/features/ai/api'
+import { ReviewSection } from '@/features/ai/plan-view'
 import { DemoNotice, ProposalView, RunView } from '@/features/ai/run-view'
 import { applyApiError } from '@/features/auth/form-errors'
 import { usePermission } from '@/features/auth/session'
@@ -73,11 +74,11 @@ function RunStatus({ event }: Pick<TabProps, 'event'>) {
   if (!run.detail) return <PreviewNotice />
   return (
     <>
-      <DemoNotice />
-      <RunView detail={{ ...run.detail, proposals: [] }} timeZone={event.timeZone} />
+      <DemoNotice model={run.detail.run.model} />
+      <RunView detail={run.detail} timeZone={event.timeZone} showProposals={false} />
       {run.detail.proposals.length > 0 ? (
         <Button asChild size="sm" className="self-start">
-          <Link to={`/organizer/events/${event.id}/proposal`}>Read the demo proposal</Link>
+          <Link to={`/organizer/events/${event.id}/proposal`}>Read the proposal</Link>
         </Button>
       ) : null}
     </>
@@ -317,14 +318,18 @@ function PlanningForm({ event, latest }: { event: TabProps['event']; latest: Eve
 export function ProposalTab({ event }: TabProps) {
   const run = useLatestRun(event.id, true)
   const proposal = run.detail?.proposals[0]
+  const canSubmit = usePermission('planning.submit_own')
+  const canUpdate = usePermission('events.update_own')
+  const canReview = canSubmit && canUpdate
 
   if (run.isPending) return <LoadingState label="Loading the proposal…" />
   if (run.error) return <ErrorState error={run.error} onRetry={run.refetch} />
   if (proposal) {
     return (
       <div className="flex flex-col gap-6">
-        <DemoNotice />
+        <DemoNotice model={run.detail?.run.model} />
         <ProposalView proposal={proposal} timeZone={event.timeZone} />
+        <ReviewSection proposal={proposal} canReview={canReview} />
         <Button asChild variant="outline" size="sm" className="self-start">
           <Link to={`/organizer/events/${event.id}/planning`}>Back to AI planning</Link>
         </Button>
@@ -335,7 +340,7 @@ export function ProposalTab({ event }: TabProps) {
     <EmptyState
       icon={Bot}
       title="No AI proposal for this event"
-      description="A finished planning run puts its proposal here, to read. It cannot be approved or carried out yet."
+      description="A finished planning run puts its proposal here, to read. You can accept or reject it here."
       action={
         <div className="flex flex-wrap justify-center gap-2">
           <Button asChild variant="outline" size="sm">

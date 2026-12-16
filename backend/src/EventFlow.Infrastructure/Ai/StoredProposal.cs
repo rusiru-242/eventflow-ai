@@ -8,18 +8,18 @@ namespace EventFlow.Infrastructure.Ai;
 internal sealed record StoredProposal(
     RequirementsSummary Requirements, IReadOnlyList<VenueOption> VenueOptions, IReadOnlyList<ResourcePlanLine> ResourcePlan,
     ProposalCostEstimate CostEstimate, IReadOnlyList<ProposalRisk> Risks, IReadOnlyList<RequiredApproval> RequiredApprovals,
-    IReadOnlyList<ComplianceFlag> ComplianceFlags)
+    IReadOnlyList<ComplianceFlag> ComplianceFlags, PlanningSection? Plan = null)
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static ProposalV1 ToContract(AiProposal row)
+    public static ProposalV1 ToContract(AiProposal row, IReadOnlyList<ProposalValidationResult>? validation = null)
     {
         var p = JsonSerializer.Deserialize<StoredProposal>(row.Payload, Json)
                 ?? throw new InvalidOperationException($"Proposal {row.Id} has no payload.");
         return new ProposalV1(row.Id, row.EventId, row.WorkflowId, row.Version, row.SchemaVersion, row.Status, p.Requirements,
-            p.VenueOptions, p.ResourcePlan, p.CostEstimate, p.Risks, p.RequiredApprovals, p.ComplianceFlags, row.CreatedAt);
+            p.VenueOptions, p.ResourcePlan, p.CostEstimate, p.Risks, p.RequiredApprovals, p.ComplianceFlags, row.CreatedAt, p.Plan, validation);
     }
 }

@@ -63,6 +63,7 @@ class FakeBackend:
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
         self.fail: dict[str, list[tuple[int, str]]] = {}
+        self.context: dict[str, Any] = EVENT_CONTEXT
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -72,7 +73,7 @@ class FakeBackend:
                 status, body = answers.pop(0)
                 return httpx.Response(status, text=body)
         if path.startswith("/api/v1/ai/context/events/"):
-            return httpx.Response(200, json=EVENT_CONTEXT)
+            return httpx.Response(200, json=self.context)
         if path.endswith("/venues"):
             venue = {
                 "venueId": str(VENUE_ID),

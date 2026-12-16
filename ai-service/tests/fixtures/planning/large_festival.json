@@ -1,0 +1,163 @@
+{
+  "name": "large_festival",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Harbour food festival",
+    "description": "Two day street food festival.",
+    "category": "Festival",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-14T04:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 5000,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-14T04:00:00Z"
+      },
+      "durationHours": 48,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Open space",
+        "Water"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Tents",
+          "quantity": 60
+        },
+        {
+          "categoryOrItem": "Generators",
+          "quantity": 6
+        }
+      ],
+      "budgetLimit": "12000000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A two day food festival for about 5000 visitors with 40 stalls.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Day one opening",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 120
+          },
+          {
+            "title": "Day one stalls",
+            "startOffsetMinutes": 120,
+            "durationMinutes": 600
+          },
+          {
+            "title": "Evening show",
+            "startOffsetMinutes": 840,
+            "durationMinutes": 180
+          },
+          {
+            "title": "Day two opening",
+            "startOffsetMinutes": 1440,
+            "durationMinutes": 120
+          },
+          {
+            "title": "Day two stalls",
+            "startOffsetMinutes": 1560,
+            "durationMinutes": 600
+          },
+          {
+            "title": "Closing show",
+            "startOffsetMinutes": 2400,
+            "durationMinutes": 240
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Secure permits",
+            "dueDaysBeforeEvent": 150,
+            "priority": "High"
+          },
+          {
+            "title": "Recruit stallholders",
+            "dueDaysBeforeEvent": 120,
+            "priority": "High"
+          },
+          {
+            "title": "Plan waste handling",
+            "dueDaysBeforeEvent": 30,
+            "priority": "Medium"
+          },
+          {
+            "title": "Site walk",
+            "dueDaysBeforeEvent": 3,
+            "priority": "High"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 5000,
+          "requiredFeatures": [
+            "Open space",
+            "Water"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Tents",
+            "quantity": 60
+          },
+          {
+            "category": "Generators",
+            "quantity": 6
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Site hire",
+              "amount": "3500000.00"
+            },
+            {
+              "category": "Equipment",
+              "description": "Tents and power",
+              "amount": "3000000.00"
+            },
+            {
+              "category": "Staffing",
+              "description": "Stewards and cleaners",
+              "amount": "2500000.00"
+            },
+            {
+              "category": "Marketing",
+              "description": "Campaign",
+              "amount": "1500000.00"
+            }
+          ],
+          "total": "10500000.00",
+          "currency": "LKR"
+        },
+        "assumptions": [
+          "Permits are granted."
+        ]
+      },
+      "risks": [
+        {
+          "message": "Weather",
+          "severity": "Warning"
+        },
+        {
+          "message": "Waste",
+          "severity": "Info"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1
+  }
+}

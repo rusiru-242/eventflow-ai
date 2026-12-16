@@ -1,7 +1,16 @@
 """The model layer: one interface, the Fake model, and the Gemini provider (from Phase 14)."""
 
 from app.core.config import Settings
-from app.llm.base import CallBudget, CallBudgetExceeded, InvalidModelOutput, LanguageModel, ModelNotConfigured
+from app.llm.base import (
+    CallBudget,
+    CallBudgetExceeded,
+    InvalidModelOutput,
+    LanguageModel,
+    ModelNotConfigured,
+    OutputRejected,
+    ProviderFailure,
+    QuotaReached,
+)
 from app.llm.fake import FakeModel
 from app.llm.gemini import GeminiModel
 
@@ -13,6 +22,9 @@ __all__ = [
     "InvalidModelOutput",
     "LanguageModel",
     "ModelNotConfigured",
+    "OutputRejected",
+    "ProviderFailure",
+    "QuotaReached",
     "build_model",
 ]
 

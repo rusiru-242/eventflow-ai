@@ -61,7 +61,11 @@ export function AiRunsPage() {
                   </Link>
                   <span className="text-xs text-muted-foreground">
                     {formatDateTime(run.createdAt, ZONE)} ·{' '}
-                    {run.progressStep ? stepLabel(run.progressStep) : 'Not started'} · {run.progressPercent}%
+                    {run.isSample
+                      ? 'Sample definition, never run'
+                      : `${run.progressStep ? stepLabel(run.progressStep) : 'Not started'} · ${String(run.progressPercent)}%`}
+                    {run.isSample ? null : ` · ${String(run.attemptCount)} attempt${run.attemptCount === 1 ? '' : 's'}`}
+                    {run.tokensUsed > 0 ? ` · ${String(run.tokensUsed)} tokens` : ''}
                   </span>
                   {run.error ? <span className="text-xs text-destructive">{run.error}</span> : null}
                 </div>

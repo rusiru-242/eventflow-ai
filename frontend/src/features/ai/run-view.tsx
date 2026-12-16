@@ -4,14 +4,17 @@ import { Section } from '@/components/section'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { useAiRunAction } from '@/features/ai/api'
-import { stepLabel } from '@/features/ai/labels'
+import { stepLabel, SUGGESTION_LABEL } from '@/features/ai/labels'
+import { PlanSections, ReviewSection } from '@/features/ai/plan-view'
 import { toastMutationError } from '@/features/organizer/feedback'
 import type { AiRunDetail, ProposalV1 } from '@/lib/api/types'
 import { formatDateTime, formatMoney } from '@/lib/dates'
 import { statusLabel } from '@/lib/statuses'
 
-/** Said wherever a proposal or a run appears: the only model so far is the Fake one. */
-export function DemoNotice() {
+/** Said wherever a proposal or a run appears: which model wrote it and what that means. */
+export function DemoNotice({ model }: { model?: string | null }) {
+  // The built-in model reports itself as "fake-…"; anything else is a real provider.
+  const real = Boolean(model) && !model?.startsWith('fake')
   return (
     <div
       role="note"
@@ -19,10 +22,13 @@ export function DemoNotice() {
     >
       <Sparkles className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
-        <p className="font-medium">Demo output: no real AI model is used yet</p>
+        <p className="font-medium">
+          {real ? 'Demo data only: non-production AI tier' : 'Demo output: the built-in Fake model'}
+        </p>
         <p>
-          Runs use a built-in Fake model, so the text is placeholder wording. Venues, stock and prices are read from the
-          system. Nothing is booked or changed: a proposal can only be read.
+          {real
+            ? 'A real model wrote this on a non-production tier. Do not put real personal data in an event. It is a suggestion: nothing is booked, and only an accepted budget outline changes your event.'
+            : 'Runs use a built-in Fake model, so the text is placeholder wording. Nothing is booked or changed until you accept a suggestion.'}
         </p>
       </div>
     </div>
@@ -30,7 +36,17 @@ export function DemoNotice() {
 }
 
 /** A run's status, progress, steps, cancel and retry, and its proposal once there is one. */
-export function RunView({ detail, timeZone }: { detail: AiRunDetail; timeZone: string }) {
+export function RunView({
+  detail,
+  timeZone,
+  canReview = false,
+  showProposals = true,
+}: {
+  detail: AiRunDetail
+  timeZone: string
+  canReview?: boolean
+  showProposals?: boolean
+}) {
   const { run, steps, proposals } = detail
   const action = useAiRunAction()
 
@@ -98,12 +114,18 @@ export function RunView({ detail, timeZone }: { detail: AiRunDetail; timeZone: s
             Requested {formatDateTime(run.createdAt, timeZone)}
             {run.attemptCount > 1 ? ` · ${String(run.attemptCount)} attempts` : ''}
             {run.model ? ` · model ${run.model}` : ''}
+            {run.tokensUsed > 0 ? ` · ${String(run.tokensUsed)} tokens` : ''}
           </p>
         </div>
       </Section>
-      {proposals.map((proposal) => (
-        <ProposalView key={proposal.id} proposal={proposal} timeZone={timeZone} />
-      ))}
+      {showProposals
+        ? proposals.map((proposal) => (
+            <div key={proposal.id} className="flex flex-col gap-6">
+              <ProposalView proposal={proposal} timeZone={timeZone} />
+              <ReviewSection proposal={proposal} canReview={canReview} />
+            </div>
+          ))
+        : null}
     </div>
   )
 }
@@ -125,15 +147,21 @@ function Items({ title, empty, items }: { title: string; empty: string; items: s
   )
 }
 
-/** Read-only: there is no way to approve or execute a proposal yet. */
+/** The proposal's content. Reviewing it (accept or reject) is a separate section. */
 export function ProposalView({ proposal, timeZone }: { proposal: ProposalV1; timeZone: string }) {
   const { costEstimate } = proposal
   return (
     <Section
-      title={`Proposal, version ${String(proposal.version)} (demo)`}
-      description={`${statusLabel(proposal.status)} · read only · ${formatDateTime(proposal.createdAt, timeZone)}`}
+      title={`Proposal, version ${String(proposal.version)}`}
+      description={`${proposal.status === 'Approved' ? 'Accepted' : statusLabel(proposal.status)} · ${formatDateTime(proposal.createdAt, timeZone)}`}
     >
       <div className="flex flex-col gap-5 rounded-xl border bg-card p-5">
+        {proposal.plan ? (
+          <>
+            <p className="text-xs font-medium text-muted-foreground">{SUGGESTION_LABEL}</p>
+            <PlanSections plan={proposal.plan} />
+          </>
+        ) : null}
         <p className="text-sm">{proposal.requirements.summary}</p>
         <Items
           title="Venue options"

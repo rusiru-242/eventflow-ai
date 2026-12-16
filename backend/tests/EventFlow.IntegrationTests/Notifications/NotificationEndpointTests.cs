@@ -73,7 +73,7 @@ public class NotificationEndpointTests(AuthFixture fixture) : IClassFixture<Auth
     private static readonly string[] OrganizerTypes =
     [
         "reservation.confirmed", "reservation.released", "reservation.expired", "reservation.cancelled",
-        "allocation.confirmed", "allocation.released", "allocation.expired", "approval.decided", "event.scheduled", "resource.shortage_detected", "ai.proposal_ready",
+        "allocation.confirmed", "allocation.released", "allocation.expired", "approval.decided", "event.scheduled", "resource.shortage_detected", "ai.proposal_ready", "ai.proposal_invalid",
     ];
 
     public static TheoryData<string, string[]> TypesByRole() => new()

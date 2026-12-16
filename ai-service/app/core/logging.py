@@ -12,7 +12,25 @@ run_id_var: ContextVar[str | None] = ContextVar("run_id", default=None)
 
 _SECRETS = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+|AIza[\w-]{20,}|(?i:bearer)\s+\S+")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9:_.-]{1,64}$")
-_EXTRA = ("event", "outcome", "step", "duration_ms", "llm_calls", "status_code")
+_EXTRA = (
+    "event",
+    "outcome",
+    "step",
+    "duration_ms",
+    "llm_calls",
+    "status_code",
+    "model",
+    "input_tokens",
+    "output_tokens",
+    "latency_ms",
+)
+_known_secrets: set[str] = set()
+
+
+def register_secret(value: str | None) -> None:
+    """A configured secret (such as the provider key): it is removed from every log line, wherever it appears."""
+    if value and len(value) >= 8:
+        _known_secrets.add(value)
 
 
 def safe_request_id(value: str | None) -> str | None:
@@ -21,6 +39,8 @@ def safe_request_id(value: str | None) -> str | None:
 
 
 def redact(text: str) -> str:
+    for secret in _known_secrets:
+        text = text.replace(secret, "[redacted]")
     return _SECRETS.sub("[redacted]", text)
 
 

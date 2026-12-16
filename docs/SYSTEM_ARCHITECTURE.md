@@ -376,6 +376,14 @@ sequenceDiagram
   proposal supersedes older Draft proposals of the event.
 - **The event status does not change.** A run only produces a proposal to read; moving the event to `Planning` would
   block the manual path while nothing can execute a proposal yet.
+- **Planning (Phase 14).** The `plan` node asks the model for a typed plan (agenda, tasks, venue criteria,
+  equipment needs, budget outline, assumptions, risks) from the scrubbed, delimited event data, with repair retries when
+  the output fails validation. The API validates the proposal again (`ProposalValidator`: plan present and shaped,
+  text limits, no links, agenda within the event, task timing, quantity and capacity bounds, currency, amounts,
+  budget sum and limit) and stores each result. A valid proposal is `Validated` (`ai.proposal_ready`); a failed
+  blocking rule makes it `Invalid` (`ai.proposal_invalid`, organizer only). The organizer then accepts (status
+  `Approved` = accepted by the organizer; the budget outline becomes `AIProposal` budget lines when a budget exists)
+  or rejects with a reason. The event status never changes and nothing is booked.
 - **In the service** the graph is: collect context → plan (model) → check venue → check resources → check budget →
   assemble proposal. Only `plan` uses a model; ids, availability and prices come from the API's context. Each run has
   a time limit, a step budget and a model-call budget.

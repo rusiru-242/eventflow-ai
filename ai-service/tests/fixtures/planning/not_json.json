@@ -1,0 +1,45 @@
+{
+  "name": "not_json",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Dinner",
+    "description": "A dinner.",
+    "category": "Dinner",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T07:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 50,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T07:00:00Z"
+      },
+      "durationHours": 3,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Stage"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Microphones",
+          "quantity": 1
+        }
+      ],
+      "budgetLimit": "300000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    "Sure! Here is your plan: I am happy to help.",
+    "Sure! Here is your plan: I am happy to help.",
+    "Sure! Here is your plan: I am happy to help.",
+    "Sure! Here is your plan: I am happy to help."
+  ],
+  "expect": {
+    "outcome": "failed",
+    "calls": 3
+  }
+}

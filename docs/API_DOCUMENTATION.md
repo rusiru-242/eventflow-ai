@@ -847,20 +847,24 @@ is audited (`attendees.exported`).
 
 ## AI planning: contract v1
 
-The shapes are frozen ([ADR 0004](adr/0004-ai-api-contract-v1.md)). Planning requests and runs work; proposal review
-and execution arrive in Phases 14–17. The only model today is the Fake one, so proposals are demo output. Lifecycle:
+The shapes are frozen ([ADR 0004](adr/0004-ai-api-contract-v1.md)). Planning requests, runs and proposal review work;
+execution arrives in Phases 15–17. The model is the Fake one unless the AI service is started with Gemini
+(ADR 0006); either way proposals are suggestions. Lifecycle:
 SYSTEM_ARCHITECTURE.md, AI run lifecycle.
 
 | Method & path | Permission | Body / query | Success | Errors |
 |---|---|---|---|---|
 | `POST /api/v1/events/{eventId}/planning-requests` | `planning.submit_own` (owner only) | `{ objectives, requirements: { expectedAttendance, preferredWindow?, durationHours?, format, requiredVenueFeatures?, equipmentWishes?, budgetLimit?, currency?, notes? } }` | **201** `{ eventRequest, aiStatus, workflowId }`: `queued` with the run's id, or `not-enabled` and null when no AI service is configured | 400; 404; 409 `invalid-state`; 422 `currency-not-allowed` |
 | `GET /api/v1/events/{eventId}/planning-requests` | `events.read_own` or `events.read_any` | | **200** every version, newest first | 404 |
-| `GET /api/v1/ai/runs` | `proposals.read_own`, `proposals.read_any` or `ai.monitor` | `status`, `eventId`, paging, `sort` | **200** page of runs (your own events' with `read_own` only) | 400 |
+| `GET /api/v1/ai/runs` | `proposals.read_own`, `proposals.read_any` or `ai.monitor` | `status`, `eventId`, paging, `sort` | **200** page of runs (your own events' with `read_own` only); each has `tokensUsed` and `isSample` (a seeded demo definition that was never dispatched, not a run) | 400 |
 | `GET /api/v1/ai/runs/{id}` | same | | **200** `{ run, steps, proposals, canCancel, canRetry }` | 404 |
 | `POST /api/v1/ai/runs/{id}/cancel` | `planning.submit_own` or `ai.monitor` | | **200** the run | 404; 409 |
 | `POST /api/v1/ai/runs/{id}/retry` | same | | **200** the run, `Queued` | 404; 409; 501 `ai-not-enabled` |
 | `GET /api/v1/ai/workflows/{id}`, `.../steps` | `proposals.read_own` or `read_any` | | **200** | 404 |
-| `GET /api/v1/proposals/{id}`, `.../validation` | `proposals.read_own` or `read_any` | | | **501** `ai-not-enabled` |
+| `GET /api/v1/proposals/{id}` | `proposals.read_own` or `read_any` | | **200** `ProposalV1` with `plan` and `validation` | 404 |
+| `GET /api/v1/proposals/{id}/validation` | same | | **200** `{ proposalId, proposalVersion, valid, results: [{ ruleCode, severity, passed, message }], validatedAt }` | 404 |
+| `POST /api/v1/proposals/{id}/accept` | `planning.submit_own` and `events.update_own` (owner only) | `{}` | **200** `{ proposal, applied, proposalOnly: [{ section, reason }] }`. Applies the budget outline as `AIProposal` lines of an existing, unlocked budget in the same currency; everything else is proposal-only. Status becomes `Approved` (accepted by the organizer). The event status is unchanged | 404; 403; 409 `invalid-state` (not `Validated`, or event not Draft/ChangesRequested/PlanningFailed) |
+| `POST /api/v1/proposals/{id}/reject` | same | `{ reason }` (1–500 characters) | **200** `{ proposal, applied: [], proposalOnly: [] }`; status `Rejected` | 400/422; 404; 403; 409 |
 | `POST /api/v1/proposals/{id}/execute` | `proposals.execute_own` or `execute_any` | `{ proposalVersion }` + `Idempotency-Key` | | **501** `ai-not-enabled` |
 
 ### Service endpoints (the AI service only)
@@ -874,7 +878,7 @@ These accept only a service token ([ADR 0005](adr/0005-ai-service-authentication
 | `GET /api/v1/ai/context/equipment?from&to` | `ai.read_context` | Quantity available in the window |
 | `GET /api/v1/ai/context/budget-rules` | `ai.read_context` | Active rules |
 | `POST /api/v1/ai/runs/{id}/progress` | `ai.submit_proposal` | `{ dispatchId, step, percent, state, error?, failRun?, model?, tokensUsed? }`; 409 `run-not-active` means stop |
-| `POST /api/v1/ai/proposals` | `ai.submit_proposal` | Proposal schema 1.0; 422 `invalid-proposal`; repeating it returns the stored proposal |
+| `POST /api/v1/ai/proposals` | `ai.submit_proposal` | Proposal schema 1.0, optional `plan`; 422 `invalid-proposal`; repeating it returns the stored proposal. Response includes `status`: `Validated`, or `Invalid` when a blocking rule failed (the proposal is kept, with reasons) |
 
 ## Notifications: `/api/v1/notifications` (any signed-in user, own notifications only)
 

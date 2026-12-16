@@ -44,8 +44,15 @@ it. In Development the API already points at `http://localhost:8000`. Then save 
 | `SERVICE_SHARED_SECRET` | — | Signs and verifies service tokens (≥ 32 bytes); the API's `AiService:SharedSecret` |
 | `SERVICE_SHARED_SECRET_PREVIOUS` | — | Also accepted during rotation |
 | `AI_PROVIDER` | `fake` | `fake` or `gemini` |
-| `GEMINI_API_KEY` | — | Gemini key (Phase 14). Set it in your own environment; never commit or share it |
-| `GEMINI_MODEL` | — | Model name. There is deliberately no default |
+| `GOOGLE_API_KEY` | — | Gemini key. Set by `scripts/dev/run-ai-service.ps1` for its process only; never commit, log or paste it |
+| `GEMINI_MODEL` | — | Model name from AI Studio. There is deliberately no default |
+| `AI_PROVIDER_TIER` | `free` | `free` or `paid`. The free tier may use prompts to improve the provider's products |
+| `AI_ALLOW_UNPAID_TIER_DATA` | `false` | The free tier starts only with `ENVIRONMENT=Development` and this set to `true` (demo data only) |
+| `ENVIRONMENT` | `Production` | `Development` is needed for the free tier |
+| `AI_DAILY_REQUEST_CAP` | 100 | Model requests per day (resets at midnight Pacific, like Google's quotas); then runs fail with "AI quota reached, try later." |
+| `AI_MAX_CONCURRENT_CALLS` | 2 | Simultaneous model calls |
+| `AI_MAX_RETRIES` | 3 | Retries on 429/5xx, with exponential backoff and jitter (Retry-After is honoured) |
+| `AI_BUDGET_TOLERANCE_PERCENT` | 10 | A planned total may exceed the event's budget limit by this much |
 | `GEMINI_TIMEOUT_SECONDS` | 60 | Per model call |
 | `GEMINI_MAX_OUTPUT_TOKENS` | 4096 | Per model call |
 | `RUN_TIMEOUT_SECONDS` | 120 | Whole run |
@@ -69,9 +76,36 @@ tokens and keys are not logged.
 Accepted dispatches are kept in memory. If the service restarts during a run, the API fails the silent run after its
 time limit and a person can retry it. Run one instance until that changes.
 
-## Plugging in Gemini (Phase 14)
+## Gemini and the planning agent (Phase 14)
 
-`app/llm/gemini.py` is a stub: with `AI_PROVIDER=gemini` the service refuses to start without `GEMINI_API_KEY` and
-`GEMINI_MODEL`, and makes no network call. Phase 14 builds a Pydantic AI Google model there
-(`pydantic-ai-slim[google]`), passing the timeout and output-token limit, and reuses the output validation, retries and
-call budget of `app/llm/pydantic_ai_model.py`.
+`AI_PROVIDER=gemini` builds a Pydantic AI Google model (`pydantic-ai-slim[google]`) in `app/llm/gemini.py`. The
+service refuses to start without `GOOGLE_API_KEY` and `GEMINI_MODEL`, and the free tier needs the two guard settings
+above. The model gets a fixed system prompt, the event as delimited, scrubbed data (allow-listed fields; e-mail
+addresses, phone numbers, long digit runs and links removed), no tools, and must answer in the typed plan schema.
+Output is cleaned (links, HTML, markdown links stripped), validated and repaired with a few retries, then checked again
+by the backend.
+
+CI never calls Google and needs no key: tests use the Fake model and hand-written fixtures in
+`tests/fixtures/planning` (synthetic, not recorded from Gemini). Under `CI=true` the Google client refuses to be built.
+
+### Choose a model name
+
+Open Google AI Studio, pick a model that supports structured output and shows a free-tier allowance, and copy its
+model id exactly. Nothing in this repository names a model; you pass it with `-Model`. Limits change, so read the
+current quotas in AI Studio (Rate limits) before a demo.
+
+### Set the key safely and start the service
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/set-gemini-key.ps1        # hidden prompt; -Remove deletes it
+powershell -ExecutionPolicy Bypass -File scripts/dev/run-ai-service.ps1 -Provider gemini -Model <model id> -AllowUnpaidTierData
+```
+
+Free-tier traffic may be used by Google, so only demo data may be planned while it is on. Use `-Tier paid` once a paid
+key is in place.
+
+### Live smoke test (opt-in, by a person)
+
+`pytest -m live_gemini tests/test_live_gemini.py -s` with `AI_LIVE_TEST=1`, `GOOGLE_API_KEY`, `GEMINI_MODEL` and, on the
+free tier, `AI_LIVE_DATA_IS_DEMO=true`, `ENVIRONMENT=Development` and `AI_ALLOW_UNPAID_TIER_DATA=true` set in your shell.
+It sends one request built from invented data, prints only token counts and is never run in CI.

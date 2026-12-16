@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, Response
 from app.api.routes import router
 from app.clients.backend import BackendClient
 from app.core.config import Settings, get_settings
-from app.core.logging import configure_logging, request_id_var, safe_request_id
+from app.core.logging import configure_logging, register_secret, request_id_var, safe_request_id
 from app.graphs.runner import RunManager
 from app.llm import LanguageModel, build_model
 
@@ -21,6 +21,8 @@ def create_app(
 ) -> FastAPI:
     """The application. A provider that cannot be used stops it here, with the reason."""
     settings = settings or get_settings()
+    if settings.provider_api_key:
+        register_secret(settings.provider_api_key.get_secret_value())  # never in a log line, wherever it turns up
     model = model or build_model(settings)
     configure_logging(settings.log_level)
     http = httpx.AsyncClient(base_url=settings.backend_base_url or "", timeout=10, transport=backend_transport)

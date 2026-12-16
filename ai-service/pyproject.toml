@@ -15,7 +15,7 @@ dependencies = [
     "pydantic-settings>=2.3",
     "httpx>=0.27",
     "langgraph>=1.0,<2",
-    "pydantic-ai-slim>=1.0,<2",
+    "pydantic-ai-slim[google]>=1.0,<2",
     "pyjwt>=2.10,<3",
 ]
 
@@ -49,6 +49,7 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m \"not live_gemini\""
+markers = ["live_gemini: calls the real Gemini API; opt-in, never run in CI (see tests/test_live_gemini.py)"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

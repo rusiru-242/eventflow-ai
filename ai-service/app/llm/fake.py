@@ -2,10 +2,13 @@
 
 import json
 from collections.abc import Sequence
+from decimal import Decimal
+from typing import Any
 
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, RetryPromptPart, TextPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from app.core.prompt import unwrap_data
 from app.llm.pydantic_ai_model import PydanticAiModel
 
 FAKE_MODEL_NAME = "fake-demo-model"
@@ -17,10 +20,18 @@ class FakeModel(PydanticAiModel):
     def __init__(self, script: Sequence[str] | None = None, output_retries: int = 2) -> None:
         self._script = list(script) if script is not None else None
         self.calls = 0
+        # What the model was sent, for tests: (instructions, user message) of every call.
+        self.requests: list[tuple[str | None, str]] = []
+        # What the model was told when it had to try again (validation problems, sent back as data).
+        self.retries: list[str] = []
         super().__init__(FunctionModel(self._respond, model_name=FAKE_MODEL_NAME), FAKE_MODEL_NAME, output_retries)
 
     def _respond(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         self.calls += 1
+        self.requests.append((_instructions(messages), _user_prompt(messages)))
+        self.retries = [
+            str(part.content) for message in messages for part in message.parts if isinstance(part, RetryPromptPart)
+        ]
         if self._script is not None:
             text = self._script.pop(0) if self._script else "no more scripted answers"
         else:
@@ -29,19 +40,81 @@ class FakeModel(PydanticAiModel):
 
     @staticmethod
     def _default(messages: list[ModelMessage]) -> str:
-        prompt = next(
-            (
-                part.content
-                for message in messages
-                for part in message.parts
-                if isinstance(part, UserPromptPart) and isinstance(part.content, str)
-            ),
-            "{}",
-        )
-        attendance = json.loads(prompt).get("requirements", {}).get("expectedAttendance", 0)
-        return json.dumps(
-            {
-                "summary": f"Demo plan from the Fake model for about {attendance} guests. No AI judgement was used.",
-                "risks": ["This text is demo output from the Fake model."],
-            }
-        )
+        return json.dumps(demo_plan(json.loads(unwrap_data(_user_prompt(messages)))))
+
+
+def _user_prompt(messages: list[ModelMessage]) -> str:
+    return next(
+        (
+            part.content
+            for message in messages
+            for part in message.parts
+            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+        ),
+        "",
+    )
+
+
+def _instructions(messages: list[ModelMessage]) -> str | None:
+    return next((m.instructions for m in messages if isinstance(m, ModelRequest) and m.instructions), None)
+
+
+def _money(value: Decimal) -> str:
+    return f"{value:.2f}"
+
+
+def demo_plan(data: dict[str, Any]) -> dict[str, Any]:
+    """A fixed, plausible plan built from the numbers in the data. It copies none of the event's text."""
+    attendance = int(data.get("expectedAttendance") or 0)
+    minutes = min(int(data.get("eventDurationMinutes") or 240), 600)
+    if minutes < 30:
+        agenda = [{"title": "Gathering", "startOffsetMinutes": 0, "durationMinutes": max(5, minutes)}]
+    else:
+        welcome, main, network = max(5, minutes // 10), minutes // 2, minutes // 5
+        closing = max(5, minutes - welcome - main - network)
+        agenda = [
+            {"title": "Welcome and registration", "startOffsetMinutes": 0, "durationMinutes": welcome},
+            {"title": "Main programme", "startOffsetMinutes": welcome, "durationMinutes": main},
+            {"title": "Refreshments and networking", "startOffsetMinutes": welcome + main, "durationMinutes": network},
+            {"title": "Closing", "startOffsetMinutes": welcome + main + network, "durationMinutes": closing},
+        ]
+    limit = data.get("budgetLimit")
+    total = (Decimal(limit) * Decimal("0.6")).quantize(Decimal("0.01")) if limit else Decimal("150000.00")
+    shares = [
+        ("Venue", "Venue hire", Decimal("0.4")),
+        ("Catering", "Refreshments", Decimal("0.3")),
+        ("Equipment", "Equipment hire", Decimal("0.2")),
+        ("Marketing", "Promotion", Decimal("0.1")),
+    ]
+    lines = [(category, text, (total * share).quantize(Decimal("0.01"))) for category, text, share in shares]
+    lines[0] = (lines[0][0], lines[0][1], lines[0][2] + total - sum(amount for _, _, amount in lines))
+    cap = max(100, attendance * 2)
+    return {
+        "summary": f"Demo plan from the Fake model for about {attendance} guests. No AI judgement was used.",
+        "plan": {
+            "agenda": agenda,
+            "tasks": [
+                {"title": "Confirm the venue", "dueDaysBeforeEvent": 45, "priority": "High"},
+                {"title": "Book equipment", "dueDaysBeforeEvent": 30, "priority": "Medium"},
+                {"title": "Open registration", "dueDaysBeforeEvent": 28, "priority": "Medium"},
+                {"title": "Brief the team", "dueDaysBeforeEvent": 3, "priority": "Low"},
+            ],
+            "venueCriteria": {
+                "minCapacity": attendance,
+                "requiredFeatures": [str(f) for f in data.get("requiredVenueFeatures", [])][:20],
+                "preferredFeatures": [],
+                "notes": "Demo criteria.",
+            },
+            "equipmentNeeds": [
+                {"category": str(w["categoryOrItem"])[:80] or "Equipment", "quantity": min(int(w["quantity"]), cap)}
+                for w in data.get("equipmentWishes", [])
+            ][:30],
+            "budgetOutline": {
+                "lines": [{"category": c, "description": t, "amount": _money(a)} for c, t, a in lines],
+                "total": _money(total),
+                "currency": data.get("currency") or "LKR",
+            },
+            "assumptions": ["The numbers are placeholders from the Fake model."],
+        },
+        "risks": [{"message": "This text is demo output from the Fake model.", "severity": "Info"}],
+    }

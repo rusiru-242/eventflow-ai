@@ -169,6 +169,50 @@ public sealed class AiKit : IAsyncDisposable
         ServiceAsync(HttpMethod.Post, $"/api/v1/ai/runs/{runId}/progress",
             new { dispatchId, step, percent, state, error, failRun });
 
+    /// <summary>Adds a planning section that passes every rule for <see cref="QueueRunAsync"/>'s event (4 hours, 80 guests); <paramref name="tweak"/> breaks it.</summary>
+    public static JsonObject WithPlan(JsonObject proposal, Action<JsonObject>? tweak = null)
+    {
+        var plan = (JsonObject)System.Text.Json.JsonSerializer.SerializeToNode(new
+        {
+            agenda = new[]
+            {
+                new { title = "Welcome", startOffsetMinutes = 0, durationMinutes = 30, description = (string?)null },
+                new { title = "Main programme", startOffsetMinutes = 30, durationMinutes = 180, description = (string?)"Two sets and a break." },
+            },
+            tasks = new[] { new { title = "Confirm the hall", dueDaysBeforeEvent = 30, priority = "High" } },
+            venueCriteria = new { minCapacity = 100, requiredFeatures = new[] { "Stage" }, preferredFeatures = Array.Empty<string>(), notes = (string?)null },
+            equipmentNeeds = new[] { new { category = "Microphones", quantity = 4, notes = (string?)null } },
+            budgetOutline = new
+            {
+                lines = new[]
+                {
+                    new { category = "Venue", description = "Hall hire", amount = "40000.00" },
+                    new { category = "Catering", description = "Refreshments", amount = "20000.00" },
+                },
+                total = "60000.00",
+                currency = "LKR",
+            },
+            assumptions = new[] { "Demo numbers." },
+        }, AuthApi.Json)!;
+        tweak?.Invoke(plan);
+        proposal["plan"] = plan;
+        return proposal;
+    }
+
+    /// <summary>Queues a run, dispatches it, and submits a proposal with a planning section.</summary>
+    public async Task<(Guid EventId, Guid RunId, Guid ProposalId, string Organizer, HttpResponseMessage Response)> SubmitPlanAsync(
+        Action<JsonObject>? tweak = null, string? organizer = null)
+    {
+        var (eventId, runId, token) = await QueueRunAsync(organizer);
+        await DispatchAsync();
+        var dispatchId = await DispatchIdAsync(runId);
+        var body = WithPlan(await ProposalAsync(runId, dispatchId), tweak);
+        var response = await ServiceAsync(HttpMethod.Post, "/api/v1/ai/proposals", body);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var proposalId = (await EventKit.JsonAsync(response))["proposalId"]!.GetValue<Guid>();
+        return (eventId, runId, proposalId, token, response);
+    }
+
     /// <summary>A valid schema 1.0 proposal, using a seeded venue and equipment item.</summary>
     public async Task<JsonObject> ProposalAsync(Guid runId, Guid dispatchId)
     {

@@ -1,0 +1,164 @@
+{
+  "name": "over_budget_repaired",
+  "context": {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "title": "Dinner",
+    "description": "A dinner.",
+    "category": "Dinner",
+    "timeZone": "Asia/Colombo",
+    "startsAt": "2027-06-12T04:00:00Z",
+    "endsAt": "2027-06-12T07:00:00Z",
+    "objectives": "Bring people together.",
+    "requirements": {
+      "expectedAttendance": 50,
+      "preferredWindow": {
+        "from": "2027-06-12T04:00:00Z",
+        "to": "2027-06-12T07:00:00Z"
+      },
+      "durationHours": 3,
+      "format": "InPerson",
+      "requiredVenueFeatures": [
+        "Stage"
+      ],
+      "equipmentWishes": [
+        {
+          "categoryOrItem": "Microphones",
+          "quantity": 1
+        }
+      ],
+      "budgetLimit": "300000.00",
+      "currency": "LKR",
+      "notes": null
+    },
+    "platformCurrency": "LKR"
+  },
+  "model_outputs": [
+    {
+      "summary": "A dinner.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Welcome",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 30
+          },
+          {
+            "title": "Dinner",
+            "startOffsetMinutes": 30,
+            "durationMinutes": 120
+          },
+          {
+            "title": "Close",
+            "startOffsetMinutes": 150,
+            "durationMinutes": 30
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Book the hall",
+            "dueDaysBeforeEvent": 21,
+            "priority": "High"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 50,
+          "requiredFeatures": [
+            "Stage"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Microphones",
+            "quantity": 1
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Hall",
+              "amount": "400000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Dinner",
+              "amount": "400000.00"
+            }
+          ],
+          "total": "800000.00",
+          "currency": "LKR"
+        },
+        "assumptions": []
+      },
+      "risks": []
+    },
+    {
+      "summary": "A three hour dinner for 50 guests.",
+      "plan": {
+        "agenda": [
+          {
+            "title": "Welcome",
+            "startOffsetMinutes": 0,
+            "durationMinutes": 30
+          },
+          {
+            "title": "Dinner",
+            "startOffsetMinutes": 30,
+            "durationMinutes": 120
+          },
+          {
+            "title": "Close",
+            "startOffsetMinutes": 150,
+            "durationMinutes": 30
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Book the hall",
+            "dueDaysBeforeEvent": 21,
+            "priority": "High"
+          }
+        ],
+        "venueCriteria": {
+          "minCapacity": 50,
+          "requiredFeatures": [
+            "Stage"
+          ],
+          "preferredFeatures": [],
+          "notes": "Step-free access."
+        },
+        "equipmentNeeds": [
+          {
+            "category": "Microphones",
+            "quantity": 1
+          }
+        ],
+        "budgetOutline": {
+          "lines": [
+            {
+              "category": "Venue",
+              "description": "Hall",
+              "amount": "100000.00"
+            },
+            {
+              "category": "Catering",
+              "description": "Dinner",
+              "amount": "100000.00"
+            }
+          ],
+          "total": "200000.00",
+          "currency": "LKR"
+        },
+        "assumptions": []
+      },
+      "risks": []
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 2,
+    "retry_mentions": "limit"
+  }
+}
