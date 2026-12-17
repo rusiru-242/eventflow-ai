@@ -50,7 +50,11 @@ it. In Development the API already points at `http://localhost:8000`. Then save 
 | `AI_ALLOW_UNPAID_TIER_DATA` | `false` | The free tier starts only with `ENVIRONMENT=Development` and this set to `true` (demo data only) |
 | `ENVIRONMENT` | `Production` | `Development` is needed for the free tier |
 | `AI_DAILY_REQUEST_CAP` | 100 | Model requests per day (resets at midnight Pacific, like Google's quotas); then runs fail with "AI quota reached, try later." |
-| `AI_MAX_CONCURRENT_CALLS` | 2 | Simultaneous model calls |
+| `AI_AGENT_DAILY_BUDGET_PLANNING` | 40 | The planning agent's share of the daily cap |
+| `AI_AGENT_DAILY_BUDGET_VENUE` | 30 | The venue agent's share |
+| `AI_AGENT_DAILY_BUDGET_RESOURCE` | 15 | Reserved for the resource agent (Phase 16) |
+| `AI_AGENT_DAILY_BUDGET_BUDGET` | 10 | Reserved for the budget agent (Phase 17). The four shares may not add up to more than `AI_DAILY_REQUEST_CAP` |
+| `AI_MAX_CONCURRENT_CALLS` | 2 | Simultaneous model calls, shared by all agents |
 | `AI_MAX_RETRIES` | 3 | Retries on 429/5xx, with exponential backoff and jitter (Retry-After is honoured) |
 | `AI_BUDGET_TOLERANCE_PERCENT` | 10 | A planned total may exceed the event's budget limit by this much |
 | `GEMINI_TIMEOUT_SECONDS` | 60 | Per model call |

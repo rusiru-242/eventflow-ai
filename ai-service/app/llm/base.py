@@ -37,8 +37,10 @@ class OutputRejected(Exception):
 class CallBudget:
     """The model calls one run may still make, and what they used."""
 
-    def __init__(self, limit: int) -> None:
+    def __init__(self, limit: int, agent: str = "planning") -> None:
         self.limit = limit
+        # Whose daily budget the calls count against.
+        self.agent = agent
         self.used = 0
         self.input_tokens = 0
         self.output_tokens = 0

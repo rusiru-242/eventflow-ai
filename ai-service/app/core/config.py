@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     # Cost and quota controls.
     ai_daily_request_cap: int = Field(default=100, ge=1)
     ai_max_concurrent_calls: int = Field(default=2, ge=1)
+    # Each agent's share of the day, so that one agent cannot use up what the others need. The defaults add up to less
+    # than the daily cap; the Gemini provider refuses to start when the configured shares add up to more than the cap.
+    ai_agent_daily_budget_planning: int = Field(default=40, ge=0)
+    ai_agent_daily_budget_venue: int = Field(default=30, ge=0)
+    ai_agent_daily_budget_resource: int = Field(default=15, ge=0)
+    ai_agent_daily_budget_budget: int = Field(default=10, ge=0)
     ai_max_retries: int = Field(default=3, ge=0, le=6)
     ai_backoff_base_seconds: float = Field(default=1.0, gt=0)
     ai_backoff_max_seconds: float = Field(default=30.0, gt=0)
@@ -52,6 +58,15 @@ class Settings(BaseSettings):
     output_retries: int = Field(default=2, ge=0, le=5)
     max_concurrent_runs: int = Field(default=4, ge=1)
     log_level: str = "INFO"
+
+    @property
+    def agent_daily_budgets(self) -> dict[str, int]:
+        return {
+            "planning": self.ai_agent_daily_budget_planning,
+            "venue": self.ai_agent_daily_budget_venue,
+            "resource": self.ai_agent_daily_budget_resource,
+            "budget": self.ai_agent_daily_budget_budget,
+        }
 
     @property
     def provider_api_key(self) -> SecretStr | None:

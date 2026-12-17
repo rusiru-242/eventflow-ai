@@ -3,7 +3,7 @@
 import asyncio
 import random
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -24,21 +24,34 @@ def _pacific_day(now: datetime) -> str:
 
 
 class DailyRequestCap:
-    """A process-wide count of model requests per quota day. In memory: a restart starts the count again."""
+    """A process-wide count of model requests per quota day, in total and per agent.
 
-    def __init__(self, cap: int, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+    ``budgets`` gives each named agent its own limit inside the total one. An agent without an entry is bound by the
+    total only. In memory: a restart starts the counts again.
+    """
+
+    def __init__(
+        self,
+        cap: int,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        budgets: Mapping[str, int] | None = None,
+    ) -> None:
         self._cap = cap
         self._clock = clock
+        self._budgets = dict(budgets or {})
         self._day = ""
         self.used = 0
+        self.used_by: dict[str, int] = {}
 
-    def reserve(self, count: int = 1) -> None:
+    def reserve(self, count: int = 1, agent: str = "planning") -> None:
         today = _pacific_day(self._clock())
         if today != self._day:
-            self._day, self.used = today, 0
-        if self.used + count > self._cap:
+            self._day, self.used, self.used_by = today, 0, {}
+        mine = self.used_by.get(agent, 0) + count
+        if self.used + count > self._cap or mine > self._budgets.get(agent, self._cap):
             raise QuotaReached
         self.used += count
+        self.used_by[agent] = mine
 
 
 def retry_hint(error: ModelHTTPError) -> float | None:

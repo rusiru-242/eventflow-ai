@@ -57,6 +57,10 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       AI_DAILY_REQUEST_CAP: ${AI_DAILY_REQUEST_CAP:-100}
+      AI_AGENT_DAILY_BUDGET_PLANNING: ${AI_AGENT_DAILY_BUDGET_PLANNING:-40}
+      AI_AGENT_DAILY_BUDGET_VENUE: ${AI_AGENT_DAILY_BUDGET_VENUE:-30}
+      AI_AGENT_DAILY_BUDGET_RESOURCE: ${AI_AGENT_DAILY_BUDGET_RESOURCE:-15}
+      AI_AGENT_DAILY_BUDGET_BUDGET: ${AI_AGENT_DAILY_BUDGET_BUDGET:-10}
     # The AI service must never receive database credentials.
 
   # ---------------------------------------------------------------------------
