@@ -52,8 +52,8 @@ it. In Development the API already points at `http://localhost:8000`. Then save 
 | `AI_DAILY_REQUEST_CAP` | 100 | Model requests per day (resets at midnight Pacific, like Google's quotas); then runs fail with "AI quota reached, try later." |
 | `AI_AGENT_DAILY_BUDGET_PLANNING` | 40 | The planning agent's share of the daily cap |
 | `AI_AGENT_DAILY_BUDGET_VENUE` | 30 | The venue agent's share (Phase 15) |
-| `AI_AGENT_DAILY_BUDGET_RESOURCE` | 15 | Reserved for the resource agent (Phase 16) |
-| `AI_AGENT_DAILY_BUDGET_BUDGET` | 10 | Reserved for the budget agent (Phase 17). The four shares may not add up to more than `AI_DAILY_REQUEST_CAP` |
+| `AI_AGENT_DAILY_BUDGET_RESOURCE` | 15 | The resource agent's share (Phase 16) |
+| `AI_AGENT_DAILY_BUDGET_BUDGET` | 10 | The budget agent's share (Phase 17). The four shares may not add up to more than `AI_DAILY_REQUEST_CAP` |
 | `AI_MAX_CONCURRENT_CALLS` | 2 | Simultaneous model calls, shared by all agents |
 | `AI_MAX_RETRIES` | 3 | Retries on 429/5xx, with exponential backoff and jitter (Retry-After is honoured) |
 | `AI_BUDGET_TOLERANCE_PERCENT` | 10 | A planned total may exceed the event's budget limit by this much |
@@ -132,3 +132,13 @@ Chooses catalog items for each need from the candidates the backend supplies, in
 `collect_needs → baseline_quantities → suggest_equipment → validate_choices → submit_resources`. Budget variable:
 `AI_AGENT_DAILY_BUDGET_RESOURCE` (default 15). The Fake model is scripted (`demo_resource_answer`); fixtures live in
 `tests/fixtures/resource` (synthetic). No prices are sent to the model.
+
+## Budget agent (Phase 17)
+Explains, in plain words, the budget rules that fail and ranks the closed list of candidate fixes the backend supplies. The
+backend's rule engine decides compliance and recomputed every fix's effect on a copy of the budget; the model cannot add a fix,
+change a rule result, say a budget is compliant or write a figure that is not in the data (the agent rejects such an answer and
+the backend rejects it again). Graph: `collect_budget → explain_rules → rank_fixes → validate_advice → submit_advice`; one
+batched model call, no tools, and no call at all when every rule passes. Budget variable: `AI_AGENT_DAILY_BUDGET_BUDGET`
+(default 10). The Fake model is scripted (`demo_budget_answer`); fixtures live in `tests/fixtures/budget` (14, synthetic).
+Budget line texts and rule names are untrusted: they are scrubbed and sent as data only.
+

@@ -230,3 +230,127 @@ export function resourceProposalFixture(overrides: Partial<Schemas['ResourceProp
   }
   return value
 }
+
+type BudgetCheck = Schemas['BudgetCheckResponse']
+
+/** A budget over its limit: one blocking rule fails and one candidate fix would make it pass. */
+export function budgetCheckFixture(overrides: Partial<BudgetCheck> = {}): BudgetCheck {
+  return {
+    eventId: 'e1',
+    provenance: 'rule_based',
+    currency: 'LKR',
+    total: '15000.00',
+    limit: '13000.00',
+    hasBlockingFailures: true,
+    warningCount: 0,
+    rules: [
+      {
+        ruleCode: 'TOTAL_WITHIN_LIMIT',
+        ruleName: 'Total within limit',
+        ruleType: 'TotalWithinLimit',
+        severity: 'Blocking',
+        passed: false,
+        message: 'The total is above the limit.',
+        details: {},
+        explanation: 'The planned total is above the limit, so this blocking rule is not met.',
+        explanationSource: 'template',
+      },
+      {
+        ruleCode: 'VENUE_SHARE_MAX',
+        ruleName: 'Venue share at most 50%',
+        ruleType: 'CategoryShareMax',
+        severity: 'Warning',
+        passed: true,
+        message: 'Venue is within its share.',
+        details: {},
+        explanation: '',
+        explanationSource: 'template',
+      },
+    ],
+    fixes: [
+      {
+        fix: {
+          id: 'reduce_quantity:11111111111111111111111111111111',
+          kind: 'reduce_quantity',
+          title: 'Reduce “Banners” from 10 to 8',
+          itemId: '11111111-1111-1111-1111-111111111111',
+          category: 'Marketing',
+          description: 'Banners',
+          newQuantity: '8',
+          unitCost: '1000.00',
+          newAmount: '8000.00',
+          effect: {
+            totalBefore: '15000.00',
+            totalAfter: '13000.00',
+            delta: '-2000.00',
+            failingBefore: 1,
+            failingAfter: 0,
+            ruleChanges: [{ ruleCode: 'TOTAL_WITHIN_LIMIT', passedBefore: false, passedAfter: true }],
+          },
+        },
+        rank: 1,
+        recommended: true,
+        reason: null,
+        tradeOff: null,
+        recommendedBy: 'rules',
+      },
+    ],
+    risks: [],
+    note: null,
+    approval: {
+      policyFound: true,
+      policyName: 'Standard proposal',
+      minApprovals: 1,
+      requiredRole: 'Approver',
+      note: 'One approval is needed.',
+    },
+    context: { planTotal: null, venueHolds: null, equipmentHolds: null, lineCount: 2 },
+    ai: { state: 'none', runId: null, proposalId: null, message: null },
+    stale: false,
+    fingerprint: 'fp1',
+    computedAt: '2027-01-01T00:00:00Z',
+    authority:
+      'The deterministic rule results above are the only compliance verdict. AI text explains them; it cannot change them.',
+    ...overrides,
+  }
+}
+
+type Workflow = Schemas['AiWorkflowView']
+
+export function workflowFixture(overrides: Partial<Workflow> = {}): Workflow {
+  const stage = (kind: string, title: string, link: string, extra: Partial<Schemas['WorkflowStage']> = {}) => ({
+    kind,
+    title,
+    status: 'not_started',
+    provenance: kind === 'planning' ? null : 'rule_based',
+    runId: null,
+    proposalId: null,
+    queuedAt: null,
+    startedAt: null,
+    finishedAt: null,
+    attempts: 0,
+    progress: 0,
+    message: null,
+    link: `/organizer/events/e1/${link}`,
+    ...extra,
+  })
+  return {
+    eventId: 'e1',
+    aiEnabled: true,
+    stages: [
+      stage('planning', 'Plan', 'planning'),
+      stage('venue_search', 'Venue shortlist', 'find-venue'),
+      stage('resource_search', 'Equipment list', 'find-equipment'),
+      stage('budget_check', 'Budget check', 'budget-check'),
+    ],
+    checkpoints: [
+      { key: 'plan_accepted', title: 'You accept a plan', done: false, detail: 'Review the AI plan yourself.' },
+      { key: 'venue_held', title: 'You hold a venue', done: false, detail: 'Request the hold yourself.' },
+    ],
+    quota: { used: 2, cap: 12, remaining: 10, windowHours: 24 },
+    nextAction: 'planning',
+    hasActiveRuns: false,
+    note: 'Every stage is optional.',
+    ...overrides,
+  }
+}

@@ -1419,6 +1419,13 @@ migration keeps inserting valid `planning` rows. No table is added (still 52); n
 venue run stays, because it holds the run's candidate snapshot. The app role needs no new grant (table-level grants
 already cover the column); run `db-grant.ps1` after migrating as always.
 
+| # | Migration | Contents | Kind |
+|---|---|---|---|
+| 8 | `BudgetCheckKind` (Phase 17) | Replaces `ck_ai_workflows_kind` so `budget_check` is allowed next to `planning`, `venue_search` and `resource_search`. Down cancels active budget runs, relabels `budget_check` rows to `planning` (history kept) and restores the three-kind CHECK. | Expand (CHECK only) |
+
+Why migration 8 was needed: a budget run is a run of its own kind and the CHECK is closed. No table or column is added
+(still 52 tables). Run `neon-setup.ps1` after pulling. See [ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md).
+
 ---
 
 ## 9. Open questions

@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.base import ApiModel
+from app.schemas.budget import BudgetRunInput
 from app.schemas.resource import ResourceRunInput
 from app.schemas.venue import VenueRunInput
 
@@ -18,6 +19,8 @@ class RunRequest(ApiModel):
     venue: VenueRunInput | None = None
     # Present for a resource run: the need lines with their closed candidate catalog.
     resource: ResourceRunInput | None = None
+    # Present for a budget run: the rule results and the closed list of candidate fixes (effects computed by the API).
+    budget: BudgetRunInput | None = None
 
 
 class RunAccepted(ApiModel):

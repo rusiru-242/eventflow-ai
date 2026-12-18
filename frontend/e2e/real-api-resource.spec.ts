@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { apiUrl, password, signIn, token } from './real-api-helpers.js'
 
 /**
  * Phase 16, across the real web app, API and AI service (playwright.real-api.config.ts). Nothing is mocked; the model is
@@ -11,33 +12,10 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  *   fallback: REAL_RESOURCE_PART=fallback with the AI service stopped: a venue run and a resource run are active at the
  *             same time, the resource run fails and the rule-based list stays.
  */
-const password = process.env.REAL_API_PASSWORD ?? ''
-const apiUrl = process.env.REAL_API_URL ?? 'http://localhost:5090'
 const part = process.env.REAL_RESOURCE_PART ?? 'main'
 const shots = '../docs/screenshots/phase-16'
 
 test.skip(!password, 'Set REAL_API_PASSWORD.')
-
-async function signIn(page: Page, user: string, landing: RegExp) {
-  await page.goto('/login')
-  await page.getByLabel('E-mail').fill(`${user}@eventflow.test`)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(landing)
-}
-
-// Logins are rate-limited (a handful a minute), so each user signs in through the API once per process.
-const tokens = new Map<string, string>()
-async function token(request: APIRequestContext, user: string): Promise<string> {
-  const known = tokens.get(user)
-  if (known) return known
-  const login = await request.post(`${apiUrl}/api/v1/auth/login`, {
-    data: { email: `${user}@eventflow.test`, password },
-  })
-  const value = ((await login.json()) as { accessToken: string }).accessToken
-  tokens.set(user, value)
-  return value
-}
 
 /** The demo Music Evening is 14 days out, 10:00-15:00 Colombo: an event on that day sees its equipment in use. */
 const demoDay = () => new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)

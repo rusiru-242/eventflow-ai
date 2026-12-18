@@ -140,6 +140,9 @@ export const queryKeys = {
   venueShortlist: (eventId: string, params: Record<string, unknown>) => ['venue-shortlist', eventId, params] as const,
   resourceProposal: (eventId: string, params: Record<string, unknown>) =>
     ['resource-proposal', eventId, params] as const,
+  budgetCheck: (eventId: string, source: string) => ['budget-check', eventId, source] as const,
+  aiWorkflow: (eventId: string) => ['ai-workflow', eventId] as const,
+  approvalAssistance: (id: string) => ['approval-assistance', id] as const,
   organizerDashboard: ['organizer', 'dashboard'] as const,
   aiRuns: {
     all: ['ai-runs'] as const,

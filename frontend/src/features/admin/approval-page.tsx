@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { AiAssistancePanel } from '@/features/ai/assistance-panel'
 import { useApproval, useDecideApproval } from '@/features/approvals/api'
 import { roleLabel } from '@/features/admin/labels'
 import { Facts } from '@/features/admin/ui'
@@ -73,6 +74,7 @@ export function ApprovalPage() {
       />
       <ReadinessSnapshot eventId={request.eventId} />
       <BudgetSummary detail={detail} />
+      <AiAssistancePanel approvalId={request.id} />
       <Section title="Venue and equipment">
         {!detail.reservation && detail.allocations.length === 0 ? (
           <EmptyState title="Nothing booked" />

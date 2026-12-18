@@ -485,3 +485,18 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   items, and a model-supplied cost fails intake. The quantity is clamped to a backend band. The service identity cannot
   call the allocation endpoints (401/403); only the organizer who owns the event can request holds, each line through
   the existing allocation service (lock order, stock check, audit), and only a resource manager confirms.
+
+## 20. Budget agent and AI workflow (Phase 17)
+
+- Budget item names and notes are organizer text: untrusted, scrubbed and delimited as data in the prompt. The model
+  has no tools and cannot see other events.
+- The model has **no authority over compliance**. Rule results, fix candidates, effects and totals are computed by the
+  backend; intake rejects any new fix, number, cost, rule result or verdict, and unknown or duplicate ids. A successful
+  injection can at worst change the wording of an explanation a person reads.
+- Fix application needs `budgets.manage_own` on the owner's own event, an `Idempotency-Key`, and re-checks that the
+  budget has not changed (409 `stale-fix`). Approvers see the AI panel (`approvals.decide_assigned`, visibility as the
+  approval itself); it states that the backend's rule results are the only verdict. The organizer never decides their
+  own request.
+- Orchestration endpoints are owner-only (`planning.submit_own`) and never change event status. Per-event cap:
+  429 `ai-event-cap`. Cancel-all never touches bookings.
+- No prompts or raw model output are stored, logged or returned.

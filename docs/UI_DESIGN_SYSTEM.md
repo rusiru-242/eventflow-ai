@@ -197,3 +197,12 @@ Inter is bundled (`mobile/assets/fonts`, SIL Open Font License), so the app need
   light and dark.
 - **Times and money:** times in the event's time zone with its offset; money from the API's decimal strings.
 - **The QR code** is always black on white, and the screen brightens while it is shown.
+
+### Repeatable real-API runs
+The real-API specs hold equipment, reserve venues and confirm bookings, so holds from an earlier run change the next one. Start every
+run from a fresh database: `powershell -File scripts/dev/real-api-db.ps1 -Action Reset -DemoPassword <demo password>` removes only
+its own container (`ef-realapi-verify` by default), creates a throwaway Postgres on localhost, applies the migrations and seeds the
+demo data. It writes the connection string to `%TEMP%\eventflow-realapi\connection.txt` (never printed) and never touches Neon or
+your secrets. `-Action Down` removes the container. Logins are rate-limited, so `e2e/real-api-helpers.ts` caches tokens and waits out
+a "Too many attempts" answer once instead of failing; the resource and venue specs use it (the older real-API specs still sign in
+themselves).

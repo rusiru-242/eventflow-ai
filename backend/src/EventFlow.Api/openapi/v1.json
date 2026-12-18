@@ -800,6 +800,238 @@
         }
       }
     },
+    "/api/v1/events/{eventId}/budget-check": {
+      "get": {
+        "tags": [
+          "AI budget check"
+        ],
+        "summary": "The budget compliance check: every rule's current backend result, a template explanation per rule, closed candidate fixes with their recomputed effect, and the approval outlook. source=rules is always the rule-based check; otherwise the latest validated AI advice when it still matches the budget, else the rule-based check with the AI state. The backend's rule results are the only authority; nothing is changed.",
+        "operationId": "GetBudgetCheck",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetCheckResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/budget-check/runs": {
+      "post": {
+        "tags": [
+          "AI budget check"
+        ],
+        "summary": "Asks the budget agent to explain the rules and rank the backend's candidate fixes (own events in Draft or ChangesRequested, planning.submit_own). 409 no-candidates when every rule passes, 409 while another budget run is active, 429 ai-event-cap when the event's daily AI run cap is reached, 501 ai-not-enabled when the AI service is not configured. The agent never changes the budget.",
+        "operationId": "QueueBudgetRun",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetRunResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/budget-check/fixes": {
+      "post": {
+        "tags": [
+          "AI budget check"
+        ],
+        "summary": "Applies one candidate fix through the budget service (the event's own organizer, budgets.manage_own; Idempotency-Key required). The fix must still be a candidate of the current budget and, when given, the fingerprint of the check the organizer saw must still match, else 409 stale-fix. The change is one audited budget change: all or nothing.",
+        "operationId": "ApplyBudgetFix",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value per operation (for example a UUID). Retries with the same key and body replay the first response.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetFixApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetFixApplyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{eventId}/resource-proposal": {
       "get": {
         "tags": [
@@ -2300,6 +2532,194 @@
           },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/ai-workflow": {
+      "get": {
+        "tags": [
+          "AI workflow"
+        ],
+        "summary": "The guided AI-assisted setup of an event: the stages (plan, venue shortlist, equipment list, budget check) with their latest run, status and provenance, the human checkpoints read from the real plan, bookings and budget, the event's AI quota and a suggested next action. Derived from the runs; nothing advances by itself.",
+        "operationId": "GetEventAiWorkflow",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiWorkflowView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/ai-workflow/stages": {
+      "post": {
+        "tags": [
+          "AI workflow"
+        ],
+        "summary": "Starts the named stages (venue_search, resource_search, budget_check) side by side, each through its own agent endpoint's rules. Every stage has its own outcome (started, or the reason it was refused); one refusal never stops another. 429 ai-event-cap is reported per stage.",
+        "operationId": "StartAiWorkflowStages",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStartResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/ai-workflow/cancel": {
+      "post": {
+        "tags": [
+          "AI workflow"
+        ],
+        "summary": "Cancels every queued or running AI run of the event. Holds, allocations, accepted plans and budget lines are left exactly as they are; those are released by their own owners.",
+        "operationId": "CancelAiWorkflow",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowCancelResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/approvals/{id}/ai-assistance": {
+      "get": {
+        "tags": [
+          "AI workflow"
+        ],
+        "summary": "What AI took part in the event behind an approval request: the runs that took place, the human actions that used AI output (from the audit trail) and the AI's rule explanations. The rule results of the request stay the only compliance verdict. Visibility follows the approval detail.",
+        "operationId": "GetApprovalAiAssistance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalAssistance"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10333,6 +10753,53 @@
         },
         "additionalProperties": false
       },
+      "AiWorkflowView": {
+        "required": [
+          "aiEnabled",
+          "checkpoints",
+          "eventId",
+          "hasActiveRuns",
+          "note",
+          "quota",
+          "stages"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStage"
+            }
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowCheckpoint"
+            }
+          },
+          "quota": {
+            "$ref": "#/components/schemas/WorkflowQuota"
+          },
+          "nextAction": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasActiveRuns": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "AllocationCalendarItem": {
         "required": [
           "equipmentId",
@@ -10624,6 +11091,53 @@
           "ManualEvent"
         ],
         "type": "string"
+      },
+      "ApprovalAssistance": {
+        "required": [
+          "approvalId",
+          "eventId",
+          "humanActions",
+          "ruleExplanations",
+          "runs",
+          "statement",
+          "used"
+        ],
+        "type": "object",
+        "properties": {
+          "approvalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistanceRun"
+            }
+          },
+          "humanActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistanceAction"
+            }
+          },
+          "ruleExplanations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistanceExplanation"
+            }
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "ApprovalBudgetSummary": {
         "required": [
@@ -11055,6 +11569,87 @@
         },
         "additionalProperties": false
       },
+      "AssistanceAction": {
+        "required": [
+          "action",
+          "at",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistanceExplanation": {
+        "required": [
+          "ruleCode",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistanceRun": {
+        "required": [
+          "ai",
+          "createdAt",
+          "kind",
+          "runId",
+          "status",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ai": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "AttendeeResponse": {
         "required": [
           "email",
@@ -11354,6 +11949,105 @@
         ],
         "type": "string"
       },
+      "BudgetAdviceInput": {
+        "required": [
+          "explanations",
+          "recommendations"
+        ],
+        "type": "object",
+        "properties": {
+          "explanations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetExplanationInput"
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetRecommendationInput"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetAdviceSection": {
+        "required": [
+          "explanations",
+          "fingerprint",
+          "recommendations",
+          "risks"
+        ],
+        "type": "object",
+        "properties": {
+          "explanations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetExplanationInput"
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetRecommendationInput"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "fingerprint": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetApprovalOutlook": {
+        "required": [
+          "minApprovals",
+          "note",
+          "policyFound"
+        ],
+        "type": "object",
+        "properties": {
+          "policyFound": {
+            "type": "boolean"
+          },
+          "policyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "minApprovals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requiredRole": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "BudgetCategory": {
         "enum": [
           "Venue",
@@ -11364,6 +12058,123 @@
           "Other"
         ],
         "type": "string"
+      },
+      "BudgetCheckResponse": {
+        "required": [
+          "ai",
+          "approval",
+          "authority",
+          "computedAt",
+          "context",
+          "currency",
+          "eventId",
+          "fingerprint",
+          "fixes",
+          "hasBlockingFailures",
+          "limit",
+          "provenance",
+          "risks",
+          "rules",
+          "stale",
+          "total",
+          "warningCount"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provenance": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "string"
+          },
+          "hasBlockingFailures": {
+            "type": "boolean"
+          },
+          "warningCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetRuleView"
+            }
+          },
+          "fixes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetFixView"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval": {
+            "$ref": "#/components/schemas/BudgetApprovalOutlook"
+          },
+          "context": {
+            "$ref": "#/components/schemas/BudgetContext"
+          },
+          "ai": {
+            "$ref": "#/components/schemas/AiAssistState"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "authority": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetContext": {
+        "required": [
+          "lineCount"
+        ],
+        "type": "object",
+        "properties": {
+          "planTotal": {
+            "type": "string",
+            "nullable": true
+          },
+          "venueHolds": {
+            "type": "string",
+            "nullable": true
+          },
+          "equipmentHolds": {
+            "type": "string",
+            "nullable": true
+          },
+          "lineCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "BudgetEvaluationResponse": {
         "required": [
@@ -11402,6 +12213,191 @@
           "evaluatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetExplanationInput": {
+        "required": [
+          "ruleCode",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetFix": {
+        "required": [
+          "category",
+          "description",
+          "effect",
+          "id",
+          "kind",
+          "newAmount",
+          "newQuantity",
+          "title",
+          "unitCost"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "category": {
+            "$ref": "#/components/schemas/BudgetCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "newQuantity": {
+            "type": "string"
+          },
+          "unitCost": {
+            "type": "string"
+          },
+          "newAmount": {
+            "type": "string"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/BudgetFixEffect"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetFixApplyRequest": {
+        "required": [
+          "fixId"
+        ],
+        "type": "object",
+        "properties": {
+          "fixId": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetFixApplyResponse": {
+        "required": [
+          "check",
+          "eventId",
+          "fixId",
+          "kind",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fixId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "check": {
+            "$ref": "#/components/schemas/BudgetCheckResponse"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetFixEffect": {
+        "required": [
+          "delta",
+          "failingAfter",
+          "failingBefore",
+          "ruleChanges",
+          "totalAfter",
+          "totalBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "totalBefore": {
+            "type": "string"
+          },
+          "totalAfter": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "string"
+          },
+          "failingBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failingAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ruleChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetRuleChange"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetFixView": {
+        "required": [
+          "fix",
+          "rank",
+          "recommended",
+          "recommendedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "fix": {
+            "$ref": "#/components/schemas/BudgetFix"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recommended": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "tradeOff": {
+            "type": "string",
+            "nullable": true
+          },
+          "recommendedBy": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -11601,6 +12597,30 @@
         },
         "additionalProperties": false
       },
+      "BudgetRecommendationInput": {
+        "required": [
+          "fixId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "fixId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "tradeOff": {
+            "type": "string",
+            "nullable": true
+          },
+          "estimatedSaving": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "BudgetResponse": {
         "required": [
           "actual",
@@ -11701,6 +12721,26 @@
           },
           "version": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetRuleChange": {
+        "required": [
+          "passedAfter",
+          "passedBefore",
+          "ruleCode"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "passedBefore": {
+            "type": "boolean"
+          },
+          "passedAfter": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -11815,6 +12855,76 @@
           },
           "isActive": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetRuleView": {
+        "required": [
+          "details",
+          "explanation",
+          "explanationSource",
+          "message",
+          "passed",
+          "ruleCode",
+          "ruleName",
+          "ruleType",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "ruleName": {
+            "type": "string"
+          },
+          "ruleType": {
+            "$ref": "#/components/schemas/BudgetRuleType"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/RuleSeverity"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "explanationSource": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BudgetRunResult": {
+        "required": [
+          "failingRules",
+          "fixes",
+          "runId"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fixes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failingRules": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -14981,6 +16091,9 @@
           },
           "resourceProposal": {
             "$ref": "#/components/schemas/ResourceProposalInput"
+          },
+          "budgetAdvice": {
+            "$ref": "#/components/schemas/BudgetAdviceInput"
           }
         },
         "additionalProperties": false
@@ -15112,6 +16225,9 @@
           },
           "resourceProposal": {
             "$ref": "#/components/schemas/ResourceProposalSection"
+          },
+          "budgetAdvice": {
+            "$ref": "#/components/schemas/BudgetAdviceSection"
           }
         },
         "additionalProperties": false
@@ -18637,6 +19753,211 @@
           }
         },
         "additionalProperties": false
+      },
+      "WorkflowCancelResponse": {
+        "required": [
+          "cancelled",
+          "runIds",
+          "workflow"
+        ],
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/AiWorkflowView"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowCheckpoint": {
+        "required": [
+          "detail",
+          "done",
+          "key",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowQuota": {
+        "required": [
+          "cap",
+          "remaining",
+          "used",
+          "windowHours"
+        ],
+        "type": "object",
+        "properties": {
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "windowHours": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowStage": {
+        "required": [
+          "attempts",
+          "kind",
+          "link",
+          "progress",
+          "status",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "provenance": {
+            "type": "string",
+            "nullable": true
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "progress": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "link": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowStartOutcome": {
+        "required": [
+          "kind",
+          "started"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "started": {
+            "type": "boolean"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "problemType": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowStartRequest": {
+        "type": "object",
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowStartResponse": {
+        "required": [
+          "outcomes",
+          "workflow"
+        ],
+        "type": "object",
+        "properties": {
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStartOutcome"
+            }
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/AiWorkflowView"
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -18673,6 +19994,9 @@
       "name": "Admin: users"
     },
     {
+      "name": "AI budget check"
+    },
+    {
       "name": "AI equipment list"
     },
     {
@@ -18686,6 +20010,9 @@
     },
     {
       "name": "AI venue shortlist"
+    },
+    {
+      "name": "AI workflow"
     },
     {
       "name": "Approval policies"

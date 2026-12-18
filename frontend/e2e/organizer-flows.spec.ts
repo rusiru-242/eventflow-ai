@@ -194,6 +194,61 @@ test('finding equipment shows the rule-based list, explains the missing AI and r
   expect(api.unexpected).toEqual([])
 })
 
+test('the budget check shows the failing rule, applies a fix only after a confirmation and then the rule passes', async ({
+  page,
+}) => {
+  const problems = watchProblems(page)
+  const api = await signInAsOrganizer(page)
+  await createEvent(page, 'Over Budget Gala')
+
+  await openTab(page, 'Budget')
+  await page.getByLabel('Total limit').fill('90000')
+  await page.getByRole('button', { name: 'Create budget' }).click()
+  await page.getByLabel('Description').fill('Dinner for guests')
+  await page.getByLabel('Quantity').fill('4')
+  await page.getByLabel('Unit cost').fill('30000')
+  await page.getByRole('button', { name: 'Add line' }).click()
+  await expect(page.getByRole('cell', { name: 'Dinner for guests', exact: true })).toBeVisible()
+
+  await openTab(page, 'Budget check')
+  await expect(page.getByText('Rule-based', { exact: true })).toBeVisible()
+  await expect(page.getByText('Not met — blocks submission')).toBeVisible()
+  await expect(page.getByText('Standard explanation', { exact: true })).toBeVisible()
+  await expect(page.getByText(/only compliance verdict/)).toBeVisible()
+  await page.getByRole('button', { name: 'Improve with AI' }).click()
+  await expect(page.getByText(/AI service is not connected/).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Apply fix' }).click()
+  await expect(page.getByRole('alertdialog').getByText(/total goes from/)).toBeVisible()
+  await confirm(page, 'Apply fix')
+  await expect(page.getByText('Fix applied')).toBeVisible()
+  await expect(page.getByText('Passes', { exact: true })).toBeVisible()
+  await expect(page.getByText('Nothing to fix')).toBeVisible()
+  expect(problems).toEqual([])
+  expect(api.unexpected).toEqual([])
+})
+
+test('the guided AI setup lists the stages and checkpoints and explains the missing AI without blocking the manual path', async ({
+  page,
+}) => {
+  const problems = watchProblems(page)
+  const api = await signInAsOrganizer(page)
+  await createEvent(page, 'Guided Setup')
+
+  await openTab(page, 'AI setup')
+  await expect(page.getByText(/AI service is not connected/)).toBeVisible()
+  const stages = page.getByRole('list', { name: 'AI stages' }).getByRole('listitem')
+  await expect(stages).toHaveCount(4)
+  await expect(stages.first()).toContainText('Not started')
+  await expect(page.getByRole('list', { name: 'Checkpoints' }).getByRole('listitem')).toHaveCount(4)
+  await expect(page.getByText(/in the last 24 hours: 0 of 12/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Find venue and equipment together/ })).toBeDisabled()
+  await page.getByRole('link', { name: 'Open budget check' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Budget check' })).toBeVisible()
+  expect(problems).toEqual([])
+  expect(api.unexpected).toEqual([])
+})
+
 test('a stale save says the event was changed elsewhere', async ({ page }) => {
   await signInAsOrganizer(page)
   await createEvent(page, 'Stale Draft')
@@ -232,6 +287,8 @@ for (const theme of ['light', 'dark'] as const) {
       ['Attendees', 'Attendees'],
       ['Find venue', 'Find a venue'],
       ['Find equipment', 'Find equipment'],
+      ['Budget check', 'Budget check'],
+      ['AI setup', 'AI-assisted setup'],
       ['AI planning', 'Planning request'],
     ]
     for (const [tab, heading] of pages) {

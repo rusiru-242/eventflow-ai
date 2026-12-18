@@ -14,14 +14,14 @@ const POLL_MS = 2000
 
 export const isActiveRun = (status: AiWorkflowStatus) => status === 'Queued' || status === 'Running'
 
-export type RunKind = 'planning' | 'venue_search' | 'resource_search'
+export type RunKind = 'planning' | 'venue_search' | 'resource_search' | 'budget_check'
 
 export interface AiRunsParams {
   page?: number
   pageSize?: number
   status?: AiWorkflowStatus
   eventId?: string
-  /** `planning`, `venue_search` or `resource_search`; leave out for every kind. */
+  /** `planning`, `venue_search`, `resource_search` or `budget_check`; leave out for every kind. */
   kind?: RunKind
 }
 

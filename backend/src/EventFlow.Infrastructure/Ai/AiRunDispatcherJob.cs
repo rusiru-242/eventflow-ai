@@ -113,7 +113,8 @@ public sealed partial class AiRunDispatcherJob(
         {
             var venue = run.Kind == AiWorkflowKinds.VenueSearch ? (await VenueRuns.SnapshotAsync(db, run.Id, ct))?.Input : null;
             var resource = run.Kind == AiWorkflowKinds.ResourceSearch ? (await ResourceRuns.SnapshotAsync(db, run.Id, ct))?.Facts.Input : null;
-            await client.StartRunAsync(new AiRunRequest(run.Id, messageId, run.EventId, run.CorrelationId ?? run.Id.ToString("N"), venue, resource), ct);
+            var budget = run.Kind == AiWorkflowKinds.BudgetCheck ? (await BudgetRuns.SnapshotAsync(db, run.Id, ct))?.Facts.Input : null;
+            await client.StartRunAsync(new AiRunRequest(run.Id, messageId, run.EventId, run.CorrelationId ?? run.Id.ToString("N"), venue, resource, budget), ct);
             consecutiveFailures = 0;
         }
         catch (AiServiceException ex)
@@ -182,6 +183,7 @@ public sealed partial class AiRunDispatcherJob(
                         current.Fail(outcome.Error, now);
                         services.GetRequiredService<AuditWriter>().Add(AiAuditActions.RunFailed, AiAuditActions.RunEntity,
                             current.Id.ToString(), null, new { current.EventId, attempts = message.Attempts });
+                        Outbox.Add(db, OutboxTypes.AiRunFailed, new { eventId = current.EventId, runId = current.Id, kind = current.Kind }, now);
                     }
                     else
                     {
@@ -226,6 +228,7 @@ public sealed partial class AiRunDispatcherJob(
                     run.Fail("The AI service stopped reporting progress.", timeProvider.GetUtcNow().UtcDateTime);
                     services.GetRequiredService<AuditWriter>().Add(AiAuditActions.RunFailed, AiAuditActions.RunEntity,
                         run.Id.ToString(), null, new { run.EventId, reason = "stalled" });
+                    Outbox.Add(db, OutboxTypes.AiRunFailed, new { eventId = run.EventId, runId = run.Id, kind = run.Kind }, timeProvider.GetUtcNow().UtcDateTime);
                     await db.SaveChangesAsync(ct);
                 }
 

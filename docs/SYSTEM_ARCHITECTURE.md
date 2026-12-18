@@ -522,3 +522,25 @@ socket sit behind providers, so tests replace them.
 column on `ai_workflows`, one active run per event and kind); the dispatcher attaches the closed candidate set, the AI
 service answers with `resourceProposal`, the API validates and recomputes, and the outbox sends
 `ai.resource_proposal_ready`. `POST .../allocations` holds line by line through `AllocationService`; a resource manager confirms.
+
+## AI workflow orchestration (Phase 17)
+
+```mermaid
+sequenceDiagram
+    actor O as Organizer
+    participant API
+    participant AI as AI service
+    O->>API: POST /events/{id}/planning (plan run)
+    O->>API: accept plan (checkpoint: plan accepted)
+    O->>API: POST /events/{id}/ai-workflow/stages [venue_search, resource_search]
+    API->>AI: two independent runs; each stage can be refused or fail on its own
+    O->>API: hold venue, request equipment (checkpoints, existing flows)
+    O->>API: POST /events/{id}/budget-check/runs
+    AI->>API: budgetAdvice (explain failing rules, rank closed fix ids)
+    O->>API: POST /events/{id}/budget-check/fixes (person applies one fix)
+    O->>API: submit for approval (approver sees GET /approvals/{id}/ai-assistance)
+```
+
+The orchestrator (`AiWorkflowService`) is code: fixed stage order, human checkpoints, a derived status view
+(`GET /events/{id}/ai-workflow/`), start-stages and cancel-all. No stage starts by itself, AI never changes event
+status, and the per-event daily cap answers 429. See [ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md).

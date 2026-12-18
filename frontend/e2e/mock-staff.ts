@@ -275,6 +275,17 @@ export function createStaffMock(role: RoleName) {
         return reply.json(200, { from: at(0), to: at(24), items: [] })
       case 'GET /approvals':
         return reply.json(200, paged(request.status === 'Pending' ? [request] : []))
+      case `GET /approvals/${request.id}/ai-assistance`:
+        return reply.json(200, {
+          approvalId: request.id,
+          eventId: request.eventId,
+          used: false,
+          runs: [],
+          humanActions: [],
+          ruleExplanations: [],
+          statement:
+            'AI only proposes. The rule results are computed by the backend and are the only compliance verdict.',
+        })
       case `GET /approvals/${request.id}`:
         return reply.json(200, {
           request,

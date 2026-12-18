@@ -67,6 +67,15 @@ public sealed class AiServiceOptions
     /// <summary>A model's quantities for a need are clamped to the baseline plus or minus this percent.</summary>
     public int ResourceBandPercent { get; set; } = 25;
 
+    /// <summary>The most AI runs (of any kind) one event may start in 24 hours, so one event cannot use up the shared key's daily quota.</summary>
+    public int MaxRunsPerEventPerDay { get; set; } = 12;
+
+    /// <summary>How far a "reduce quantity" budget fix lowers a line, in percent.</summary>
+    public int BudgetFixReducePercent { get; set; } = 25;
+
+    /// <summary>The most candidate fixes of a budget check.</summary>
+    public int MaxBudgetFixes { get; set; } = 12;
+
     /// <summary>
     /// Per-attendee ratios by need word, used when a need has no quantity of its own. A need matches a rule when a word of
     /// its label (singular) equals the key. <c>quantity = max(min, ceil(attendees × perAttendee))</c>.
@@ -111,6 +120,11 @@ public sealed class AiServiceOptions
             (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
         {
             return "AiService:BaseUrl must be an absolute http or https URL.";
+        }
+
+        if (MaxRunsPerEventPerDay is < 1 or > 1000 || BudgetFixReducePercent is < 1 or > 90 || MaxBudgetFixes is < 1 or > 50)
+        {
+            return "AiService run and budget settings are out of range (MaxRunsPerEventPerDay 1-1000, BudgetFixReducePercent 1-90, MaxBudgetFixes 1-50).";
         }
 
         if (MaxVenueCandidates is < 1 or > 50 || MaxCapacityFactor < 1 || DefaultBudgetSharePercent is < 1 or > 100)

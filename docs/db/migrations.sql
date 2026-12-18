@@ -2646,3 +2646,28 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218130630_BudgetCheckKind') THEN
+    ALTER TABLE ai_workflows DROP CONSTRAINT ck_ai_workflows_kind;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218130630_BudgetCheckKind') THEN
+    ALTER TABLE ai_workflows ADD CONSTRAINT ck_ai_workflows_kind CHECK (kind IN ('planning', 'venue_search', 'resource_search', 'budget_check'));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218130630_BudgetCheckKind') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261218130630_BudgetCheckKind', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

@@ -124,6 +124,20 @@ const organizerPages: PortalPage[] = [
     phase: 10,
   },
   {
+    path: 'events/:id/budget-check',
+    title: 'Budget check',
+    description: 'See which budget rules fail, why, and apply a suggested fix yourself.',
+    permissions: ['budgets.manage_own', 'budgets.read_any'],
+    phase: 17,
+  },
+  {
+    path: 'events/:id/ai-setup',
+    title: 'AI-assisted setup',
+    description: 'A guided plan, venue, equipment and budget setup where every step stays yours.',
+    permissions: ['planning.submit_own'],
+    phase: 17,
+  },
+  {
     path: 'events/:id/proposal',
     title: 'AI proposal',
     description: 'Review, compare and execute the proposal the agents prepared.',

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using EventFlow.Application.Authorization;
+using EventFlow.Domain.Ai;
 using EventFlow.Infrastructure.Ai;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
@@ -49,6 +50,13 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
                 var kind = Text(p, "kind");
                 var venue = kind == AiRunKinds.VenueSearch;
                 var resource = kind == AiRunKinds.ResourceSearch;
+                if (kind == AiWorkflowKinds.BudgetCheck)
+                {
+                    return One(ev?.OrganizerId, $"AI budget advice not usable: {title}",
+                        $"The AI advice on the budget of {title} failed the checks and was not used. The rule-based check is still there.",
+                        ev is null ? null : $"/organizer/events/{ev.Id}/budget-check", p);
+                }
+
                 return One(ev?.OrganizerId,
                     venue ? $"AI venue ranking not usable: {title}" : resource ? $"AI equipment list not usable: {title}" : $"AI proposal not usable: {title}",
                     venue
@@ -63,6 +71,33 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
                 return One(ev?.OrganizerId, $"AI venue shortlist ready: {title}",
                     $"The AI-assisted venue shortlist for {title} is ready to review. Nothing is held until you place a hold.",
                     ev is null ? null : $"/organizer/events/{ev.Id}/find-venue", p);
+
+            case OutboxTypes.AiBudgetAdviceReady:
+                return One(ev?.OrganizerId, $"AI budget advice ready: {title}",
+                    $"The AI-assisted explanation of the budget rules for {title} is ready. The rule results stay the only verdict, and nothing changes until you apply a fix.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/budget-check", p);
+
+            case OutboxTypes.AiRunFailed:
+            {
+                var kind = Text(p, "kind");
+                var label = kind switch
+                {
+                    AiRunKinds.VenueSearch => "venue",
+                    AiRunKinds.ResourceSearch => "equipment",
+                    AiWorkflowKinds.BudgetCheck => "budget",
+                    _ => "planning",
+                };
+                var tab = kind switch
+                {
+                    AiRunKinds.VenueSearch => "find-venue",
+                    AiRunKinds.ResourceSearch => "find-equipment",
+                    AiWorkflowKinds.BudgetCheck => "budget-check",
+                    _ => "proposal",
+                };
+                return One(ev?.OrganizerId, $"AI {label} run did not finish: {title}",
+                    $"The AI {label} run for {title} did not finish. The rule-based result is still there and you can try again later.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/{tab}", p);
+            }
 
             case OutboxTypes.AiResourceProposalReady:
                 return One(ev?.OrganizerId, $"AI equipment list ready: {title}",

@@ -245,6 +245,75 @@ describe('approval detail', () => {
       expect(sent).toEqual({ decision: 'Reject', comment: 'Over capacity', override: false })
     })
   })
+  it('shows which AI took part and what people did with it, next to the backend verdict', async () => {
+    signIn(
+      'EventApprover',
+      get('/approvals/a1', approval),
+      get('/events/e1/readiness', { eventId: 'e1', status: 'UnderReview', actions: [], items: [], warnings: [] }),
+      get('/approvals/a1/ai-assistance', {
+        approvalId: 'a1',
+        eventId: 'e1',
+        used: true,
+        runs: [
+          {
+            kind: 'budget_check',
+            title: 'Budget check',
+            status: 'AwaitingReview',
+            runId: 'r1',
+            createdAt: '2026-12-10T09:00:00Z',
+            finishedAt: null,
+            ai: true,
+          },
+          {
+            kind: 'venue_search',
+            title: 'Venue shortlist',
+            status: 'Failed',
+            runId: 'r2',
+            createdAt: '2026-12-10T09:05:00Z',
+            finishedAt: null,
+            ai: false,
+          },
+        ],
+        humanActions: [
+          {
+            action: 'ai.budget_fix_applied',
+            description: 'The organizer applied a budget fix.',
+            actorId: 'u1',
+            at: '2026-12-10T09:30:00Z',
+          },
+        ],
+        ruleExplanations: [{ ruleCode: 'TOTAL_WITHIN_LIMIT', text: 'The total is above the limit.' }],
+        statement: 'AI only proposes. The rule results are the only compliance verdict.',
+      }),
+    )
+    renderApp('/admin/approvals/a1')
+
+    const runs = await screen.findByRole('list', { name: 'AI runs' })
+    expect(within(runs).getByText('AI-assisted')).toBeInTheDocument()
+    expect(within(runs).getByText('No AI result')).toBeInTheDocument()
+    expect(screen.getByText(/The organizer applied a budget fix/)).toBeInTheDocument()
+    expect(screen.getByText('The total is above the limit.')).toBeInTheDocument()
+    expect(screen.getByText(/only compliance verdict/)).toBeInTheDocument()
+  })
+
+  it('says plainly when no AI was used', async () => {
+    signIn(
+      'EventApprover',
+      get('/approvals/a1', approval),
+      get('/events/e1/readiness', { eventId: 'e1', status: 'UnderReview', actions: [], items: [], warnings: [] }),
+      get('/approvals/a1/ai-assistance', {
+        approvalId: 'a1',
+        eventId: 'e1',
+        used: false,
+        runs: [],
+        humanActions: [],
+        ruleExplanations: [],
+        statement: 'AI only proposes.',
+      }),
+    )
+    renderApp('/admin/approvals/a1')
+    expect(await screen.findByText(/No AI was used for this event/)).toBeInTheDocument()
+  })
 })
 
 describe('policy builder', () => {

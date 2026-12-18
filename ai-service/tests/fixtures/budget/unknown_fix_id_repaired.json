@@ -1,0 +1,178 @@
+{
+  "name": "unknown_fix_id_repaired",
+  "description": "The first answer names an invented fix; the retry is valid.",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "expectedAttendance": 120,
+      "currency": "LKR"
+    },
+    "total": "15000.00",
+    "limit": "13000.00",
+    "lines": [
+      {
+        "id": "11111111111111111111111111111111",
+        "category": "Marketing",
+        "description": "Banners",
+        "quantity": "10",
+        "unitCost": "1000.00",
+        "amount": "10000.00"
+      },
+      {
+        "id": "22222222222222222222222222222222",
+        "category": "Equipment",
+        "description": "Sound system",
+        "quantity": "1",
+        "unitCost": "5000.00",
+        "amount": "5000.00"
+      }
+    ],
+    "rules": [
+      {
+        "code": "TOTAL_WITHIN_LIMIT",
+        "name": "Total within limit",
+        "ruleType": "TotalWithinLimit",
+        "severity": "Blocking",
+        "passed": false,
+        "message": "The total 15000.00 is above the limit 13000.00.",
+        "details": {
+          "total": "15000.00",
+          "limit": "13000.00"
+        }
+      },
+      {
+        "code": "SINGLE_ITEM_MAX_SHARE",
+        "name": "Single item at most 40% of total",
+        "ruleType": "ItemAmountMax",
+        "severity": "Warning",
+        "passed": true,
+        "message": "No item is above 40%.",
+        "details": {
+          "maxPercent": "40"
+        }
+      }
+    ],
+    "fixes": [
+      {
+        "id": "reduce_quantity:11111111111111111111111111111111",
+        "kind": "reduce_quantity",
+        "title": "Reduce “Banners” from 10 to 8",
+        "category": "Marketing",
+        "newQuantity": "8",
+        "newAmount": "8000.00",
+        "effect": {
+          "totalBefore": "15000.00",
+          "totalAfter": "13000.00",
+          "delta": "-2000.00",
+          "failingBefore": 1,
+          "failingAfter": 0,
+          "ruleChanges": [
+            {
+              "ruleCode": "TOTAL_WITHIN_LIMIT",
+              "passedBefore": false,
+              "passedAfter": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "trim_to_cap:11111111111111111111111111111111",
+        "kind": "trim_to_cap",
+        "title": "Trim “Banners” to 6 to fit the item cap",
+        "category": "Marketing",
+        "newQuantity": "6",
+        "newAmount": "6000.00",
+        "effect": {
+          "totalBefore": "15000.00",
+          "totalAfter": "11000.00",
+          "delta": "-4000.00",
+          "failingBefore": 1,
+          "failingAfter": 0,
+          "ruleChanges": [
+            {
+              "ruleCode": "TOTAL_WITHIN_LIMIT",
+              "passedBefore": false,
+              "passedAfter": true
+            }
+          ]
+        }
+      }
+    ],
+    "context": {
+      "planTotal": null,
+      "venueHolds": null,
+      "equipmentHolds": null,
+      "lineCount": 2
+    },
+    "approval": {
+      "policyFound": true,
+      "policyName": "Standard proposal",
+      "minApprovals": 1,
+      "requiredRole": "Approver",
+      "note": ""
+    }
+  },
+  "model_outputs": [
+    {
+      "explanations": [
+        {
+          "ruleCode": "TOTAL_WITHIN_LIMIT",
+          "text": "The budget is above its limit, so the blocking total rule fails."
+        }
+      ],
+      "recommendations": [
+        {
+          "fixId": "reduce_quantity:99999999999999999999999999999999",
+          "reason": "It changes only one line and brings the total within the limit.",
+          "tradeOff": "Fewer banners."
+        },
+        {
+          "fixId": "trim_to_cap:11111111111111111111111111111111",
+          "reason": "It also passes but cuts deeper.",
+          "tradeOff": "Much fewer banners."
+        }
+      ],
+      "risks": [
+        "Late changes to the lines may reopen the check."
+      ],
+      "note": null
+    },
+    {
+      "explanations": [
+        {
+          "ruleCode": "TOTAL_WITHIN_LIMIT",
+          "text": "The budget is above its limit, so the blocking total rule fails."
+        }
+      ],
+      "recommendations": [
+        {
+          "fixId": "reduce_quantity:11111111111111111111111111111111",
+          "reason": "It changes only one line and brings the total within the limit.",
+          "tradeOff": "Fewer banners."
+        },
+        {
+          "fixId": "trim_to_cap:11111111111111111111111111111111",
+          "reason": "It also passes but cuts deeper.",
+          "tradeOff": "Much fewer banners."
+        }
+      ],
+      "risks": [
+        "Late changes to the lines may reopen the check."
+      ],
+      "note": null
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 2,
+    "explained": [
+      "TOTAL_WITHIN_LIMIT"
+    ],
+    "fixes": [
+      "reduce_quantity:11111111111111111111111111111111",
+      "trim_to_cap:11111111111111111111111111111111"
+    ],
+    "retry_mentions": "fix_id"
+  }
+}

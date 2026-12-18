@@ -28,7 +28,7 @@ public static class NotificationCatalog
         OutboxTypes.AllocationHeld, OutboxTypes.AllocationConfirmed, OutboxTypes.AllocationReleased, OutboxTypes.AllocationExpired,
         OutboxTypes.ApprovalRequested, OutboxTypes.ApprovalDecided, OutboxTypes.ApprovalReminder,
         OutboxTypes.EventScheduled, OutboxTypes.ResourceShortageDetected, OutboxTypes.AiProposalReady, OutboxTypes.AiProposalInvalid,
-        OutboxTypes.AiVenueShortlistReady, OutboxTypes.AiResourceProposalReady,
+        OutboxTypes.AiVenueShortlistReady, OutboxTypes.AiResourceProposalReady, OutboxTypes.AiBudgetAdviceReady, OutboxTypes.AiRunFailed,
     ];
 
     /// <summary>The channels a user can turn on or off (Push reaches registered phones; delivery needs Phase 19).</summary>
@@ -65,6 +65,8 @@ public static class NotificationCatalog
         [OutboxTypes.AiProposalInvalid] = Organizers,
         [OutboxTypes.AiVenueShortlistReady] = Organizers,
         [OutboxTypes.AiResourceProposalReady] = Organizers,
+        [OutboxTypes.AiBudgetAdviceReady] = Organizers,
+        [OutboxTypes.AiRunFailed] = Organizers,
     };
 
     /// <summary>The types that apply to a user with these permissions, in catalog order (preferences show and accept only these).</summary>

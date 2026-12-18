@@ -41,6 +41,8 @@ class FakeModel(PydanticAiModel):
     @staticmethod
     def _default(messages: list[ModelMessage]) -> str:
         data = json.loads(unwrap_data(_user_prompt(messages)))
+        if "fixes" in data and "rules" in data:
+            return json.dumps(demo_budget_answer(data))
         if "needs" in data:
             return json.dumps(demo_resource_answer(data))
         return json.dumps(demo_venue_scores(data) if "candidates" in data else demo_plan(data))
@@ -164,3 +166,27 @@ def demo_resource_answer(data: dict[str, Any]) -> dict[str, Any]:
             }
         )
     return {"lines": lines, "note": "Demo choices from the Fake model."}
+
+
+def demo_budget_answer(data: dict[str, Any]) -> dict[str, Any]:
+    """Scripted, deterministic advice: every failing rule explained, the first fixes in the order the API gave them."""
+    failing = [r for r in data.get("rules", []) if not r.get("passed", True)]
+    return {
+        "explanations": [
+            {
+                "ruleCode": rule["code"],
+                "text": "Demo explanation from the Fake model: the rule engine reports this rule as not met.",
+            }
+            for rule in failing
+        ],
+        "recommendations": [
+            {
+                "fixId": fix["id"],
+                "reason": "Demo recommendation from the Fake model: no AI judgement was used.",
+                "tradeOff": "Review what the organizer gives up before applying it.",
+            }
+            for fix in data.get("fixes", [])[:3]
+        ],
+        "risks": ["Demo risk note from the Fake model."] if failing else [],
+        "note": "Demo advice from the Fake model.",
+    }

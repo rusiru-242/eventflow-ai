@@ -131,6 +131,143 @@ export function createOrganizerMock(options: {
     touch(o)
   }
 
+  /** The rule-based budget check of the mock budget: the one total rule, and a "reduce the first line" fix when it fails. */
+  const budgetCheckBody = (eventId: string, budget: Budget) => {
+    const result = budget.evaluation.results.at(0)
+    const failed = result ? !result.passed : false
+    const item = budget.items.at(0)
+    const reduced = item ? Math.max(1, Math.ceil(item.quantity * 0.75)) : 0
+    const after = item ? Number(budget.planned) - Number(item.amount) + reduced * Number(item.unitCost) : 0
+    return {
+      eventId,
+      provenance: 'rule_based',
+      currency: CURRENCY,
+      total: budget.planned,
+      limit: budget.totalLimit,
+      hasBlockingFailures: budget.evaluation.hasBlockingFailures,
+      warningCount: 0,
+      rules: budget.evaluation.results.map((r) => ({
+        ...r,
+        explanation: r.passed ? '' : 'The planned total is above the limit, so this blocking rule is not met.',
+        explanationSource: 'template',
+      })),
+      fixes:
+        failed && item
+          ? [
+              {
+                fix: {
+                  id: `reduce_quantity:${item.id}`,
+                  kind: 'reduce_quantity',
+                  title: `Reduce “${item.description}” from ${String(item.quantity)} to ${String(reduced)}`,
+                  itemId: item.id,
+                  category: item.category,
+                  description: item.description,
+                  newQuantity: String(reduced),
+                  unitCost: item.unitCost,
+                  newAmount: money(reduced * Number(item.unitCost)),
+                  effect: {
+                    totalBefore: budget.planned,
+                    totalAfter: money(after),
+                    delta: money(after - Number(budget.planned)),
+                    failingBefore: 1,
+                    failingAfter: after > Number(budget.totalLimit) ? 1 : 0,
+                    ruleChanges: [
+                      {
+                        ruleCode: 'within-limit',
+                        passedBefore: false,
+                        passedAfter: after <= Number(budget.totalLimit),
+                      },
+                    ],
+                  },
+                },
+                rank: 1,
+                recommended: true,
+                reason: null,
+                tradeOff: null,
+                recommendedBy: 'rules',
+              },
+            ]
+          : [],
+      risks: [],
+      note: null,
+      approval: {
+        policyFound: true,
+        policyName: 'Standard proposal',
+        minApprovals: 1,
+        requiredRole: 'Approver',
+        note: 'One approval is needed.',
+      },
+      context: { planTotal: null, venueHolds: null, equipmentHolds: null, lineCount: budget.items.length },
+      ai: { state: 'not_enabled', runId: null, proposalId: null, message: null },
+      stale: false,
+      fingerprint: `fp-${budget.planned}`,
+      computedAt: new Date().toISOString(),
+      authority:
+        'The deterministic rule results above are the only compliance verdict. AI text explains them; it cannot change them.',
+    }
+  }
+
+  /** The guided setup with AI switched off: every stage not started, the checkpoints read from the mock's own state. */
+  const workflowBody = (eventId: string) => {
+    const o = store.get(eventId)
+    const held = Boolean(o && activeReservation(o))
+    const stage = (kind: string, title: string, link: string) => ({
+      kind,
+      title,
+      status: 'not_started',
+      provenance: kind === 'planning' ? null : 'rule_based',
+      runId: null,
+      proposalId: null,
+      queuedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      attempts: 0,
+      progress: 0,
+      message: null,
+      link: `/organizer/events/${eventId}/${link}`,
+    })
+    return {
+      eventId,
+      aiEnabled: false,
+      stages: [
+        stage('planning', 'Plan', 'planning'),
+        stage('venue_search', 'Venue shortlist', 'find-venue'),
+        stage('resource_search', 'Equipment list', 'find-equipment'),
+        stage('budget_check', 'Budget check', 'budget-check'),
+      ],
+      checkpoints: [
+        {
+          key: 'plan_accepted',
+          title: 'You accept a plan',
+          done: false,
+          detail: 'Review the AI plan and accept or reject it yourself.',
+        },
+        {
+          key: 'venue_held',
+          title: 'You hold a venue',
+          done: held,
+          detail: held ? 'A venue is held or confirmed.' : 'Choose a venue from the shortlist and request the hold.',
+        },
+        {
+          key: 'equipment_requested',
+          title: 'You request equipment',
+          done: false,
+          detail: 'Request holds for the equipment list.',
+        },
+        {
+          key: 'budget_reviewed',
+          title: 'You review the budget check',
+          done: false,
+          detail: 'Review the rules and apply fixes yourself.',
+        },
+      ],
+      quota: { used: 0, cap: 12, remaining: 12, windowHours: 24 },
+      nextAction: null,
+      hasActiveRuns: false,
+      note: 'Every stage is optional and every step needs you.',
+    }
+  }
+
   const activeReservation = (o: OrganizerEvent) =>
     o.reservations.find((r) => r.status === 'Held' || r.status === 'Confirmed')
 
@@ -917,6 +1054,49 @@ export function createOrganizerMock(options: {
           })),
         })
       }
+      case 'GET budget-check/': {
+        const budget = budgetBody(o)
+        if (!budget) return reply.problem(409, 'The event has no budget.', 'invalid-state')
+        return reply.json(200, budgetCheckBody(e.id, budget))
+      }
+      case 'POST budget-check/runs':
+        return reply.problem(501, 'AI is not enabled.', 'ai-not-enabled')
+      case 'POST budget-check/fixes': {
+        const input = request.postDataJSON() as { fixId: string }
+        const item = o.budget?.items.at(0)
+        if (!o.budget || !item || input.fixId !== `reduce_quantity:${item.id}`)
+          return reply.problem(409, 'The budget changed, so this fix no longer applies as shown.', 'stale-fix')
+        const quantity = Math.max(1, Math.ceil(item.quantity * 0.75))
+        item.quantity = quantity
+        item.amount = money(quantity * Number(item.unitCost))
+        touch(o)
+        const check = budgetCheckBody(e.id, budgetBody(o) as Budget)
+        return reply.json(200, {
+          eventId: e.id,
+          fixId: input.fixId,
+          kind: 'reduce_quantity',
+          itemId: item.id,
+          outcome: 'applied',
+          check,
+        })
+      }
+      case 'GET ai-workflow/':
+        return reply.json(200, workflowBody(e.id))
+      case 'POST ai-workflow/stages': {
+        const input = request.postDataJSON() as { kinds: string[] }
+        return reply.json(200, {
+          outcomes: input.kinds.map((kind) => ({
+            kind,
+            started: false,
+            runId: null,
+            problemType: 'ai-not-enabled',
+            message: 'The AI service is not configured.',
+          })),
+          workflow: workflowBody(e.id),
+        })
+      }
+      case 'POST ai-workflow/cancel':
+        return reply.json(200, { cancelled: 0, runIds: [], workflow: workflowBody(e.id) })
       case 'GET planning-requests':
         return reply.json(200, o.requests)
       case 'POST planning-requests': {

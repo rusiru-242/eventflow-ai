@@ -6,7 +6,13 @@ export function stepLabel(key: string): string {
 
 /** A run's kind as the admin monitor shows it. */
 export function kindLabel(kind: string): string {
-  return kind === 'venue_search' ? 'Venue search' : kind === 'resource_search' ? 'Equipment search' : 'Planning'
+  return kind === 'venue_search'
+    ? 'Venue search'
+    : kind === 'resource_search'
+      ? 'Equipment search'
+      : kind === 'budget_check'
+        ? 'Budget check'
+        : 'Planning'
 }
 
 /** 850 → "850 ms", 4250 → "4.3 s", 95000 → "1 min 35 s". */

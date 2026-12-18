@@ -53,3 +53,26 @@ optional substitution note. Its graph is collect needs, baseline quantities, sug
 resources; it rejects its own answer when an item is not a candidate, an item repeats or a total is out of band, and the
 API checks again and clamps. Runs have a `kind`; a resource run, a venue run and a planning run may be active together.
 If the run fails, is rejected or hits its quota, the rule-based list stays. Fixtures in `ai-service/tests/fixtures/resource` are synthetic.
+
+### Resource quantity ratios and match scoring (configuration)
+`AiService:ResourceRatios` maps a need word to `{ perAttendee, min }` (defaults: chair/seat 1.0, table 0.1, microphone/mic
+0.02 min 2, speaker 0.01 min 2, projector/screen/laptop/display/desk 0.01, light 0.04 min 4, banner 0.02 min 2). Override one
+in configuration with `AiService__ResourceRatios__zorblax__PerAttendee=0.5` and `__Min=2`. A need word that has no ratio gets
+the safe baseline of 1: the backend never scales up a quantity it has no rule for, and the organizer's typed quantity always
+wins. Items are matched on whole words of the name and category (case, punctuation and plurals are ignored): all words
+in name or category score 100, the need being the item's category 70, one word 40, otherwise 0 (never offered). Ties
+break by stock, price, name, id, so the order is the same on every call. Labels with no usable word (symbols, emoji only)
+are dropped, not guessed.
+
+## Budget agent (Phase 17)
+
+The backend computes the rule results and a closed list of candidate fixes (reduce quantity, trim to cap, add
+contingency), each with its effect recomputed on a copy of the budget by the rule engine
+([ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md)). The agent receives them as delimited data and
+returns an optional additive `budgetAdvice` section: one short explanation per failing rule, a ranking of fix ids with a
+reason and trade-off, and risk notes. Graph: collect budget, explain rules, rank fixes, validate advice, submit advice;
+it makes no model call when no rule fails. It cannot add a fix, number, cost, rule result or verdict; the agent and the
+API both check this, and the API rebuilds everything numeric from its own computation. If the run fails or is
+rejected, the rule-based check stays. The proposal contract stays frozen: `budgetAdvice` is optional and additive.
+Fixtures in `ai-service/tests/fixtures/budget` are synthetic. Runs have kind `budget_check`; one may be active together
+with the other kinds.

@@ -26,7 +26,7 @@ internal sealed class AiWorkflowConfiguration : IEntityTypeConfiguration<AiWorkf
             t.HasCheckConstraint("ck_ai_workflows_tokens_used", "tokens_used >= 0");
             t.HasCheckConstraint("ck_ai_workflows_progress_percent", "progress_percent BETWEEN 0 AND 100");
             t.HasCheckConstraint("ck_ai_workflows_attempt_count", "attempt_count >= 0");
-            t.HasCheckConstraint("ck_ai_workflows_kind", "kind IN ('planning', 'venue_search', 'resource_search')");
+            t.HasCheckConstraint("ck_ai_workflows_kind", "kind IN ('planning', 'venue_search', 'resource_search', 'budget_check')");
         });
         b.Property(x => x.Status).HasDbDefault(AiWorkflowStatus.Queued);
         b.Property(x => x.Kind).HasMaxLength(32).HasDefaultValue(AiWorkflowKinds.Planning);

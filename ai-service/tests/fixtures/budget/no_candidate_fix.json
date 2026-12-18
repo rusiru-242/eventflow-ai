@@ -1,0 +1,94 @@
+{
+  "name": "no_candidate_fix",
+  "description": "A rule fails but no candidate fix exists.",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "expectedAttendance": 120,
+      "currency": "LKR"
+    },
+    "total": "15000.00",
+    "limit": "13000.00",
+    "lines": [
+      {
+        "id": "11111111111111111111111111111111",
+        "category": "Marketing",
+        "description": "Banners",
+        "quantity": "10",
+        "unitCost": "1000.00",
+        "amount": "10000.00"
+      },
+      {
+        "id": "22222222222222222222222222222222",
+        "category": "Equipment",
+        "description": "Sound system",
+        "quantity": "1",
+        "unitCost": "5000.00",
+        "amount": "5000.00"
+      }
+    ],
+    "rules": [
+      {
+        "code": "TOTAL_WITHIN_LIMIT",
+        "name": "Total within limit",
+        "ruleType": "TotalWithinLimit",
+        "severity": "Blocking",
+        "passed": false,
+        "message": "The total 15000.00 is above the limit 13000.00.",
+        "details": {
+          "total": "15000.00",
+          "limit": "13000.00"
+        }
+      },
+      {
+        "code": "SINGLE_ITEM_MAX_SHARE",
+        "name": "Single item at most 40% of total",
+        "ruleType": "ItemAmountMax",
+        "severity": "Warning",
+        "passed": true,
+        "message": "No item is above 40%.",
+        "details": {
+          "maxPercent": "40"
+        }
+      }
+    ],
+    "fixes": [],
+    "context": {
+      "planTotal": null,
+      "venueHolds": null,
+      "equipmentHolds": null,
+      "lineCount": 2
+    },
+    "approval": {
+      "policyFound": true,
+      "policyName": "Standard proposal",
+      "minApprovals": 1,
+      "requiredRole": "Approver",
+      "note": ""
+    }
+  },
+  "model_outputs": [
+    {
+      "explanations": [
+        {
+          "ruleCode": "TOTAL_WITHIN_LIMIT",
+          "text": "The budget is above its limit, so the blocking total rule fails."
+        }
+      ],
+      "recommendations": [],
+      "risks": [
+        "No supplied fix applies; the lines must be changed by hand."
+      ],
+      "note": null
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1,
+    "explained": [
+      "TOTAL_WITHIN_LIMIT"
+    ],
+    "fixes": []
+  }
+}
