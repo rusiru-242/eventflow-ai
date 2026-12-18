@@ -22,7 +22,7 @@ public class ResourceProposalTests(AuthFixture fixture) : IClassFixture<AuthFixt
 
     private static int Offset() => Interlocked.Add(ref nextOffset, 3);
 
-    private static string Word() => "q" + Guid.NewGuid().ToString("N")[..10];
+    private static string Word() => "q" + string.Concat(Guid.NewGuid().ToByteArray().Take(10).Select(b => (char)('a' + (b % 26)))) + "x";
 
     private static async Task<JsonNode> JsonAsync(HttpResponseMessage response) => await EventKit.JsonAsync(response);
 
@@ -68,7 +68,13 @@ public class ResourceProposalTests(AuthFixture fixture) : IClassFixture<AuthFixt
         return await JsonAsync(response);
     }
 
-    private static JsonNode Line(JsonNode list, string key) => list["lines"]!.AsArray().Single(l => l!["needKey"]!.GetValue<string>() == key)!;
+    private static JsonNode Line(JsonNode list, string key)
+    {
+        var lines = list["lines"]?.AsArray();
+        lines.Should().NotBeNull(list.ToJsonString());
+        return lines!.SingleOrDefault(l => l?["needKey"]?.GetValue<string>() == key)
+            ?? throw new InvalidOperationException($"No line {key} in {list.ToJsonString()}");
+    }
 
     private static JsonNode First(JsonNode line) => line["items"]!.AsArray()[0]!;
 
