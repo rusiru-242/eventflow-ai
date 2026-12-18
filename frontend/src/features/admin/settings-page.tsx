@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useSaveSettings, useSettings } from '@/features/admin/api'
 import { settingError } from '@/features/admin/validation'
+import { isStale } from '@/features/organizer/feedback'
 import type { Setting, SettingChange } from '@/lib/api/types'
 import { describeError } from '@/lib/errors'
 import { usePageMeta } from '@/lib/seo'
@@ -25,18 +26,24 @@ export function SettingsPage() {
       ) : settings.isError ? (
         <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
       ) : (
-        <SettingsForm key={settings.dataUpdatedAt} settings={settings.data} />
+        <SettingsForm
+          key={settings.dataUpdatedAt}
+          settings={settings.data.settings}
+          etag={settings.data.etag}
+          onReload={() => void settings.refetch()}
+        />
       )}
     </>
   )
 }
 
-function SettingsForm({ settings }: { settings: Setting[] }) {
+function SettingsForm({ settings, etag, onReload }: { settings: Setting[]; etag: string; onReload: () => void }) {
   const save = useSaveSettings()
   const [initial] = useState(() => Object.fromEntries(settings.map((s) => [s.key, String(s.value)])))
   const [values, setValues] = useState(initial)
   const [submitted, setSubmitted] = useState(false)
   const [failure, setFailure] = useState<string>()
+  const [stale, setStale] = useState(false)
   const changed = settings.filter((s) => !s.readOnly && values[s.key] !== initial[s.key])
 
   const set = (key: string, value: string) => {
@@ -53,9 +60,13 @@ function SettingsForm({ settings }: { settings: Setting[] }) {
       return { key: s.key, value }
     })
     try {
-      await save.mutateAsync(changes)
+      await save.mutateAsync({ changes, etag })
       toast.success('Settings saved')
     } catch (error) {
+      if (isStale(error)) {
+        setStale(true)
+        return
+      }
       const { title, detail } = describeError(error)
       setFailure(detail ?? title)
     }
@@ -71,6 +82,17 @@ function SettingsForm({ settings }: { settings: Setting[] }) {
       }}
     >
       <FormAlert message={failure} />
+      {stale ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
+        >
+          <span>These settings were changed by someone else since you opened them. Nothing was saved.</span>
+          <Button type="button" size="sm" variant="outline" onClick={onReload}>
+            Reload the latest settings
+          </Button>
+        </div>
+      ) : null}
       {settings.map((setting) =>
         setting.type === 'boolean' ? (
           <div key={setting.key} className="flex items-start justify-between gap-4">

@@ -8,6 +8,7 @@ using EventFlow.Infrastructure.Auth;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Seeding;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -34,7 +35,33 @@ public sealed class SettingsService(
         })];
     }
 
-    public async Task<IReadOnlyList<SettingResponse>> UpdateAsync(IReadOnlyList<SettingChange> changes, CancellationToken ct)
+    /// <summary>
+    /// One version for the whole settings page: it changes whenever any stored setting is created or changed (a hash of every
+    /// row's key and <c>xmin</c>), so a save made from a stale page is a 412 instead of silently overwriting a colleague's edit.
+    /// </summary>
+    public async Task<uint> VersionAsync(CancellationToken ct)
+    {
+        var rows = await db.SystemSettings.AsNoTracking().Select(s => new { s.Key, s.RowVersion }).ToListAsync(ct);
+        return Version(rows.Select(r => (r.Key, r.RowVersion)));
+    }
+
+    private static uint Version(IEnumerable<(string Key, uint RowVersion)> rows)
+    {
+        var hash = 2166136261u;
+        foreach (var (key, version) in rows.OrderBy(r => r.Key, StringComparer.Ordinal))
+        {
+            foreach (var ch in key)
+            {
+                hash = unchecked((hash ^ ch) * 16777619u);
+            }
+
+            hash = unchecked((hash ^ version) * 16777619u);
+        }
+
+        return hash;
+    }
+
+    public async Task<IReadOnlyList<SettingResponse>> UpdateAsync(IReadOnlyList<SettingChange> changes, uint expectedVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(changes);
         var definitions = Definitions().ToDictionary(d => d.Key, StringComparer.Ordinal);
@@ -67,8 +94,16 @@ public sealed class SettingsService(
 
         await db.InTransactionAsync(async c =>
         {
-            var keys = values.Keys.ToList();
-            var rows = await db.SystemSettings.Where(s => keys.Contains(s.Key)).ToDictionaryAsync(s => s.Key, c);
+            // One writer at a time, then compare the page's version with the stored one (the check and the write are atomic).
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7710018)", c);
+            var all = await db.SystemSettings.ToListAsync(c);
+            if (Version(all.Select(r => (r.Key, r.RowVersion))) != expectedVersion)
+            {
+                throw new ProblemException(StatusCodes.Status412PreconditionFailed, ProblemTypes.PreconditionFailed,
+                    "The settings were changed by someone else since you loaded them. Reload and apply your change again.");
+            }
+
+            var rows = all.Where(s => values.ContainsKey(s.Key)).ToDictionary(s => s.Key);
             var changed = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (var (key, json) in values)
             {
