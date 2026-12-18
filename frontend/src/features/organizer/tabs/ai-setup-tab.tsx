@@ -131,8 +131,8 @@ export function AiSetupTab({ event }: TabProps) {
               .filter((o) => !o.started)
               .map((o) => (
                 <li key={o.kind}>
-                  {stageTitle(data.stages, o.kind)} was not started: {o.message ?? 'it was refused'}. The other stages
-                  are not affected.
+                  {stageTitle(data.stages, o.kind)} was not started:{' '}
+                  {(o.message ?? 'it was refused').replace(/\.$/, '')}. The other stages are not affected.
                 </li>
               ))}
           </ul>

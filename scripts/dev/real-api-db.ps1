@@ -48,6 +48,7 @@ function New-Db {
     $conn = "Host=localhost;Port=$Port;Database=eventflow;Username=postgres;Password=$pg"
     Set-Content -Path (Join-Path $state 'connection.txt') -Value $conn -NoNewline
     $env:ConnectionStrings__DefaultConnection = $conn
+    $env:ConnectionStrings__MigrationsConnection = $conn
     $env:Seed__DemoUserPassword = $DemoPassword
     Push-Location (Join-Path $root 'backend')
     try {
