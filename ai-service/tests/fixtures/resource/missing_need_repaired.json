@@ -1,0 +1,137 @@
+{
+  "name": "missing_need_repaired",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "expectedAttendance": 120,
+      "timeZone": "Asia/Colombo",
+      "currency": "LKR"
+    },
+    "window": {
+      "from": "2027-06-12T04:00:00Z",
+      "to": "2027-06-12T08:00:00Z"
+    },
+    "needs": [
+      {
+        "key": "chair",
+        "label": "Chairs",
+        "notes": null,
+        "baselineQuantity": 120,
+        "band": {
+          "min": 90,
+          "max": 150
+        },
+        "candidates": [
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+            "name": "Banquet chair",
+            "category": "Furniture",
+            "description": null,
+            "isSerialized": false,
+            "capacity": 100,
+            "available": 600,
+            "dailyRate": "150.00",
+            "currency": "LKR"
+          },
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000002",
+            "name": "Folding chair",
+            "category": "Furniture",
+            "description": null,
+            "isSerialized": false,
+            "capacity": 100,
+            "available": 200,
+            "dailyRate": "90.00",
+            "currency": "LKR"
+          }
+        ]
+      },
+      {
+        "key": "microphone",
+        "label": "Wireless microphones",
+        "notes": null,
+        "baselineQuantity": 4,
+        "band": {
+          "min": 3,
+          "max": 5
+        },
+        "candidates": [
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000011",
+            "name": "Wireless microphone kit",
+            "category": "Audio",
+            "description": null,
+            "isSerialized": true,
+            "capacity": 4,
+            "available": 4,
+            "dailyRate": "6000.00",
+            "currency": "LKR"
+          }
+        ]
+      }
+    ]
+  },
+  "model_outputs": [
+    {
+      "lines": [
+        {
+          "needKey": "chair",
+          "choices": [
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+              "quantity": 120,
+              "reason": "Fits the need.",
+              "caveats": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "needKey": "chair",
+          "choices": [
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+              "quantity": 120,
+              "reason": "Fits the need.",
+              "caveats": []
+            }
+          ]
+        },
+        {
+          "needKey": "microphone",
+          "choices": [
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000011",
+              "quantity": 4,
+              "reason": "Fits the need.",
+              "caveats": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 2,
+    "lines": {
+      "chair": [
+        [
+          "cccccccc-0000-0000-0000-000000000001",
+          120
+        ]
+      ],
+      "microphone": [
+        [
+          "cccccccc-0000-0000-0000-000000000011",
+          4
+        ]
+      ]
+    },
+    "retry_mentions": "have no line"
+  }
+}

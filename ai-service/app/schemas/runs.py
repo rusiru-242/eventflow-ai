@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.base import ApiModel
+from app.schemas.resource import ResourceRunInput
 from app.schemas.venue import VenueRunInput
 
 
@@ -15,6 +16,8 @@ class RunRequest(ApiModel):
     correlation_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9:_.-]+$")
     # Present for a venue run: the closed candidate list (the planning run has none).
     venue: VenueRunInput | None = None
+    # Present for a resource run: the need lines with their closed candidate catalog.
+    resource: ResourceRunInput | None = None
 
 
 class RunAccepted(ApiModel):

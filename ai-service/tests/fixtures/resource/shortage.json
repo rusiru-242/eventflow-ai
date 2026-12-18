@@ -1,0 +1,94 @@
+{
+  "name": "shortage",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "expectedAttendance": 120,
+      "timeZone": "Asia/Colombo",
+      "currency": "LKR"
+    },
+    "window": {
+      "from": "2027-06-12T04:00:00Z",
+      "to": "2027-06-12T08:00:00Z"
+    },
+    "needs": [
+      {
+        "key": "projector",
+        "label": "Projector",
+        "notes": null,
+        "baselineQuantity": 3,
+        "band": {
+          "min": 2,
+          "max": 4
+        },
+        "candidates": [
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000021",
+            "name": "Full HD projector",
+            "category": "Video & Projection",
+            "description": null,
+            "isSerialized": true,
+            "capacity": 5,
+            "available": 1,
+            "dailyRate": "12000.00",
+            "currency": "LKR"
+          },
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000022",
+            "name": "4K laser projector",
+            "category": "Video & Projection",
+            "description": null,
+            "isSerialized": true,
+            "capacity": 2,
+            "available": 2,
+            "dailyRate": "35000.00",
+            "currency": "LKR"
+          }
+        ]
+      }
+    ]
+  },
+  "model_outputs": [
+    {
+      "lines": [
+        {
+          "needKey": "projector",
+          "choices": [
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000021",
+              "quantity": 1,
+              "reason": "Only one is free.",
+              "caveats": [
+                "Only 1 of the Full HD projectors is free at the busiest moment."
+              ]
+            },
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000022",
+              "quantity": 2,
+              "reason": "Covers the rest.",
+              "caveats": [],
+              "substitutionNote": "The 4K laser projector replaces the missing HD ones."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1,
+    "lines": {
+      "projector": [
+        [
+          "cccccccc-0000-0000-0000-000000000021",
+          1
+        ],
+        [
+          "cccccccc-0000-0000-0000-000000000022",
+          2
+        ]
+      ]
+    }
+  }
+}
