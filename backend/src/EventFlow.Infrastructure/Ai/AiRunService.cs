@@ -193,7 +193,8 @@ public sealed class AiRunService(
 
     private static AiRunSummary Summary(AiWorkflow r, string title, Guid? proposalId) =>
         new(r.Id, r.EventId, title, r.Status, r.ProgressStep, r.ProgressPercent, r.AttemptCount, r.Error, r.Model, r.CorrelationId,
-            r.CreatedAt, r.StartedAt, r.FinishedAt, proposalId, r.TokensUsed, IsSample: r.CorrelationId is null);
+            r.CreatedAt, r.StartedAt, r.FinishedAt, proposalId, r.TokensUsed, IsSample: r.CorrelationId is null,
+            DurationMs: r is { StartedAt: { } started, FinishedAt: { } finished } ? (long)(finished - started).TotalMilliseconds : null);
 
     private static ProblemException RunNotFound() => ProblemException.NotFound("The AI run does not exist.");
 }

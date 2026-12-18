@@ -8,7 +8,7 @@ namespace EventFlow.Infrastructure.Ai;
 public sealed record AiRunSummary(
     Guid Id, Guid EventId, string EventTitle, AiWorkflowStatus Status, string? ProgressStep, int ProgressPercent, int AttemptCount,
     string? Error, string? Model, string? CorrelationId, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt, Guid? ProposalId,
-    int TokensUsed = 0, bool IsSample = false);
+    int TokensUsed = 0, bool IsSample = false, long? DurationMs = null);
 
 /// <summary>A run with its steps and proposals. <c>canCancel</c> and <c>canRetry</c> are about this caller.</summary>
 public sealed record AiRunDetail(

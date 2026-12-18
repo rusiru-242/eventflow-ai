@@ -21,6 +21,7 @@ export function aiRunDetailFixture(eventId = 'e1', overrides: Partial<Schemas['A
     proposalId: 'p1',
     tokensUsed: 0,
     isSample: false,
+    durationMs: 4250,
     ...overrides,
   }
   const proposal: Schemas['ProposalV1'] = {

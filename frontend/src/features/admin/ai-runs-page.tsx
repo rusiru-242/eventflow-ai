@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { StatusBadge } from '@/components/status-badge'
 import { PAGE_SIZE, SelectField } from '@/features/admin/ui'
 import { useAiRuns } from '@/features/ai/api'
-import { stepLabel } from '@/features/ai/labels'
+import { durationLabel, stepLabel } from '@/features/ai/labels'
 import type { AiWorkflowStatus } from '@/lib/api/types'
 import { formatDateTime } from '@/lib/dates'
 import { usePageMeta } from '@/lib/seo'
@@ -69,6 +69,12 @@ export function AiRunsPage() {
                   </span>
                   {run.error ? <span className="text-xs text-destructive">{run.error}</span> : null}
                 </div>
+                <dl className="flex items-baseline gap-2 text-xs sm:ml-auto">
+                  <dt className="text-muted-foreground">Latency</dt>
+                  <dd className="min-w-14 text-right tabular-nums">
+                    {run.durationMs == null ? '—' : durationLabel(run.durationMs)}
+                  </dd>
+                </dl>
                 <StatusBadge domain="aiWorkflow" status={run.status} />
               </li>
             ))}

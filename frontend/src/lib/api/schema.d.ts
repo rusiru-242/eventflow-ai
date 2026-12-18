@@ -2383,6 +2383,8 @@ export interface components {
             /** Format: int32 */
             tokensUsed: number;
             isSample: boolean;
+            /** Format: int64 */
+            durationMs?: number | null;
         };
         AiRunSummaryPagedResponse: {
             items: components["schemas"]["AiRunSummary"][];

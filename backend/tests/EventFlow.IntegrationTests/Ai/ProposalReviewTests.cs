@@ -212,6 +212,33 @@ public class ProposalReviewTests(AuthFixture fixture) : IClassFixture<AuthFixtur
         (await ai.RunAsync(runId, organizer))["run"]!["isSample"]!.GetValue<bool>().Should().BeTrue();
     }
 
+    [Fact]
+    public async Task A_finished_run_reports_its_latency_and_each_steps_times()
+    {
+        await using var ai = new AiKit(fixture);
+        var (_, runId, _, organizer, _) = await ai.SubmitPlanAsync();
+        await fixture.Database.ExecuteAsync(
+            $"UPDATE ai_workflows SET started_at = '2026-12-01T10:00:00Z', finished_at = '2026-12-01T10:00:04.250Z' WHERE id = '{runId}'");
+        await fixture.Database.ExecuteAsync(
+            $"INSERT INTO ai_workflow_steps (id, workflow_id, step_key, agent, status, started_at, finished_at) VALUES (gen_random_uuid(), '{runId}', 'latency_probe', 'test', 'Succeeded', '2026-12-01T10:00:01Z', '2026-12-01T10:00:03Z')");
+
+        var admin = await ai.Kit.TokenAsync(EventKit.Admin);
+        var detail = await ai.RunAsync(runId, admin);
+        detail["run"]!["durationMs"]!.GetValue<long>().Should().Be(4250);
+        var step = detail["steps"]!.AsArray().Single(s => s!["stepKey"]!.GetValue<string>() == "latency_probe")!;
+        (step["finishedAt"]!.GetValue<DateTime>() - step["startedAt"]!.GetValue<DateTime>()).Should().Be(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task A_run_that_has_not_finished_has_no_latency()
+    {
+        await using var ai = new AiKit(fixture);
+        var (_, runId, _, organizer, _) = await ai.SubmitPlanAsync();
+        await fixture.Database.ExecuteAsync($"UPDATE ai_workflows SET finished_at = NULL WHERE id = '{runId}'");
+
+        (await ai.RunAsync(runId, organizer))["run"]!["durationMs"].Should().BeNull();
+    }
+
     private static void Collect(JsonNode? node, List<string> names)
     {
         switch (node)

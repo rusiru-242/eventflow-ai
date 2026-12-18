@@ -9643,6 +9643,11 @@
           },
           "isSample": {
             "type": "boolean"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
           }
         },
         "additionalProperties": false
