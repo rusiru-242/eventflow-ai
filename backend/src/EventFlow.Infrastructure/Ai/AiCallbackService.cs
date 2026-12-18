@@ -74,8 +74,8 @@ public sealed partial class AiCallbackService(
 
         return await WithRunAsync(input.RunId, input.DispatchId, async (run, now) =>
         {
-            var snapshot = await VenueRuns.SnapshotAsync(db, run.Id, ct);
-            var isVenue = snapshot is not null;
+            var isVenue = run.Kind == AiWorkflowKinds.VenueSearch;
+            var snapshot = isVenue ? await VenueRuns.SnapshotAsync(db, run.Id, ct) : null;
             if (!isVenue && input.VenueShortlist is not null)
             {
                 throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue shortlist belongs to a venue run.");
@@ -90,8 +90,8 @@ public sealed partial class AiCallbackService(
             AiProposalStatus[] replaceable = [AiProposalStatus.Draft, AiProposalStatus.Validated, AiProposalStatus.Invalid];
             // A new proposal replaces older ones of its own kind only: a venue shortlist never supersedes a plan.
             var older = await db.AiProposals.Where(p => p.EventId == run.EventId && replaceable.Contains(p.Status)).ToListAsync(ct);
-            var venueRuns = await VenueRuns.VenueRunIdsAsync(db, [.. older.Select(p => p.WorkflowId).Distinct()], ct);
-            foreach (var superseded in older.Where(o => venueRuns.Contains(o.WorkflowId) == isVenue))
+            var kinds = await VenueRuns.KindsAsync(db, [.. older.Select(p => p.WorkflowId).Distinct()], ct);
+            foreach (var superseded in older.Where(o => kinds.GetValueOrDefault(o.WorkflowId) == run.Kind))
             {
                 superseded.Status = AiProposalStatus.Superseded;
             }
@@ -100,7 +100,7 @@ public sealed partial class AiCallbackService(
             string payload;
             IEnumerable<AiProposalItem> items;
             var proposalId = Guid.CreateVersion7();
-            if (snapshot is null)
+            if (!isVenue)
             {
                 var ev = await db.Events.AsNoTracking().FirstAsync(e => e.Id == run.EventId, ct);
                 var request = await db.EventRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == run.EventRequestId, ct);
@@ -113,7 +113,7 @@ public sealed partial class AiCallbackService(
             }
             else
             {
-                var (live, free) = await candidates.LiveAsync([.. snapshot.Entries.Select(e => e.VenueId)], snapshot.Input.Window.From,
+                var (live, free) = await candidates.LiveAsync([.. snapshot!.Entries.Select(e => e.VenueId)], snapshot.Input.Window.From,
                     snapshot.Input.Window.To, ct);
                 var outcome = VenueProposals.Evaluate(input, snapshot.Entries, snapshot.Input.Window, snapshot.Input.Filters, live, free,
                     options.Value.MaxVenueCandidates);
@@ -146,9 +146,9 @@ public sealed partial class AiCallbackService(
             }));
             run.AwaitReview(now);
             Outbox.Add(db, valid ? (isVenue ? OutboxTypes.AiVenueShortlistReady : OutboxTypes.AiProposalReady) : OutboxTypes.AiProposalInvalid,
-                new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id, kind = VenueRuns.KindOf(isVenue) }, now);
+                new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id, kind = run.Kind }, now);
             audit.Add(AiAuditActions.ProposalSubmitted, AiAuditActions.RunEntity, run.Id.ToString(), null,
-                new { run.EventId, proposalId = proposal.Id, version, valid, kind = VenueRuns.KindOf(isVenue),
+                new { run.EventId, proposalId = proposal.Id, version, valid, kind = run.Kind,
                     failed = results.Where(r => !r.Passed && r.Severity == ValidationSeverity.Blocking).Select(r => r.RuleCode) });
             return new ProposalSubmissionResponse(proposal.Id, version, run.Id, run.Status, proposal.Status);
         }, ct);

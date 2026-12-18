@@ -197,10 +197,10 @@ public sealed class ProposalReviewService(
     /// <summary>A venue shortlist is never accepted or rejected as a plan: the organizer places a hold from it, or dismisses it.</summary>
     private async Task RefuseVenueShortlistAsync(AiProposal row, CancellationToken ct)
     {
-        if ((await VenueRuns.VenueRunIdsAsync(db, [row.WorkflowId], ct)).Count > 0)
+        if ((await VenueRuns.KindsAsync(db, [row.WorkflowId], ct)).GetValueOrDefault(row.WorkflowId) != AiWorkflowKinds.Planning)
         {
             throw ProblemException.Conflict(ProblemTypes.InvalidState,
-                "A venue shortlist is not accepted as a plan. Place a hold on one of its venues, or dismiss it.");
+                "Only a plan is accepted or rejected here. Act on a venue or equipment proposal from its own tab.");
         }
     }
 

@@ -26,8 +26,10 @@ internal sealed class AiWorkflowConfiguration : IEntityTypeConfiguration<AiWorkf
             t.HasCheckConstraint("ck_ai_workflows_tokens_used", "tokens_used >= 0");
             t.HasCheckConstraint("ck_ai_workflows_progress_percent", "progress_percent BETWEEN 0 AND 100");
             t.HasCheckConstraint("ck_ai_workflows_attempt_count", "attempt_count >= 0");
+            t.HasCheckConstraint("ck_ai_workflows_kind", "kind IN ('planning', 'venue_search', 'resource_search')");
         });
         b.Property(x => x.Status).HasDbDefault(AiWorkflowStatus.Queued);
+        b.Property(x => x.Kind).HasMaxLength(32).HasDefaultValue(AiWorkflowKinds.Planning);
         b.Property(x => x.Model).HasMaxLength(100);
         b.Property(x => x.TokensUsed).HasDbDefault(0);
         b.Property(x => x.ProgressStep).HasMaxLength(64);
@@ -41,6 +43,6 @@ internal sealed class AiWorkflowConfiguration : IEntityTypeConfiguration<AiWorkf
         b.HasIndex(x => x.EventRequestId);
         b.HasIndex(x => x.TriggeredBy);
         b.HasIndex(x => x.StartedAt, "ix_ai_workflows_active").HasDatabaseName("ix_ai_workflows_active").HasFilter("status IN ('Queued', 'Running')");
-        b.HasIndex(x => x.EventId, "ux_ai_workflows_one_active_per_event").HasDatabaseName("ux_ai_workflows_one_active_per_event").IsUnique().HasFilter("status IN ('Queued', 'Running')");
+        b.HasIndex(x => new { x.EventId, x.Kind }, "ux_ai_workflows_one_active_per_event_kind").HasDatabaseName("ux_ai_workflows_one_active_per_event_kind").IsUnique().HasFilter("status IN ('Queued', 'Running')");
     }
 }

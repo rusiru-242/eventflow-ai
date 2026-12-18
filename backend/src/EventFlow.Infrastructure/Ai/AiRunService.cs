@@ -29,15 +29,12 @@ public sealed class AiRunService(
         var query = Visible(SeesAll);
         if (kind is not null)
         {
-            if (kind is not (AiRunKinds.Planning or AiRunKinds.VenueSearch))
+            if (!AiWorkflowKinds.All.Contains(kind))
             {
-                throw ProblemException.Validation("kind", "The kind must be planning or venue_search.");
+                throw ProblemException.Validation("kind", "The kind must be planning, venue_search or resource_search.");
             }
 
-            var venueRuns = VenueRuns.VenueRunIds(db);
-            query = kind == AiRunKinds.VenueSearch
-                ? query.Where(x => venueRuns.Contains(x.Run.Id))
-                : query.Where(x => !venueRuns.Contains(x.Run.Id));
+            query = query.Where(x => x.Run.Kind == kind);
         }
 
         if (status is { } wanted)
@@ -63,9 +60,8 @@ public sealed class AiRunService(
         var proposals = await db.AiProposals.AsNoTracking().Where(p => ids.Contains(p.WorkflowId))
             .Select(p => new { p.WorkflowId, p.Id }).ToListAsync(ct);
         var byRun = proposals.ToLookup(p => p.WorkflowId, p => (Guid?)p.Id);
-        var venue = await VenueRuns.VenueRunIdsAsync(db, ids, ct);
         return PagedResponse<AiRunSummary>.Create(
-            [.. rows.Select(r => Summary(r.Run, r.Title, byRun[r.Run.Id].FirstOrDefault(), venue.Contains(r.Run.Id)))], page, total);
+            [.. rows.Select(r => Summary(r.Run, r.Title, byRun[r.Run.Id].FirstOrDefault()))], page, total);
     }
 
     public async Task<AiRunDetail> GetAsync(Guid id, CancellationToken ct)
@@ -75,7 +71,7 @@ public sealed class AiRunService(
         var mayAct = currentUser.HasPermission(Permissions.Ai.Monitor) ||
                      (row.OrganizerId == currentUser.UserId && currentUser.HasPermission(Permissions.Planning.SubmitOwn));
         return new AiRunDetail(
-            Summary(row.Run, row.Title, proposals.Count > 0 ? proposals[0].Id : null, (await VenueRuns.VenueRunIdsAsync(db, [id], ct)).Count > 0),
+            Summary(row.Run, row.Title, proposals.Count > 0 ? proposals[0].Id : null),
             await StepsAsync(id, ct), proposals,
             CanCancel: mayAct && row.Run.IsActive,
             CanRetry: mayAct && row.Run.Status == AiWorkflowStatus.Failed && queue.IsEnabled);
@@ -132,10 +128,10 @@ public sealed class AiRunService(
                 throw ProblemException.Conflict(ProblemTypes.InvalidState, $"Only a failed run can be retried; this one is {run.Status}.");
             }
 
-            if (await db.AiWorkflows.AnyAsync(w => w.EventId == run.EventId && w.Id != run.Id &&
+            if (await db.AiWorkflows.AnyAsync(w => w.EventId == run.EventId && w.Id != run.Id && w.Kind == run.Kind &&
                     (w.Status == AiWorkflowStatus.Queued || w.Status == AiWorkflowStatus.Running), ct))
             {
-                throw ProblemException.Conflict(ProblemTypes.InvalidState, "This event already has a newer run in progress.");
+                throw ProblemException.Conflict(ProblemTypes.InvalidState, "This event already has a newer run of this kind in progress.");
             }
 
             run.Retry(queue.Dispatch(run.Id, now));
@@ -206,11 +202,11 @@ public sealed class AiRunService(
         return [.. rows.Select(r => StoredProposal.ToContract(r, [.. results[r.Id].Select(ProposalReviews.ToResult)]))];
     }
 
-    private static AiRunSummary Summary(AiWorkflow r, string title, Guid? proposalId, bool isVenue = false) =>
+    private static AiRunSummary Summary(AiWorkflow r, string title, Guid? proposalId) =>
         new(r.Id, r.EventId, title, r.Status, r.ProgressStep, r.ProgressPercent, r.AttemptCount, r.Error, r.Model, r.CorrelationId,
             r.CreatedAt, r.StartedAt, r.FinishedAt, proposalId, r.TokensUsed, IsSample: r.CorrelationId is null,
             DurationMs: r is { StartedAt: { } started, FinishedAt: { } finished } ? (long)(finished - started).TotalMilliseconds : null,
-            Kind: VenueRuns.KindOf(isVenue));
+            Kind: r.Kind);
 
     private static ProblemException RunNotFound() => ProblemException.NotFound("The AI run does not exist.");
 }

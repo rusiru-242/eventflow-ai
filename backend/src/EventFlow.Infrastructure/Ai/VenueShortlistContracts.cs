@@ -1,3 +1,4 @@
+using EventFlow.Domain.Ai;
 using EventFlow.Domain.Common;
 using EventFlow.Infrastructure.Venues;
 
@@ -82,8 +83,9 @@ public sealed record AiVenueRunInput(
 
 public static class AiRunKinds
 {
-    public const string Planning = "planning";
-    public const string VenueSearch = "venue_search";
+    public const string Planning = AiWorkflowKinds.Planning;
+    public const string VenueSearch = AiWorkflowKinds.VenueSearch;
+    public const string ResourceSearch = AiWorkflowKinds.ResourceSearch;
 
     /// <summary>The step that marks a venue run and carries its candidate set (<c>ai_workflow_steps.summary</c>).</summary>
     public const string VenueStepKey = "venue_search";

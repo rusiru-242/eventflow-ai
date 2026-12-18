@@ -12,6 +12,10 @@ public class AiWorkflow : AggregateEntity
 
     public Guid EventId { get; set; }
     public Guid EventRequestId { get; set; }
+
+    /// <summary>What the run is for (<see cref="AiWorkflowKinds"/>). An event has one active run per kind.</summary>
+    public string Kind { get; set; } = AiWorkflowKinds.Planning;
+
     public AiWorkflowStatus Status { get; set; } = AiWorkflowStatus.Queued;
     public DateTime? StartedAt { get; set; }
     public DateTime? FinishedAt { get; set; }

@@ -90,11 +90,11 @@ public sealed class VenueShortlistService(
         {
             db.ChangeTracker.Clear();
             await LockOrder.LockEventAsync(db, eventId, c);
-            if (await db.AiWorkflows.AnyAsync(w => w.EventId == eventId &&
+            if (await db.AiWorkflows.AnyAsync(w => w.EventId == eventId && w.Kind == AiWorkflowKinds.VenueSearch &&
                     (w.Status == AiWorkflowStatus.Queued || w.Status == AiWorkflowStatus.Running), c))
             {
                 throw ProblemException.Conflict(ProblemTypes.InvalidState,
-                    "Another AI run for this event is still in progress. Wait for it to finish, or cancel it.");
+                    "A venue run for this event is still in progress. Wait for it to finish, or cancel it.");
             }
 
             var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -112,7 +112,7 @@ public sealed class VenueShortlistService(
                 await db.SaveChangesAsync(c);
             }
 
-            var workflow = await runs.QueueAsync(eventId, request.Id, access.UserId, c, cancelActive: false);
+            var workflow = await runs.QueueAsync(eventId, request.Id, access.UserId, c, cancelActive: false, kind: AiWorkflowKinds.VenueSearch);
             var description = AiText.ForModel(ev.Description, 600);
             var budget = search.PriceCeiling is { } ceiling ? Money.Format(ceiling) : null;
             var run = new AiVenueRunInput(
@@ -137,7 +137,7 @@ public sealed class VenueShortlistService(
     private async Task<LatestRun?> LatestRunAsync(Guid eventId, CancellationToken ct)
     {
         var run = await (from w in db.AiWorkflows.AsNoTracking()
-                         where w.EventId == eventId && VenueRuns.VenueRunIds(db).Contains(w.Id)
+                         where w.EventId == eventId && w.Kind == AiWorkflowKinds.VenueSearch
                          orderby w.CreatedAt descending
                          select w).FirstOrDefaultAsync(ct);
         if (run is null)
