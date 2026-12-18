@@ -154,6 +154,43 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
+    private static void MapWorkflow(IEndpointRouteBuilder app)
+    {
+        var flow = app.MapV1("/events/{eventId:guid}/ai-workflow").WithTags("AI workflow");
+
+        flow.MapGet("/", async (Guid eventId, AiWorkflowService service, CancellationToken ct) => TypedResults.Ok(await service.GetAsync(eventId, ct)))
+            .RequireAuthorization(ReadEvent)
+            .WithName("GetEventAiWorkflow")
+            .WithSummary("The guided AI-assisted setup of an event: the stages (plan, venue shortlist, equipment list, budget check) with their latest run, status and provenance, the human checkpoints read from the real plan, bookings and budget, the event's AI quota and a suggested next action. Derived from the runs; nothing advances by itself.")
+            .Produces<AiWorkflowView>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        flow.MapPost("/stages", async (Guid eventId, WorkflowStartRequest request, AiWorkflowService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.StartAsync(eventId, request, ct)))
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("StartAiWorkflowStages")
+            .WithSummary("Starts the named stages (venue_search, resource_search, budget_check) side by side, each through its own agent endpoint's rules. Every stage has its own outcome (started, or the reason it was refused); one refusal never stops another. 429 ai-event-cap is reported per stage.")
+            .Produces<WorkflowStartResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        flow.MapPost("/cancel", async (Guid eventId, AiWorkflowService service, CancellationToken ct) => TypedResults.Ok(await service.CancelAllAsync(eventId, ct)))
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("CancelAiWorkflow")
+            .WithSummary("Cancels every queued or running AI run of the event. Holds, allocations, accepted plans and budget lines are left exactly as they are; those are released by their own owners.")
+            .Produces<WorkflowCancelResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        app.MapV1("/approvals").WithTags("AI workflow")
+            .MapGet("/{id:guid}/ai-assistance", async (Guid id, ApprovalAssistanceService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.GetAsync(id, ct)))
+            .RequireAuthorization(Permissions.Approvals.DecideAssigned)
+            .WithName("GetApprovalAiAssistance")
+            .WithSummary("What AI took part in the event behind an approval request: the runs that took place, the human actions that used AI output (from the audit trail) and the AI's rule explanations. The rule results of the request stay the only compliance verdict. Visibility follows the approval detail.")
+            .Produces<ApprovalAssistance>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
     private static ResourceNeedEntry ParseNeed(string text)
     {
         var at = text.LastIndexOf(':');
@@ -174,6 +211,7 @@ internal static class AiEndpoints
         MapVenueShortlist(app);
         MapResourceProposal(app);
         MapBudgetCheck(app);
+        MapWorkflow(app);
         var planning = app.MapV1("/events/{eventId:guid}/planning-requests").WithTags("AI planning");
 
         planning.MapPost("/", async (Guid eventId, PlanningRequestInput input, PlanningRequestService service, CancellationToken ct) =>

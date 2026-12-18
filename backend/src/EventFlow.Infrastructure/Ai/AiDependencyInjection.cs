@@ -28,6 +28,8 @@ public static class AiDependencyInjection
         services.AddScoped<ResourceCandidateService>();
         services.AddScoped<ResourcePlanService>();
         services.AddScoped<BudgetAdviceService>();
+        services.AddScoped<AiWorkflowService>();
+        services.AddScoped<ApprovalAssistanceService>();
         services.AddScoped<AiRunService>();
         services.AddScoped<AiCallbackService>();
         services.AddScoped<ProposalReviewService>();
