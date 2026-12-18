@@ -146,10 +146,7 @@ test.describe('equipment list', () => {
     expect(taken.status()).toBe(201)
 
     await page.getByRole('button', { name: 'Request all', exact: true }).click()
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Request all', exact: true })
-      .click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Request all', exact: true }).click()
     await expect(page.getByText(/Held:/).first()).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText(/Not held: not enough is free any more/).first()).toBeVisible()
     await page.screenshot({ path: `${shots}/find-equipment-line-outcomes.png`, fullPage: true })

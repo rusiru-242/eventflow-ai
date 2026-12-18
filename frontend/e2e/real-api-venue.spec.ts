@@ -52,7 +52,11 @@ const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).to
 test.describe('venue shortlist', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('rule-based, then AI-assisted, then a hold the venue manager confirms in the UI', async ({ page, request }) => {
+  test('rule-based, then AI-assisted, then a hold the venue manager confirms in the UI', async ({
+    page,
+    request,
+    browser,
+  }) => {
     test.skip(part !== 'main')
     test.setTimeout(180_000)
     const date = dayFromNow(150 + Math.floor(Math.random() * 150))
@@ -80,7 +84,7 @@ test.describe('venue shortlist', () => {
     await page.screenshot({ path: `${shots}/find-venue-held.png`, fullPage: true })
 
     // The venue manager signs in and confirms the hold in the reservation calendar (the UI, not the API).
-    const managerPage = await page.context().browser()!.newPage({ viewport: { width: 1280, height: 900 } })
+    const managerPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await signIn(managerPage, 'venues', /\/admin\/venues$/)
     await managerPage.goto('/admin/venues/reservations')
     const eventTitle = `Venue hunt ${date}`
