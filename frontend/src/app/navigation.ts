@@ -110,6 +110,13 @@ const organizerPages: PortalPage[] = [
     aiPhase: 13,
   },
   {
+    path: 'events/:id/find-venue',
+    title: 'Find venue',
+    description: 'Shortlist venues for the event, rule-based or improved by the venue agent.',
+    permissions: ['planning.submit_own'],
+    phase: 10,
+  },
+  {
     path: 'events/:id/proposal',
     title: 'AI proposal',
     description: 'Review, compare and execute the proposal the agents prepared.',

@@ -157,6 +157,9 @@ export type AiRunSummary = Schemas['AiRunSummary']
 export type AiRunDetail = Schemas['AiRunDetail']
 export type AiRunPage = Schemas['AiRunSummaryPagedResponse']
 export type AiWorkflowStatus = Schemas['AiWorkflowStatus']
+// Venue shortlist (Phase 15)
+export type VenueShortlist = Schemas['VenueShortlistResponse']
+export type VenueShortlistEntry = Schemas['VenueShortlistEntry']
 // Planning proposals (Phase 14)
 export type PlanningSection = Schemas['PlanningSection']
 export type ProposalValidationResult = Schemas['ProposalValidationResult']

@@ -15,7 +15,7 @@ import { statusLabel } from '@/lib/statuses'
 const STATUSES = ['Queued', 'Running', 'AwaitingReview', 'Failed', 'Cancelled'] as const
 const ZONE = 'UTC'
 
-/** /admin/ai-workflows: every AI planning run, newest first. */
+/** /admin/ai-workflows: every AI run (planning and venue search), newest first. */
 export function AiRunsPage() {
   usePageMeta({ title: 'AI workflows' })
   const [status, setStatus] = useState<AiWorkflowStatus | ''>('')
@@ -24,7 +24,7 @@ export function AiRunsPage() {
 
   return (
     <>
-      <PageHeader title="AI workflows" description="Planning runs, newest first. Times are UTC." />
+      <PageHeader title="AI workflows" description="Planning and venue-search runs, newest first. Times are UTC." />
       <SelectField
         label="Status"
         className="max-w-60"
@@ -60,7 +60,8 @@ export function AiRunsPage() {
                     {run.eventTitle}
                   </Link>
                   <span className="text-xs text-muted-foreground">
-                    {formatDateTime(run.createdAt, ZONE)} ·{' '}
+                    {run.kind === 'venue_search' ? 'Venue search' : 'Planning'} · {formatDateTime(run.createdAt, ZONE)}{' '}
+                    ·{' '}
                     {run.isSample
                       ? 'Sample definition, never run'
                       : `${run.progressStep ? stepLabel(run.progressStep) : 'Not started'} · ${String(run.progressPercent)}%`}

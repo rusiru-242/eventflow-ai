@@ -22,6 +22,7 @@ export function aiRunDetailFixture(eventId = 'e1', overrides: Partial<Schemas['A
     tokensUsed: 0,
     isSample: false,
     durationMs: 4250,
+    kind: 'planning',
     ...overrides,
   }
   const proposal: Schemas['ProposalV1'] = {
@@ -98,4 +99,43 @@ export function aiRunDetailFixture(eventId = 'e1', overrides: Partial<Schemas['A
     canRetry: run.status === 'Failed',
   }
   return detail
+}
+
+/** A shortlist as GET /events/{id}/venue-shortlist answers it. */
+export function venueShortlistFixture(overrides: Partial<Schemas['VenueShortlistResponse']> = {}) {
+  const entry = (rank: number, name: string, extra: Partial<Schemas['VenueShortlistEntry']> = {}) => {
+    const entryValue: Schemas['VenueShortlistEntry'] = {
+      venueId: `v${String(rank)}`,
+      rank,
+      name,
+      city: 'Colombo',
+      capacity: 200,
+      featureCodes: ['stage', 'wifi'],
+      price: { amount: '40000.00', currency: 'LKR', hours: 4, days: 0, basis: 'Hourly' },
+      fit: { capacity: 36, price: 20, features: 30, total: 86 },
+      matchedFeatures: ['stage'],
+      missingFeatures: [],
+      score: 86,
+      caveats: [],
+      availability: 'available',
+      ...extra,
+    }
+    return entryValue
+  }
+  const value: Schemas['VenueShortlistResponse'] = {
+    eventId: 'e1',
+    provenance: 'rule_based',
+    window: { from: '2027-03-01T13:30:00Z', to: '2027-03-01T17:30:00Z' },
+    currency: 'LKR',
+    attendees: 150,
+    budgetCeiling: '100000.00',
+    entries: [entry(1, 'Lotus Hall'), entry(2, 'Palm Court', { missingFeatures: ['wifi'], score: 70 })],
+    exclusions: { considered: 9, booked: 3, otherCurrency: 0, tooSmall: 2, tooLarge: 0, overBudget: 2 },
+    ai: { state: 'none' },
+    filters: { setupMinutes: 0, teardownMinutes: 0 },
+    stale: false,
+    computedAt: '2026-12-14T08:00:00Z',
+    ...overrides,
+  }
+  return value
 }

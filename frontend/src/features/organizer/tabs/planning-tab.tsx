@@ -52,7 +52,7 @@ function PreviewNotice() {
 /** The newest run of the event, with its detail while there is one. */
 function useLatestRun(eventId: string, withProposal = false) {
   const canRead = usePermission('proposals.read_own')
-  const runs = useAiRuns({ eventId, pageSize: withProposal ? 100 : 1 }, canRead)
+  const runs = useAiRuns({ eventId, kind: 'planning', pageSize: withProposal ? 100 : 1 }, canRead)
   const latest = withProposal ? runs.data?.items.find((run) => run.proposalId) : runs.data?.items[0]
   const detail = useAiRun(latest?.id)
   const error = runs.error ?? detail.error
