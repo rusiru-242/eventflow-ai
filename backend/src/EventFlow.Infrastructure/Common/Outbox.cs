@@ -28,6 +28,8 @@ public static class OutboxTypes
     public const string AiProposalInvalid = "ai.proposal_invalid";
     public const string AiVenueShortlistReady = "ai.venue_shortlist_ready";
     public const string AiResourceProposalReady = "ai.resource_proposal_ready";
+    public const string AiBudgetAdviceReady = "ai.budget_advice_ready";
+    public const string AiRunFailed = "ai.run_failed";
 }
 
 internal static class Outbox

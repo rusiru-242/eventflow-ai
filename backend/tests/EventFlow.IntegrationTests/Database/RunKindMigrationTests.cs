@@ -75,7 +75,8 @@ public class RunKindMigrationTests(SeededDatabaseFixture fixture) : IClassFixtur
 
             await Insert("planning");
             await Insert("venue_search");
-            await Insert("resource_search"); // three kinds side by side
+            await Insert("resource_search");
+            await Insert("budget_check"); // four kinds side by side
             (await FailureAsync(() => Insert("venue_search"))).Should().Contain("ux_ai_workflows_one_active_per_event_kind");
             (await FailureAsync(() => Insert("bogus"))).Should().Contain("ck_ai_workflows_kind");
             await db.Database.ExecuteSqlAsync($"DELETE FROM ai_workflows WHERE event_id = {eventId} AND status = 'Queued'");

@@ -24,7 +24,7 @@ public sealed partial class AiCallbackService(
     public async Task<AiProgressResponse> ProgressAsync(Guid runId, AiProgressInput input, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Step is null || !StepKey().IsMatch(input.Step) || input.Step == AiRunKinds.VenueStepKey || input.Step == ResourceRuns.StepKey || input.Percent is < 0 or > 100 ||
+        if (input.Step is null || !StepKey().IsMatch(input.Step) || input.Step == AiRunKinds.VenueStepKey || input.Step == ResourceRuns.StepKey || input.Step == BudgetRuns.StepKey || input.Percent is < 0 or > 100 ||
             input.Model is { Length: > 100 } || input.TokensUsed is < 0)
         {
             throw ProblemException.Validation("step", "A step is a short lower_snake_case key and percent is 0 to 100.");
@@ -53,6 +53,7 @@ public sealed partial class AiCallbackService(
                 run.Fail(AiErrors.Sanitize(input.Error ?? "The AI service could not complete the run."), now);
                 audit.Add(AiAuditActions.RunFailed, AiAuditActions.RunEntity, run.Id.ToString(), null,
                     new { run.EventId, step = input.Step });
+                Outbox.Add(db, OutboxTypes.AiRunFailed, new { eventId = run.EventId, runId = run.Id, kind = run.Kind }, now);
             }
 
             return new AiProgressResponse(run.Id, run.Status);
@@ -78,7 +79,24 @@ public sealed partial class AiCallbackService(
             var isVenue = run.Kind == AiWorkflowKinds.VenueSearch;
             var isResource = run.Kind == AiWorkflowKinds.ResourceSearch;
             var snapshot = isVenue ? await VenueRuns.SnapshotAsync(db, run.Id, ct) : null;
+            var isBudget = run.Kind == AiWorkflowKinds.BudgetCheck;
             var resourceSnapshot = isResource ? await ResourceRuns.SnapshotAsync(db, run.Id, ct) : null;
+            var budgetSnapshot = isBudget ? await BudgetRuns.SnapshotAsync(db, run.Id, ct) : null;
+            if (!isBudget && input.BudgetAdvice is not null)
+            {
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "Budget advice belongs to a budget run.");
+            }
+
+            if (isBudget && (input.Plan is not null || input.VenueShortlist is not null || input.ResourceProposal is not null))
+            {
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "A budget run does not propose a plan, a shortlist or an equipment list.");
+            }
+
+            if (isBudget && budgetSnapshot is null)
+            {
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "The budget run has no stored rule and fix list.");
+            }
+
             if (!isVenue && input.VenueShortlist is not null)
             {
                 throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue shortlist belongs to a venue run.");
@@ -113,7 +131,7 @@ public sealed partial class AiCallbackService(
             string payload;
             IEnumerable<AiProposalItem> items;
             var proposalId = Guid.CreateVersion7();
-            if (!isVenue && !isResource)
+            if (!isVenue && !isResource && !isBudget)
             {
                 var ev = await db.Events.AsNoTracking().FirstAsync(e => e.Id == run.EventId, ct);
                 var request = await db.EventRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == run.EventRequestId, ct);
@@ -123,6 +141,14 @@ public sealed partial class AiCallbackService(
                 payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, input.VenueOptions, input.ResourcePlan,
                     input.CostEstimate, input.Risks, input.RequiredApprovals, input.ComplianceFlags, input.Plan), StoredProposal.Json);
                 items = Items(proposalId, input);
+            }
+            else if (isBudget)
+            {
+                var outcome = BudgetAdvice.Evaluate(input, budgetSnapshot!.Facts);
+                results = outcome.Results;
+                payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, [], [], input.CostEstimate, input.Risks, [], [],
+                    null, null, null, outcome.Section), StoredProposal.Json);
+                items = [];
             }
             else if (isResource)
             {
@@ -177,7 +203,7 @@ public sealed partial class AiCallbackService(
                 ProposalId = proposal.Id, RuleCode = r.RuleCode, Severity = r.Severity, Passed = r.Passed, Message = r.Message,
             }));
             run.AwaitReview(now);
-            Outbox.Add(db, valid ? (isVenue ? OutboxTypes.AiVenueShortlistReady : isResource ? OutboxTypes.AiResourceProposalReady : OutboxTypes.AiProposalReady)
+            Outbox.Add(db, valid ? (isVenue ? OutboxTypes.AiVenueShortlistReady : isResource ? OutboxTypes.AiResourceProposalReady : isBudget ? OutboxTypes.AiBudgetAdviceReady : OutboxTypes.AiProposalReady)
                 : OutboxTypes.AiProposalInvalid,
                 new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id, kind = run.Kind }, now);
             audit.Add(AiAuditActions.ProposalSubmitted, AiAuditActions.RunEntity, run.Id.ToString(), null,

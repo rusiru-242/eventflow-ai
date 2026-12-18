@@ -105,6 +105,55 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
+    private static readonly string ReadBudgetPolicy = PermissionPolicies.AnyOf(
+        Permissions.Budgets.ManageOwn, Permissions.Budgets.ReadAny, Permissions.Budgets.ManageAny);
+
+    private static void MapBudgetCheck(IEndpointRouteBuilder app)
+    {
+        var budget = app.MapV1("/events/{eventId:guid}/budget-check").WithTags("AI budget check");
+
+        budget.MapGet("/", async (Guid eventId, string? source, BudgetAdviceService service, CancellationToken ct) =>
+            {
+                if (source is not (null or "rules" or "latest"))
+                {
+                    throw ProblemException.Validation("source", "The source must be rules or latest.");
+                }
+
+                return TypedResults.Ok(await service.GetAsync(eventId, rulesOnly: source == "rules", ct));
+            })
+            .RequireAuthorization(ReadBudgetPolicy)
+            .WithName("GetBudgetCheck")
+            .WithSummary("The budget compliance check: every rule's current backend result, a template explanation per rule, closed candidate fixes with their recomputed effect, and the approval outlook. source=rules is always the rule-based check; otherwise the latest validated AI advice when it still matches the budget, else the rule-based check with the AI state. The backend's rule results are the only authority; nothing is changed.")
+            .Produces<BudgetCheckResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        budget.MapPost("/runs", async (Guid eventId, BudgetAdviceService service, CancellationToken ct) =>
+            {
+                var result = await service.QueueRunAsync(eventId, ct);
+                return TypedResults.Accepted($"/api/v1/ai/runs/{result.RunId}", result);
+            })
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("QueueBudgetRun")
+            .WithSummary("Asks the budget agent to explain the rules and rank the backend's candidate fixes (own events in Draft or ChangesRequested, planning.submit_own). 409 no-candidates when every rule passes, 409 while another budget run is active, 429 ai-event-cap when the event's daily AI run cap is reached, 501 ai-not-enabled when the AI service is not configured. The agent never changes the budget.")
+            .Produces<BudgetRunResult>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status501NotImplemented);
+
+        budget.MapPost("/fixes", async (Guid eventId, BudgetFixApplyRequest request, BudgetAdviceService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ApplyFixAsync(eventId, request, ct)))
+            .RequireAuthorization(Permissions.Budgets.ManageOwn)
+            .RequireIdempotencyKey<BudgetFixApplyRequest>()
+            .WithName("ApplyBudgetFix")
+            .WithSummary("Applies one candidate fix through the budget service (the event's own organizer, budgets.manage_own; Idempotency-Key required). The fix must still be a candidate of the current budget and, when given, the fingerprint of the check the organizer saw must still match, else 409 stale-fix. The change is one audited budget change: all or nothing.")
+            .Produces<BudgetFixApplyResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
     private static ResourceNeedEntry ParseNeed(string text)
     {
         var at = text.LastIndexOf(':');
@@ -124,6 +173,7 @@ internal static class AiEndpoints
     {
         MapVenueShortlist(app);
         MapResourceProposal(app);
+        MapBudgetCheck(app);
         var planning = app.MapV1("/events/{eventId:guid}/planning-requests").WithTags("AI planning");
 
         planning.MapPost("/", async (Guid eventId, PlanningRequestInput input, PlanningRequestService service, CancellationToken ct) =>

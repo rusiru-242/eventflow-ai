@@ -705,7 +705,7 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_ai_workflows_finished", "finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)");
 
-                            t.HasCheckConstraint("ck_ai_workflows_kind", "kind IN ('planning', 'venue_search', 'resource_search')");
+                            t.HasCheckConstraint("ck_ai_workflows_kind", "kind IN ('planning', 'venue_search', 'resource_search', 'budget_check')");
 
                             t.HasCheckConstraint("ck_ai_workflows_progress_percent", "progress_percent BETWEEN 0 AND 100");
 

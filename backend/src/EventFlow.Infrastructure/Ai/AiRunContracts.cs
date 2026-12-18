@@ -26,7 +26,7 @@ public sealed record ProposalSubmissionInput(
     Guid RunId, Guid DispatchId, string SchemaVersion, RequirementsSummary Requirements, IReadOnlyList<VenueOption> VenueOptions,
     IReadOnlyList<ResourcePlanLine> ResourcePlan, ProposalCostEstimate CostEstimate, IReadOnlyList<ProposalRisk> Risks,
     IReadOnlyList<RequiredApproval> RequiredApprovals, IReadOnlyList<ComplianceFlag> ComplianceFlags, PlanningSection? Plan = null,
-    VenueShortlistInput? VenueShortlist = null, ResourceProposalInput? ResourceProposal = null);
+    VenueShortlistInput? VenueShortlist = null, ResourceProposalInput? ResourceProposal = null, BudgetAdviceInput? BudgetAdvice = null);
 
 /// <summary><c>status</c> is <c>Validated</c>, or <c>Invalid</c> when a blocking rule failed (the proposal is kept, never applied).</summary>
 public sealed record ProposalSubmissionResponse(Guid ProposalId, int Version, Guid RunId, AiWorkflowStatus RunStatus,
@@ -61,4 +61,5 @@ public sealed record AiBudgetRuleContext(string Code, string Name, string RuleTy
 /// from but not extend.
 /// </remarks>
 public sealed record AiRunRequest(
-    Guid RunId, Guid DispatchId, Guid EventId, string CorrelationId, AiVenueRunInput? Venue = null, AiResourceRunInput? Resource = null);
+    Guid RunId, Guid DispatchId, Guid EventId, string CorrelationId, AiVenueRunInput? Venue = null, AiResourceRunInput? Resource = null,
+    AiBudgetRunInput? Budget = null);
