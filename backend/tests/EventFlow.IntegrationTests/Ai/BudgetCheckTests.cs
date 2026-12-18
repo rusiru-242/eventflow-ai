@@ -1,4 +1,12 @@
 using System.Net;
+using System.Security.Claims;
+using EventFlow.Domain.Budgeting;
+using EventFlow.Infrastructure.Auth;
+using EventFlow.Infrastructure.Budgeting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using System.Text.Json.Nodes;
 using EventFlow.IntegrationTests.Approvals;
 using EventFlow.IntegrationTests.Auth;
@@ -46,6 +54,29 @@ public class BudgetCheckTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 
     private Task<HttpResponseMessage> ApplyAsync(Scene s, string fixId, string? fingerprint = null, HttpClient? client = null, string? token = null) =>
         new EventKit(fixture).PostIdempotentAsync(Url(s.EventId, "fixes"), new { fixId, fingerprint }, token ?? s.Organizer, Guid.NewGuid().ToString());
+
+    /// <summary>Fault injection: when the provenance row cannot be written, the budget change is rolled back with it.</summary>
+    [Fact]
+    public async Task A_failure_while_writing_the_provenance_row_rolls_the_budget_change_back()
+    {
+        var s = await SceneAsync();
+        var options = fixture.Factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+        var validated = await new JsonWebTokenHandler().ValidateTokenAsync(s.Organizer, AccessTokenService.ValidationParameters(options));
+        validated.IsValid.Should().BeTrue();
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext =
+            new DefaultHttpContext { User = new ClaimsPrincipal(validated.ClaimsIdentity) };
+        var budgets = scope.ServiceProvider.GetRequiredService<BudgetService>();
+
+        var act = () => budgets.AddItemAsync(s.EventId, new BudgetItemCommand(BudgetCategory.Other, "Contingency", 1, 100m), CancellationToken.None,
+            () => throw new InvalidOperationException("injected fault"));
+        await act.Should().ThrowAsync<InvalidOperationException>();
+
+        (await kit.BudgetAsync(s.EventId, s.Organizer))["planned"]!.GetValue<string>().Should().Be("15000.00");
+        (await fixture.Database.ScalarAsync<long>(
+            $"SELECT count(*) FROM budget_items i JOIN event_budgets b ON b.id = i.budget_id WHERE b.event_id = '{s.EventId}'")).Should().Be(2);
+    }
 
     // ---- the deterministic check -----------------------------------------------------------------------------------
 

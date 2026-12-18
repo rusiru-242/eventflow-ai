@@ -267,16 +267,23 @@ public sealed class BudgetAdviceService(
         var recommendedBy = (await GetAsync(eventId, false, ct)).Fixes.FirstOrDefault(f => f.Fix.Id == fix.Id)?.RecommendedBy ?? "rules";
         var quantity = decimal.Parse(fix.NewQuantity, NumberStyles.Number, CultureInfo.InvariantCulture);
         var unit = decimal.Parse(fix.UnitCost, NumberStyles.Number, CultureInfo.InvariantCulture);
+        void WriteProvenance() => audit.Add(AiAuditActions.BudgetFixApplied, AiAuditActions.RunEntity, eventId.ToString(), access.UserId, new
+        {
+            eventId, fixId = fix.Id, fix.Kind, itemId = fix.ItemId, recommendedBy, totalBefore = fix.Effect.TotalBefore, totalAfter = fix.Effect.TotalAfter,
+            failingBefore = fix.Effect.FailingBefore, failingAfter = fix.Effect.FailingAfter,
+        });
+
         try
         {
+            // The provenance row is added inside the budget change's own transaction: both commit or neither does.
             if (fix.ItemId is { } itemId)
             {
                 var version = await db.BudgetItems.AsNoTracking().Where(i => i.Id == itemId).Select(i => i.RowVersion).FirstAsync(ct);
-                await budgets.UpdateItemAsync(eventId, itemId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), version, ct);
+                await budgets.UpdateItemAsync(eventId, itemId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), version, ct, WriteProvenance);
             }
             else
             {
-                await budgets.AddItemAsync(eventId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), ct);
+                await budgets.AddItemAsync(eventId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), ct, WriteProvenance);
             }
         }
         catch (ProblemException ex) when (ex.Status == 412)
@@ -284,12 +291,6 @@ public sealed class BudgetAdviceService(
             throw Stale();
         }
 
-        audit.Add(AiAuditActions.BudgetFixApplied, AiAuditActions.RunEntity, eventId.ToString(), access.UserId, new
-        {
-            eventId, fixId = fix.Id, fix.Kind, itemId = fix.ItemId, recommendedBy, totalBefore = fix.Effect.TotalBefore, totalAfter = fix.Effect.TotalAfter,
-            failingBefore = fix.Effect.FailingBefore, failingAfter = fix.Effect.FailingAfter,
-        });
-        await db.SaveChangesAsync(ct);
         return new BudgetFixApplyResponse(eventId, fix.Id, fix.Kind, fix.ItemId, "applied", await GetAsync(eventId, false, ct));
     }
 
