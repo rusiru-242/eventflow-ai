@@ -581,6 +581,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/venue-shortlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The venue shortlist for the event's window. source=rules is always the rule-based list; otherwise the latest validated AI shortlist (availability checked now), else the rule-based list with the AI state. Nothing is reserved. */
+        get: operations["GetVenueShortlist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/venue-shortlist/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the venue agent to improve the shortlist (own events, planning.submit_own). 409 no-candidates when the rule-based search finds none, 409 while another run is active, 501 ai-not-enabled when the AI service is not configured. The agent only ranks the backend's candidates; holding a venue stays a separate, human action. */
+        post: operations["QueueVenueShortlistRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies": {
         parameters: {
             query?: never;
@@ -2385,6 +2419,7 @@ export interface components {
             isSample: boolean;
             /** Format: int64 */
             durationMs?: number | null;
+            kind: string;
         };
         AiRunSummaryPagedResponse: {
             items: components["schemas"]["AiRunSummary"][];
@@ -3790,6 +3825,7 @@ export interface components {
             requiredApprovals: components["schemas"]["RequiredApproval"][];
             complianceFlags: components["schemas"]["ComplianceFlag"][];
             plan?: components["schemas"]["PlanningSection"];
+            venueShortlist?: components["schemas"]["VenueShortlistInput"];
         };
         ProposalSubmissionResponse: {
             /** Format: uuid */
@@ -3823,6 +3859,7 @@ export interface components {
             createdAt: string;
             plan?: components["schemas"]["PlanningSection"];
             validation?: components["schemas"]["ProposalValidationResult"][] | null;
+            venueShortlist?: components["schemas"]["VenueShortlistSection"];
         };
         ProposalValidationResponse: {
             /** Format: uuid */
@@ -4369,6 +4406,14 @@ export interface components {
         };
         /** @enum {string} */
         ValidationSeverity: "Info" | "Warning" | "Blocking";
+        VenueAiState: {
+            state: string;
+            /** Format: uuid */
+            runId?: string | null;
+            /** Format: uuid */
+            proposalId?: string | null;
+            message?: string | null;
+        };
         VenueBlockInput: {
             /** Format: date-time */
             from: string;
@@ -4388,6 +4433,20 @@ export interface components {
             reason: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        VenueExclusions: {
+            /** Format: int32 */
+            considered: number;
+            /** Format: int32 */
+            booked: number;
+            /** Format: int32 */
+            otherCurrency: number;
+            /** Format: int32 */
+            tooSmall: number;
+            /** Format: int32 */
+            tooLarge: number;
+            /** Format: int32 */
+            overBudget: number;
         };
         VenueFeatureInput: {
             code: string;
@@ -4412,6 +4471,16 @@ export interface components {
             name: string;
             /** Format: int32 */
             venueCount: number;
+        };
+        VenueFit: {
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            price: number;
+            /** Format: int32 */
+            features: number;
+            /** Format: int32 */
+            total: number;
         };
         VenueInput: {
             name: string;
@@ -4475,6 +4544,15 @@ export interface components {
             updatedAt: string;
             version: string;
         };
+        VenueScoreInput: {
+            /** Format: uuid */
+            venueId: string;
+            /** Format: double */
+            softFit: number;
+            reason: string;
+            caveats?: string[] | null;
+            estimatedCost?: string | null;
+        };
         VenueSearchResult: {
             venue: components["schemas"]["VenueSummary"];
             price: components["schemas"]["PriceEstimate"];
@@ -4489,6 +4567,85 @@ export interface components {
             totalCount: number;
             /** Format: int32 */
             totalPages: number;
+        };
+        VenueShortlistEntry: {
+            /** Format: uuid */
+            venueId: string;
+            /** Format: int32 */
+            rank: number;
+            name: string;
+            city: string;
+            /** Format: int32 */
+            capacity: number;
+            featureCodes: string[];
+            price: components["schemas"]["PriceEstimate"];
+            fit: components["schemas"]["VenueFit"];
+            matchedFeatures: string[];
+            missingFeatures: string[];
+            /** Format: double */
+            score: number;
+            /** Format: double */
+            modelSoftFit?: number | null;
+            reason?: string | null;
+            caveats: string[];
+            availability: string;
+        };
+        VenueShortlistFilters: {
+            /** Format: int32 */
+            attendees?: number | null;
+            /** Format: int32 */
+            budgetSharePercent?: number | null;
+            requiredFeatures?: string[] | null;
+            /** Format: int32 */
+            setupMinutes: number;
+            /** Format: int32 */
+            teardownMinutes: number;
+        };
+        VenueShortlistInput: {
+            scores: components["schemas"]["VenueScoreInput"][];
+            note?: string | null;
+        };
+        VenueShortlistResponse: {
+            /** Format: uuid */
+            eventId: string;
+            provenance: string;
+            window: components["schemas"]["TimeWindowDto"];
+            currency: string;
+            /** Format: int32 */
+            attendees: number;
+            budgetCeiling?: string | null;
+            entries: components["schemas"]["VenueShortlistEntry"][];
+            exclusions: components["schemas"]["VenueExclusions"];
+            note?: string | null;
+            ai: components["schemas"]["VenueAiState"];
+            filters: components["schemas"]["VenueShortlistFilters"];
+            stale: boolean;
+            /** Format: date-time */
+            computedAt: string;
+        };
+        VenueShortlistRunInput: {
+            /** Format: int32 */
+            attendees?: number | null;
+            /** Format: int32 */
+            budgetSharePercent?: number | null;
+            requiredFeatures?: string[] | null;
+            /** Format: int32 */
+            setupMinutes: number;
+            /** Format: int32 */
+            teardownMinutes: number;
+        };
+        VenueShortlistRunResult: {
+            /** Format: uuid */
+            runId: string;
+            /** Format: int32 */
+            candidates: number;
+        };
+        VenueShortlistSection: {
+            provenance: string;
+            window: components["schemas"]["TimeWindowDto"];
+            entries: components["schemas"]["VenueShortlistEntry"][];
+            note?: string | null;
+            filters: components["schemas"]["VenueShortlistFilters"];
         };
         VenueSummary: {
             /** Format: uuid */
@@ -5503,6 +5660,7 @@ export interface operations {
             query?: {
                 status?: string;
                 eventId?: string;
+                kind?: string;
                 page?: number;
                 pageSize?: number;
                 sort?: string;
@@ -5829,6 +5987,115 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetVenueShortlist: {
+        parameters: {
+            query?: {
+                attendees?: number;
+                budgetSharePercent?: number;
+                feature?: string[];
+                setupMinutes?: number;
+                teardownMinutes?: number;
+                source?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueShortlistResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    QueueVenueShortlistRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueShortlistRunInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueShortlistRunResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1375,6 +1375,13 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -1844,6 +1851,189 @@
           },
           "422": {
             "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/venue-shortlist": {
+      "get": {
+        "tags": [
+          "AI venue shortlist"
+        ],
+        "summary": "The venue shortlist for the event's window. source=rules is always the rule-based list; otherwise the latest validated AI shortlist (availability checked now), else the rule-based list with the AI state. Nothing is reserved.",
+        "operationId": "GetVenueShortlist",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attendees",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "budgetSharePercent",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "feature",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "setupMinutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "teardownMinutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueShortlistResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/venue-shortlist/runs": {
+      "post": {
+        "tags": [
+          "AI venue shortlist"
+        ],
+        "summary": "Asks the venue agent to improve the shortlist (own events, planning.submit_own). 409 no-candidates when the rule-based search finds none, 409 while another run is active, 501 ai-not-enabled when the AI service is not configured. The agent only ranks the backend's candidates; holding a venue stays a separate, human action.",
+        "operationId": "QueueVenueShortlistRun",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueShortlistRunInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueShortlistRunResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9574,6 +9764,7 @@
           "eventTitle",
           "id",
           "isSample",
+          "kind",
           "progressPercent",
           "status",
           "tokensUsed"
@@ -9648,6 +9839,9 @@
             "type": "integer",
             "format": "int64",
             "nullable": true
+          },
+          "kind": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -14453,6 +14647,9 @@
           },
           "plan": {
             "$ref": "#/components/schemas/PlanningSection"
+          },
+          "venueShortlist": {
+            "$ref": "#/components/schemas/VenueShortlistInput"
           }
         },
         "additionalProperties": false
@@ -14578,6 +14775,9 @@
               "$ref": "#/components/schemas/ProposalValidationResult"
             },
             "nullable": true
+          },
+          "venueShortlist": {
+            "$ref": "#/components/schemas/VenueShortlistSection"
           }
         },
         "additionalProperties": false
@@ -16436,6 +16636,32 @@
         ],
         "type": "string"
       },
+      "VenueAiState": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "VenueBlockInput": {
         "required": [
           "from",
@@ -16491,6 +16717,44 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueExclusions": {
+        "required": [
+          "booked",
+          "considered",
+          "otherCurrency",
+          "overBudget",
+          "tooLarge",
+          "tooSmall"
+        ],
+        "type": "object",
+        "properties": {
+          "considered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "booked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otherCurrency": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tooSmall": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tooLarge": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overBudget": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -16573,6 +16837,34 @@
             "type": "string"
           },
           "venueCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueFit": {
+        "required": [
+          "capacity",
+          "features",
+          "price",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "features": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
             "type": "integer",
             "format": "int32"
           }
@@ -16810,6 +17102,39 @@
         },
         "additionalProperties": false
       },
+      "VenueScoreInput": {
+        "required": [
+          "reason",
+          "softFit",
+          "venueId"
+        ],
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "softFit": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "estimatedCost": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "VenueSearchResult": {
         "required": [
           "price",
@@ -16857,6 +17182,295 @@
           "totalPages": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistEntry": {
+        "required": [
+          "availability",
+          "capacity",
+          "caveats",
+          "city",
+          "featureCodes",
+          "fit",
+          "matchedFeatures",
+          "missingFeatures",
+          "name",
+          "price",
+          "rank",
+          "score",
+          "venueId"
+        ],
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "featureCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceEstimate"
+          },
+          "fit": {
+            "$ref": "#/components/schemas/VenueFit"
+          },
+          "matchedFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "modelSoftFit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "availability": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistFilters": {
+        "required": [
+          "setupMinutes",
+          "teardownMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "attendees": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "budgetSharePercent": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "requiredFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "setupMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teardownMinutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistInput": {
+        "required": [
+          "scores"
+        ],
+        "type": "object",
+        "properties": {
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueScoreInput"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistResponse": {
+        "required": [
+          "ai",
+          "attendees",
+          "computedAt",
+          "currency",
+          "entries",
+          "eventId",
+          "exclusions",
+          "filters",
+          "provenance",
+          "stale",
+          "window"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provenance": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TimeWindowDto"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "attendees": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "budgetCeiling": {
+            "type": "string",
+            "nullable": true
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueShortlistEntry"
+            }
+          },
+          "exclusions": {
+            "$ref": "#/components/schemas/VenueExclusions"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "ai": {
+            "$ref": "#/components/schemas/VenueAiState"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/VenueShortlistFilters"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistRunInput": {
+        "required": [
+          "setupMinutes",
+          "teardownMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "attendees": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "budgetSharePercent": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "requiredFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "setupMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teardownMinutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistRunResult": {
+        "required": [
+          "candidates",
+          "runId"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidates": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VenueShortlistSection": {
+        "required": [
+          "entries",
+          "filters",
+          "provenance",
+          "window"
+        ],
+        "type": "object",
+        "properties": {
+          "provenance": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TimeWindowDto"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueShortlistEntry"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "filters": {
+            "$ref": "#/components/schemas/VenueShortlistFilters"
           }
         },
         "additionalProperties": false
@@ -17093,6 +17707,9 @@
     },
     {
       "name": "AI service"
+    },
+    {
+      "name": "AI venue shortlist"
     },
     {
       "name": "Approval policies"

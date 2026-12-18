@@ -16,6 +16,7 @@ public static class AiAuditActions
     public const string RunRetried = "ai.run_retried";
     public const string RunFailed = "ai.run_failed";
     public const string ProposalSubmitted = "ai.proposal_submitted";
+    public const string VenueRunQueued = "ai.venue_run_queued";
     public const string ProposalAccepted = "ai.proposal_accepted";
     public const string ProposalRejected = "ai.proposal_rejected";
     public const string ProposalEntity = "AiProposal";
@@ -32,12 +33,15 @@ public sealed class AiRunQueue(
     /// The caller holds the event row lock. An event has at most one active run, so an older Queued or Running one is
     /// cancelled: the newer request replaces it.
     /// </summary>
-    public async Task<AiWorkflow> QueueAsync(Guid eventId, Guid eventRequestId, Guid userId, CancellationToken ct)
+    public async Task<AiWorkflow> QueueAsync(
+        Guid eventId, Guid eventRequestId, Guid userId, CancellationToken ct, bool cancelActive = true)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var active = await db.AiWorkflows.FromSql(
-                $"SELECT w.*, w.xmin FROM ai_workflows w WHERE w.event_id = {eventId} AND w.status IN ('Queued', 'Running') FOR UPDATE")
-            .ToListAsync(ct);
+        var active = cancelActive
+            ? await db.AiWorkflows.FromSql(
+                    $"SELECT w.*, w.xmin FROM ai_workflows w WHERE w.event_id = {eventId} AND w.status IN ('Queued', 'Running') FOR UPDATE")
+                .ToListAsync(ct)
+            : [];
         foreach (var old in active)
         {
             old.Cancel(now);

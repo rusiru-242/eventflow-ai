@@ -111,7 +111,8 @@ public sealed partial class AiRunDispatcherJob(
         string? error = null;
         try
         {
-            await client.StartRunAsync(new AiRunRequest(run.Id, messageId, run.EventId, run.CorrelationId ?? run.Id.ToString("N")), ct);
+            var venue = (await VenueRuns.SnapshotAsync(db, run.Id, ct))?.Input;
+            await client.StartRunAsync(new AiRunRequest(run.Id, messageId, run.EventId, run.CorrelationId ?? run.Id.ToString("N"), venue), ct);
             consecutiveFailures = 0;
         }
         catch (AiServiceException ex)

@@ -167,6 +167,8 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
 
         // Phase 10: AI API contract v1 (planning requests are real; the rest answer 501 until the AI service is enabled).
         ("POST", "events/{eventId:guid}/planning-requests/", [Permissions.Planning.SubmitOwn]),
+        ("GET", "events/{eventId:guid}/venue-shortlist/", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
+        ("POST", "events/{eventId:guid}/venue-shortlist/runs", [Permissions.Planning.SubmitOwn]),
         ("GET", "events/{eventId:guid}/planning-requests/", [Permissions.Events.ReadOwn, Permissions.Events.ReadAny]),
         ("GET", "ai/workflows/{id:guid}", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),
         ("GET", "ai/workflows/{id:guid}/steps", [Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny]),

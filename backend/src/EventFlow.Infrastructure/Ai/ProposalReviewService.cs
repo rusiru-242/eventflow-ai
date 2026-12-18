@@ -48,7 +48,8 @@ public sealed class ProposalReviewService(
 
     public async Task<ProposalReviewResult> AcceptAsync(Guid id, CancellationToken ct)
     {
-        var (eventId, _) = await OwnProposalAsync(id, ct);
+        var (eventId, owned) = await OwnProposalAsync(id, ct);
+        await RefuseVenueShortlistAsync(owned, ct);
         return await db.InTransactionAsync(async c =>
         {
             db.ChangeTracker.Clear();
@@ -112,7 +113,8 @@ public sealed class ProposalReviewService(
             throw ProblemException.Validation("reason", "A reason of 1 to 500 characters is required.");
         }
 
-        var (eventId, _) = await OwnProposalAsync(id, ct);
+        var (eventId, owned) = await OwnProposalAsync(id, ct);
+        await RefuseVenueShortlistAsync(owned, ct);
         return await db.InTransactionAsync(async c =>
         {
             db.ChangeTracker.Clear();
@@ -190,6 +192,16 @@ public sealed class ProposalReviewService(
         var added = number;
         var addedTotal = outline.Lines.Sum(l => Money.TryParse(l.Amount, out var a) ? a : 0m);
         return new BudgetBefore(existing.Count, Money.Format(planned), added, planned + addedTotal);
+    }
+
+    /// <summary>A venue shortlist is never accepted or rejected as a plan: the organizer places a hold from it, or dismisses it.</summary>
+    private async Task RefuseVenueShortlistAsync(AiProposal row, CancellationToken ct)
+    {
+        if ((await VenueRuns.VenueRunIdsAsync(db, [row.WorkflowId], ct)).Count > 0)
+        {
+            throw ProblemException.Conflict(ProblemTypes.InvalidState,
+                "A venue shortlist is not accepted as a plan. Place a hold on one of its venues, or dismiss it.");
+        }
     }
 
     /// <summary>The proposal's event, if it is the caller's own and they may change it. Anything else looks missing.</summary>

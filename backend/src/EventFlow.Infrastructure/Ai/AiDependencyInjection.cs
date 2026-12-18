@@ -23,6 +23,8 @@ public static class AiDependencyInjection
         services.AddHttpClient<AiServiceClient>((sp, client) =>
             client.Timeout = sp.GetRequiredService<IOptions<AiServiceOptions>>().Value.RequestTimeout);
         services.AddScoped<AiRunQueue>();
+        services.AddScoped<VenueCandidateService>();
+        services.AddScoped<VenueShortlistService>();
         services.AddScoped<AiRunService>();
         services.AddScoped<AiCallbackService>();
         services.AddScoped<ProposalReviewService>();

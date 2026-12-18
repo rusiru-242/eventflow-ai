@@ -38,6 +38,18 @@ public sealed class AiServiceOptions
     /// <summary>How far a planning proposal's budget outline may be above the request's budget limit (percent).</summary>
     public decimal BudgetTolerancePercent { get; set; } = 10m;
 
+    /// <summary>The most venues a shortlist (and so a venue run) holds.</summary>
+    public int MaxVenueCandidates { get; set; } = 10;
+
+    /// <summary>
+    /// A venue more than this many times the crowd (and at least 100 seats larger) is left out as oversized.
+    /// There is no tolerance below: a venue smaller than the crowd cannot be held (ReservationService refuses it).
+    /// </summary>
+    public decimal MaxCapacityFactor { get; set; } = 10m;
+
+    /// <summary>With a budget but no explicit share, a venue may cost up to this percent of it.</summary>
+    public int DefaultBudgetSharePercent { get; set; } = 50;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl) && !string.IsNullOrWhiteSpace(SharedSecret);
 
     public TimeSpan Backoff(int failures)
@@ -71,6 +83,11 @@ public sealed class AiServiceOptions
             (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
         {
             return "AiService:BaseUrl must be an absolute http or https URL.";
+        }
+
+        if (MaxVenueCandidates is < 1 or > 50 || MaxCapacityFactor < 1 || DefaultBudgetSharePercent is < 1 or > 100)
+        {
+            return "AiService venue settings are out of range (MaxVenueCandidates 1-50, MaxCapacityFactor >= 1, DefaultBudgetSharePercent 1-100).";
         }
 
         if (BudgetTolerancePercent is < 0 or > 100)

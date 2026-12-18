@@ -8,7 +8,7 @@ namespace EventFlow.Infrastructure.Ai;
 public sealed record AiRunSummary(
     Guid Id, Guid EventId, string EventTitle, AiWorkflowStatus Status, string? ProgressStep, int ProgressPercent, int AttemptCount,
     string? Error, string? Model, string? CorrelationId, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt, Guid? ProposalId,
-    int TokensUsed = 0, bool IsSample = false, long? DurationMs = null);
+    int TokensUsed = 0, bool IsSample = false, long? DurationMs = null, string Kind = AiRunKinds.Planning);
 
 /// <summary>A run with its steps and proposals. <c>canCancel</c> and <c>canRetry</c> are about this caller.</summary>
 public sealed record AiRunDetail(
@@ -25,7 +25,8 @@ public sealed record AiProgressResponse(Guid RunId, AiWorkflowStatus Status);
 public sealed record ProposalSubmissionInput(
     Guid RunId, Guid DispatchId, string SchemaVersion, RequirementsSummary Requirements, IReadOnlyList<VenueOption> VenueOptions,
     IReadOnlyList<ResourcePlanLine> ResourcePlan, ProposalCostEstimate CostEstimate, IReadOnlyList<ProposalRisk> Risks,
-    IReadOnlyList<RequiredApproval> RequiredApprovals, IReadOnlyList<ComplianceFlag> ComplianceFlags, PlanningSection? Plan = null);
+    IReadOnlyList<RequiredApproval> RequiredApprovals, IReadOnlyList<ComplianceFlag> ComplianceFlags, PlanningSection? Plan = null,
+    VenueShortlistInput? VenueShortlist = null);
 
 /// <summary><c>status</c> is <c>Validated</c>, or <c>Invalid</c> when a blocking rule failed (the proposal is kept, never applied).</summary>
 public sealed record ProposalSubmissionResponse(Guid ProposalId, int Version, Guid RunId, AiWorkflowStatus RunStatus,
@@ -54,4 +55,7 @@ public sealed record AiEquipmentContext(
 public sealed record AiBudgetRuleContext(string Code, string Name, string RuleType, string Severity, JsonElement Parameters);
 
 /// <summary>The body sent to the AI service's POST /v1/runs.</summary>
-public sealed record AiRunRequest(Guid RunId, Guid DispatchId, Guid EventId, string CorrelationId);
+/// <remarks>
+/// <c>venue</c> is present for a venue run only: the backend's candidate list, which the service can score but not extend.
+/// </remarks>
+public sealed record AiRunRequest(Guid RunId, Guid DispatchId, Guid EventId, string CorrelationId, AiVenueRunInput? Venue = null);
