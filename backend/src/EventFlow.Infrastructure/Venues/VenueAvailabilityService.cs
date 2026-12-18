@@ -25,20 +25,7 @@ public sealed class VenueAvailabilityService(EventFlowDbContext db, VenueAccess 
             throw ProblemException.Validation("to", error);
         }
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        var query = db.Venues.FromSql(
-                $"""
-                 SELECT v.*, v.xmin FROM venues v
-                  WHERE v.deleted_at IS NULL AND v.is_active
-                    AND NOT EXISTS (
-                        SELECT 1 FROM venue_reservations r
-                         WHERE r.venue_id = v.id AND r.during && tstzrange({filter.From}, {filter.To}, '[)')
-                           AND (r.status = 'Confirmed' OR (r.status = 'Held' AND r.hold_expires_at > {now})))
-                    AND NOT EXISTS (
-                        SELECT 1 FROM venue_blocks b
-                         WHERE b.venue_id = v.id AND b.during && tstzrange({filter.From}, {filter.To}, '[)'))
-                 """)
-            .AsNoTracking();
+        var query = FreeVenues(filter.From, filter.To);
 
         if (filter.MinCapacity is { } min)
         {
@@ -67,6 +54,28 @@ public sealed class VenueAvailabilityService(EventFlowDbContext db, VenueAccess 
         var codes = await venues.FeatureCodesAsync(rows.Select(v => v.Id).ToList(), ct);
         var items = rows.Select(v => new VenueSearchResult(VenueService.ToSummary(v, codes), Estimate(v, filter.From, filter.To))).ToList();
         return PagedResponse<VenueSearchResult>.Create(items, page, total);
+    }
+
+    /// <summary>
+    /// Active venues with no block and no active reservation overlapping <c>[from, to)</c>. The one definition of "free":
+    /// the venue search, the AI venue shortlist and its availability re-checks all use it.
+    /// </summary>
+    internal IQueryable<Venue> FreeVenues(DateTime from, DateTime to)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return db.Venues.FromSql(
+                $"""
+                 SELECT v.*, v.xmin FROM venues v
+                  WHERE v.deleted_at IS NULL AND v.is_active
+                    AND NOT EXISTS (
+                        SELECT 1 FROM venue_reservations r
+                         WHERE r.venue_id = v.id AND r.during && tstzrange({from}, {to}, '[)')
+                           AND (r.status = 'Confirmed' OR (r.status = 'Held' AND r.hold_expires_at > {now})))
+                    AND NOT EXISTS (
+                        SELECT 1 FROM venue_blocks b
+                         WHERE b.venue_id = v.id AND b.during && tstzrange({from}, {to}, '[)'))
+                 """)
+            .AsNoTracking();
     }
 
     /// <summary>

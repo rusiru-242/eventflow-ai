@@ -464,6 +464,14 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
   again by the backend rule by rule and stored with the results. Only an organizer's explicit Accept applies anything,
   and only the budget outline, to a Draft event, audited with before and after. Reject needs a reason. The AI service
   identity cannot accept or reject.
+- **Venue agent (Phase 15, [ADR 0007](adr/0007-venue-agent-and-shortlist.md)).** Venue descriptions are written by
+  venue managers: untrusted text, scrubbed, truncated and delimited as data like event text. The model gets venue facts
+  only (name, city, capacity, features, description), never a manager's name, e-mail, phone or any user id, and never
+  prices or the deterministic score. It may only return scores for ids in the run's candidate set; the backend rejects
+  unknown, duplicate, inactive or no-longer-free ids, model-supplied costs, links and markup, recomputes the ranking
+  with a capped model weight (20 of 100 points) and rebuilds every fact from the live venue. Nothing is reserved by
+  the agent or by viewing a shortlist; "Place hold" is the organizer's confirmed call to the existing reservation
+  endpoint, which the service identity cannot reach (401).
 - **Keys.** `GOOGLE_API_KEY` lives in the API's user-secrets (`scripts/dev/set-gemini-key.ps1`) and reaches the
   service process only through `run-ai-service.ps1`. It is not in the repo, logs, stored errors, API responses or
   prompts, and CI never has it. Tests provoke provider errors and check that it does not leak.

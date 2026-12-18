@@ -37,7 +37,7 @@ async function createEvent(page: Page, title: string) {
 }
 
 async function openTab(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Event sections' }).getByRole('link', { name }).click()
+  await page.getByRole('navigation', { name: 'Event sections' }).getByRole('link', { name, exact: true }).click()
 }
 
 async function confirm(page: Page, name: string) {
@@ -142,6 +142,32 @@ test('an AI planning request is saved, and there is no proposal without an AI se
   expect(api.unexpected).toEqual([])
 })
 
+test('finding a venue shows the rule-based shortlist, explains the missing AI and holds only after a confirmation', async ({
+  page,
+}) => {
+  const problems = watchProblems(page)
+  const api = await signInAsOrganizer(page)
+  await createEvent(page, 'Venue Hunt')
+
+  await openTab(page, 'Find venue')
+  await expect(page.getByText('Rule-based', { exact: true })).toBeVisible()
+  await expect(page.getByText('1. Harbour Hall')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Improve with AI' }).click()
+  await expect(page.getByText(/AI service is not connected/).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(page.getByText('No venue matches').or(page.getByText('Every venue was dismissed'))).toBeVisible()
+  await page.getByRole('button', { name: /Show 1 dismissed/ }).click()
+
+  await page.getByRole('button', { name: 'Place hold' }).click()
+  await expect(page.getByRole('alertdialog').getByText(/72 hours/)).toBeVisible()
+  await confirm(page, 'Place hold')
+  await expect(page.getByText('Harbour Hall is held for this event.')).toBeVisible()
+  expect(problems).toEqual([])
+  expect(api.unexpected).toEqual([])
+})
+
 test('a stale save says the event was changed elsewhere', async ({ page }) => {
   await signInAsOrganizer(page)
   await createEvent(page, 'Stale Draft')
@@ -178,6 +204,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['Budget', 'Create a budget'],
       ['Approvals', 'Approval requests'],
       ['Attendees', 'Attendees'],
+      ['Find venue', 'Find a venue'],
       ['AI planning', 'Planning request'],
     ]
     for (const [tab, heading] of pages) {

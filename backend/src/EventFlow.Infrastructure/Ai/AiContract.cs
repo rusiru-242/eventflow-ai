@@ -117,7 +117,7 @@ public sealed record ProposalV1(
     RequirementsSummary Requirements, IReadOnlyList<VenueOption> VenueOptions, IReadOnlyList<ResourcePlanLine> ResourcePlan,
     ProposalCostEstimate CostEstimate, IReadOnlyList<ProposalRisk> Risks, IReadOnlyList<RequiredApproval> RequiredApprovals,
     IReadOnlyList<ComplianceFlag> ComplianceFlags, DateTime CreatedAt, PlanningSection? Plan = null,
-    IReadOnlyList<ProposalValidationResult>? Validation = null)
+    IReadOnlyList<ProposalValidationResult>? Validation = null, VenueShortlistSection? VenueShortlist = null)
 {
     public const string CurrentSchemaVersion = "1.0";
 }

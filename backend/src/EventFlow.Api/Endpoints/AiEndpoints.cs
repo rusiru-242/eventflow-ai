@@ -17,12 +17,50 @@ internal static class AiEndpoints
     private const string NotEnabledTitle = "Proposal review and execution are not enabled yet. They arrive in Phase 17; use the manual path meanwhile.";
 
     private static readonly string ReadEvent = PermissionPolicies.AnyOf(Permissions.Events.ReadOwn, Permissions.Events.ReadAny);
+    private static void MapVenueShortlist(IEndpointRouteBuilder app)
+    {
+        var shortlist = app.MapV1("/events/{eventId:guid}/venue-shortlist").WithTags("AI venue shortlist");
+
+        shortlist.MapGet("/", async (Guid eventId, int? attendees, int? budgetSharePercent, string[]? feature, int? setupMinutes,
+                int? teardownMinutes, string? source, VenueShortlistService service, CancellationToken ct) =>
+            {
+                if (source is not (null or "rules" or "latest"))
+                {
+                    throw ProblemException.Validation("source", "The source must be rules or latest.");
+                }
+
+                var filters = new VenueShortlistFilters(attendees, budgetSharePercent, feature ?? [], setupMinutes ?? 0, teardownMinutes ?? 0);
+                return TypedResults.Ok(await service.GetAsync(eventId, filters, rulesOnly: source == "rules", ct));
+            })
+            .RequireAuthorization(ReadEvent)
+            .WithName("GetVenueShortlist")
+            .WithSummary("The venue shortlist for the event's window. source=rules is always the rule-based list; otherwise the latest validated AI shortlist (availability checked now), else the rule-based list with the AI state. Nothing is reserved.")
+            .Produces<VenueShortlistResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        shortlist.MapPost("/runs", async (Guid eventId, VenueShortlistRunInput input, VenueShortlistService service, CancellationToken ct) =>
+            {
+                var result = await service.QueueRunAsync(eventId, input ?? new VenueShortlistRunInput(), ct);
+                return TypedResults.Accepted($"/api/v1/ai/runs/{result.RunId}", result);
+            })
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("QueueVenueShortlistRun")
+            .WithSummary("Asks the venue agent to improve the shortlist (own events, planning.submit_own). 409 no-candidates when the rule-based search finds none, 409 while another run is active, 501 ai-not-enabled when the AI service is not configured. The agent only ranks the backend's candidates; holding a venue stays a separate, human action.")
+            .Produces<VenueShortlistRunResult>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status501NotImplemented);
+    }
+
     private static readonly string ReadProposals = PermissionPolicies.AnyOf(Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny);
     private static readonly string ExecuteProposals =
         PermissionPolicies.AnyOf(Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny);
 
     public static IEndpointRouteBuilder MapAiEndpoints(this IEndpointRouteBuilder app)
     {
+        MapVenueShortlist(app);
         var planning = app.MapV1("/events/{eventId:guid}/planning-requests").WithTags("AI planning");
 
         planning.MapPost("/", async (Guid eventId, PlanningRequestInput input, PlanningRequestService service, CancellationToken ct) =>

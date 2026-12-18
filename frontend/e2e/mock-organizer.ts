@@ -781,6 +781,55 @@ export function createOrganizerMock(options: {
           '﻿Name,Ticket type,Status,Registered at (UTC),Checked in at (UTC)\r\n',
           `attendees-${e.slug}.csv`,
         )
+      case 'GET venue-shortlist':
+      case 'GET venue-shortlist/': {
+        // The rule-based list: the one demo venue, if it is free; the AI part is never available in this mock.
+        const taken = o.reservations.some((r) => r.status === 'Held' || r.status === 'Confirmed')
+        const from = e.startsAt ?? new Date().toISOString()
+        const to = e.endsAt ?? from
+        const price = money(hours(from, to) * Number(VENUE.hourlyRate))
+        return reply.json(200, {
+          eventId: e.id,
+          provenance: 'rule_based',
+          window: { from, to },
+          currency: CURRENCY,
+          attendees: e.expectedAttendance,
+          budgetCeiling: null,
+          entries: taken
+            ? []
+            : [
+                {
+                  venueId: VENUE.id,
+                  rank: 1,
+                  name: VENUE.name,
+                  city: VENUE.city,
+                  capacity: VENUE.capacity,
+                  featureCodes: [],
+                  price: { amount: price, currency: CURRENCY, hours: hours(from, to), days: 0, basis: 'Hourly' },
+                  fit: { capacity: 36, price: 30, features: 30, total: 96 },
+                  matchedFeatures: [],
+                  missingFeatures: [],
+                  score: 96,
+                  caveats: [],
+                  availability: 'available',
+                },
+              ],
+          exclusions: {
+            considered: 1,
+            booked: taken ? 1 : 0,
+            otherCurrency: 0,
+            tooSmall: 0,
+            tooLarge: 0,
+            overBudget: 0,
+          },
+          ai: { state: 'not_enabled' },
+          filters: { setupMinutes: 0, teardownMinutes: 0 },
+          stale: false,
+          computedAt: new Date().toISOString(),
+        })
+      }
+      case 'POST venue-shortlist/runs':
+        return reply.problem(501, 'AI is not enabled.', 'ai-not-enabled')
       case 'GET planning-requests':
         return reply.json(200, o.requests)
       case 'POST planning-requests': {

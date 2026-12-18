@@ -16,14 +16,14 @@ namespace EventFlow.Infrastructure.Ai;
 /// </summary>
 public sealed partial class AiCallbackService(
     EventFlowDbContext db, AuditWriter audit, PlatformSettings platform, TimeProvider timeProvider,
-    Microsoft.Extensions.Options.IOptions<AiServiceOptions> options)
+    Microsoft.Extensions.Options.IOptions<AiServiceOptions> options, VenueCandidateService candidates)
 {
     private const int MaxText = 500;
 
     public async Task<AiProgressResponse> ProgressAsync(Guid runId, AiProgressInput input, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Step is null || !StepKey().IsMatch(input.Step) || input.Percent is < 0 or > 100 ||
+        if (input.Step is null || !StepKey().IsMatch(input.Step) || input.Step == AiRunKinds.VenueStepKey || input.Percent is < 0 or > 100 ||
             input.Model is { Length: > 100 } || input.TokensUsed is < 0)
         {
             throw ProblemException.Validation("step", "A step is a short lower_snake_case key and percent is 0 to 100.");
@@ -74,42 +74,82 @@ public sealed partial class AiCallbackService(
 
         return await WithRunAsync(input.RunId, input.DispatchId, async (run, now) =>
         {
-            var version = (await db.AiProposals.Where(p => p.EventId == run.EventId).MaxAsync(p => (int?)p.Version, ct) ?? 0) + 1;
-            AiProposalStatus[] replaceable = [AiProposalStatus.Draft, AiProposalStatus.Validated, AiProposalStatus.Invalid];
-            foreach (var older in await db.AiProposals
-                         .Where(p => p.EventId == run.EventId && replaceable.Contains(p.Status)).ToListAsync(ct))
+            var snapshot = await VenueRuns.SnapshotAsync(db, run.Id, ct);
+            var isVenue = snapshot is not null;
+            if (!isVenue && input.VenueShortlist is not null)
             {
-                older.Status = AiProposalStatus.Superseded;
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue shortlist belongs to a venue run.");
             }
 
-            var ev = await db.Events.AsNoTracking().FirstAsync(e => e.Id == run.EventId, ct);
-            var request = await db.EventRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == run.EventRequestId, ct);
-            var facts = new ProposalFacts(ev.StartsAt, ev.EndsAt, request?.ExpectedAttendance ?? input.Requirements.ExpectedAttendance,
-                request?.BudgetLimit, await platform.DefaultCurrencyAsync(ct), options.Value.BudgetTolerancePercent);
-            var results = ProposalValidator.Validate(input, facts);
-            var valid = ProposalValidator.IsValid(results);
+            if (isVenue && input.Plan is not null)
+            {
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue run proposes a venue shortlist, not a plan.");
+            }
 
+            var version = (await db.AiProposals.Where(p => p.EventId == run.EventId).MaxAsync(p => (int?)p.Version, ct) ?? 0) + 1;
+            AiProposalStatus[] replaceable = [AiProposalStatus.Draft, AiProposalStatus.Validated, AiProposalStatus.Invalid];
+            // A new proposal replaces older ones of its own kind only: a venue shortlist never supersedes a plan.
+            var older = await db.AiProposals.Where(p => p.EventId == run.EventId && replaceable.Contains(p.Status)).ToListAsync(ct);
+            var venueRuns = await VenueRuns.VenueRunIdsAsync(db, [.. older.Select(p => p.WorkflowId).Distinct()], ct);
+            foreach (var superseded in older.Where(o => venueRuns.Contains(o.WorkflowId) == isVenue))
+            {
+                superseded.Status = AiProposalStatus.Superseded;
+            }
+
+            IReadOnlyList<ProposalValidationResult> results;
+            string payload;
+            IEnumerable<AiProposalItem> items;
+            var proposalId = Guid.CreateVersion7();
+            if (snapshot is null)
+            {
+                var ev = await db.Events.AsNoTracking().FirstAsync(e => e.Id == run.EventId, ct);
+                var request = await db.EventRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == run.EventRequestId, ct);
+                var facts = new ProposalFacts(ev.StartsAt, ev.EndsAt, request?.ExpectedAttendance ?? input.Requirements.ExpectedAttendance,
+                    request?.BudgetLimit, await platform.DefaultCurrencyAsync(ct), options.Value.BudgetTolerancePercent);
+                results = ProposalValidator.Validate(input, facts);
+                payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, input.VenueOptions, input.ResourcePlan,
+                    input.CostEstimate, input.Risks, input.RequiredApprovals, input.ComplianceFlags, input.Plan), StoredProposal.Json);
+                items = Items(proposalId, input);
+            }
+            else
+            {
+                var (live, free) = await candidates.LiveAsync([.. snapshot.Entries.Select(e => e.VenueId)], snapshot.Input.Window.From,
+                    snapshot.Input.Window.To, ct);
+                var outcome = VenueProposals.Evaluate(input, snapshot.Entries, snapshot.Input.Window, snapshot.Input.Filters, live, free,
+                    options.Value.MaxVenueCandidates);
+                results = outcome.Results;
+                payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, [], [], input.CostEstimate, input.Risks, [], [],
+                    null, outcome.Section), StoredProposal.Json);
+                items = outcome.Section.Entries.Select(e => new AiProposalItem
+                {
+                    ProposalId = proposalId, ItemType = ProposalItemType.Venue, VenueId = e.VenueId, StartsAt = outcome.Section.Window.From,
+                    EndsAt = outcome.Section.Window.To, Amount = Money.TryParse(e.Price.Amount, out var price) ? price : null, Rank = e.Rank,
+                });
+            }
+
+            var valid = ProposalValidator.IsValid(results);
             var proposal = new AiProposal
             {
+                Id = proposalId,
                 WorkflowId = run.Id,
                 EventId = run.EventId,
                 Version = version,
                 SchemaVersion = input.SchemaVersion,
-                Payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, input.VenueOptions, input.ResourcePlan,
-                    input.CostEstimate, input.Risks, input.RequiredApprovals, input.ComplianceFlags, input.Plan), StoredProposal.Json),
+                Payload = payload,
                 Status = valid ? AiProposalStatus.Validated : AiProposalStatus.Invalid,
             };
             db.AiProposals.Add(proposal);
-            db.AiProposalItems.AddRange(Items(proposal.Id, input));
+            db.AiProposalItems.AddRange(items);
             db.AiValidationResults.AddRange(results.Select(r => new AiValidationResult
             {
                 ProposalId = proposal.Id, RuleCode = r.RuleCode, Severity = r.Severity, Passed = r.Passed, Message = r.Message,
             }));
             run.AwaitReview(now);
-            Outbox.Add(db, valid ? OutboxTypes.AiProposalReady : OutboxTypes.AiProposalInvalid,
-                new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id }, now);
+            Outbox.Add(db, valid ? (isVenue ? OutboxTypes.AiVenueShortlistReady : OutboxTypes.AiProposalReady) : OutboxTypes.AiProposalInvalid,
+                new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id, kind = VenueRuns.KindOf(isVenue) }, now);
             audit.Add(AiAuditActions.ProposalSubmitted, AiAuditActions.RunEntity, run.Id.ToString(), null,
-                new { run.EventId, proposalId = proposal.Id, version, valid, failed = results.Where(r => !r.Passed).Select(r => r.RuleCode) });
+                new { run.EventId, proposalId = proposal.Id, version, valid, kind = VenueRuns.KindOf(isVenue),
+                    failed = results.Where(r => !r.Passed && r.Severity == ValidationSeverity.Blocking).Select(r => r.RuleCode) });
             return new ProposalSubmissionResponse(proposal.Id, version, run.Id, run.Status, proposal.Status);
         }, ct);
     }

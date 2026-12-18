@@ -4,7 +4,7 @@ import { Section } from '@/components/section'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { useAiRunAction } from '@/features/ai/api'
-import { stepLabel, SUGGESTION_LABEL } from '@/features/ai/labels'
+import { durationLabel, stepLabel, SUGGESTION_LABEL } from '@/features/ai/labels'
 import { PlanSections, ReviewSection } from '@/features/ai/plan-view'
 import { toastMutationError } from '@/features/organizer/feedback'
 import type { AiRunDetail, ProposalV1 } from '@/lib/api/types'
@@ -104,7 +104,14 @@ export function RunView({
             <ol className="flex flex-col gap-2 text-sm">
               {steps.map((step) => (
                 <li key={step.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{stepLabel(step.stepKey)}</span>
+                  <span>
+                    {stepLabel(step.stepKey)}
+                    {step.startedAt && step.finishedAt ? (
+                      <span className="ml-2 text-xs text-muted-foreground tabular-nums">
+                        {durationLabel(Date.parse(step.finishedAt) - Date.parse(step.startedAt))}
+                      </span>
+                    ) : null}
+                  </span>
                   <StatusBadge domain="aiStep" status={step.status} />
                 </li>
               ))}
@@ -115,6 +122,7 @@ export function RunView({
             {run.attemptCount > 1 ? ` · ${String(run.attemptCount)} attempts` : ''}
             {run.model ? ` · model ${run.model}` : ''}
             {run.tokensUsed > 0 ? ` · ${String(run.tokensUsed)} tokens` : ''}
+            {run.durationMs != null ? ` · took ${durationLabel(run.durationMs)}` : ''}
           </p>
         </div>
       </Section>

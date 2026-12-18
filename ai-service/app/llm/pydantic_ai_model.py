@@ -73,7 +73,7 @@ class PydanticAiModel(LanguageModel):
             if budget.remaining < 1:
                 raise CallBudgetExceeded
             if self._cap is not None:
-                self._cap.reserve(1)
+                self._cap.reserve(1, budget.agent)
             budget.used += 1
             allowed = min(budget.remaining + 1, self._output_retries + 1)
             started = time.monotonic()
@@ -91,7 +91,7 @@ class PydanticAiModel(LanguageModel):
             extra_requests = max(0, usage.requests - 1)
             budget.used += extra_requests
             if self._cap is not None and extra_requests:
-                self._cap.reserve(extra_requests)
+                self._cap.reserve(extra_requests, budget.agent)
             latency = round((time.monotonic() - started) * 1000)
             budget.input_tokens += usage.input_tokens
             budget.output_tokens += usage.output_tokens

@@ -28,12 +28,12 @@ internal static class AiRunEndpoints
     {
         var runs = app.MapV1("/ai/runs").WithTags("AI runs");
 
-        runs.MapGet("/", async (string? status, Guid? eventId, int? page, int? pageSize, string? sort, AiRunService service,
+        runs.MapGet("/", async (string? status, Guid? eventId, string? kind, int? page, int? pageSize, string? sort, AiRunService service,
                 CancellationToken ct) =>
             {
                 var order = QueryParams.Sort(sort, AiRunService.SortFields, new SortRequest("createdAt", true));
                 return TypedResults.Ok(await service.ListAsync(QueryParams.Enum<AiWorkflowStatus>(status, "status"), eventId,
-                    QueryParams.Page(page, pageSize), order, ct));
+                    QueryParams.Page(page, pageSize), order, ct, kind));
             })
             .RequireAuthorization(ReadRuns)
             .WithName("ListAiRuns")

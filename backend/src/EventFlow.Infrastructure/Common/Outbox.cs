@@ -26,6 +26,7 @@ public static class OutboxTypes
     public const string ResourceShortageDetected = "resource.shortage_detected";
     public const string AiProposalReady = "ai.proposal_ready";
     public const string AiProposalInvalid = "ai.proposal_invalid";
+    public const string AiVenueShortlistReady = "ai.venue_shortlist_ready";
 }
 
 internal static class Outbox

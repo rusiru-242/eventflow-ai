@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using EventFlow.Application.Authorization;
+using EventFlow.Infrastructure.Ai;
 using EventFlow.Infrastructure.Common;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -44,9 +45,19 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
             }
 
             case OutboxTypes.AiProposalInvalid:
-                return One(ev?.OrganizerId, $"AI proposal not usable: {title}",
-                    $"The AI planning proposal for {title} failed the checks and was not applied. Open it to see which ones.",
-                    ev is null ? null : $"/organizer/events/{ev.Id}/proposal", p);
+            {
+                var venue = Text(p, "kind") == AiRunKinds.VenueSearch;
+                return One(ev?.OrganizerId, venue ? $"AI venue ranking not usable: {title}" : $"AI proposal not usable: {title}",
+                    venue
+                        ? $"The AI ranking of venues for {title} failed the checks and was not used. The rule-based list is still there."
+                        : $"The AI planning proposal for {title} failed the checks and was not applied. Open it to see which ones.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/{(venue ? "find-venue" : "proposal")}", p);
+            }
+
+            case OutboxTypes.AiVenueShortlistReady:
+                return One(ev?.OrganizerId, $"AI venue shortlist ready: {title}",
+                    $"The AI-assisted venue shortlist for {title} is ready to review. Nothing is held until you place a hold.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/find-venue", p);
 
             case OutboxTypes.EventCancelled:
             {

@@ -27,6 +27,12 @@ def provider_problem(settings: Settings) -> str | None:
                 "AI_PROVIDER_TIER=free needs AI_ALLOW_UNPAID_TIER_DATA=true, a promise that only demo data is sent: "
                 "the provider may use free-tier content to improve its products."
             )
+    shares = sum(settings.agent_daily_budgets.values())
+    if shares > settings.ai_daily_request_cap:
+        return (
+            f"The AI_AGENT_DAILY_BUDGET_* values add up to {shares}, more than AI_DAILY_REQUEST_CAP "
+            f"({settings.ai_daily_request_cap}). Lower them or raise the cap."
+        )
     return None
 
 
@@ -51,7 +57,7 @@ class GeminiModel(PydanticAiModel):
                 max_tokens=settings.gemini_max_output_tokens,
                 timeout=settings.gemini_timeout_seconds,
             ),
-            cap=cap or DailyRequestCap(settings.ai_daily_request_cap),
+            cap=cap or DailyRequestCap(settings.ai_daily_request_cap, budgets=settings.agent_daily_budgets),
             max_concurrent_calls=settings.ai_max_concurrent_calls,
             retries=settings.ai_max_retries,
             backoff_base=settings.ai_backoff_base_seconds,

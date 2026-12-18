@@ -137,6 +137,7 @@ export const queryKeys = {
     readiness: (id: string) => ['events', 'readiness', id] as const,
     planningRequests: (id: string) => ['events', 'planning-requests', id] as const,
   },
+  venueShortlist: (eventId: string, params: Record<string, unknown>) => ['venue-shortlist', eventId, params] as const,
   organizerDashboard: ['organizer', 'dashboard'] as const,
   aiRuns: {
     all: ['ai-runs'] as const,

@@ -19,6 +19,8 @@ export interface AiRunsParams {
   pageSize?: number
   status?: AiWorkflowStatus
   eventId?: string
+  /** `planning` or `venue_search`; leave out for every kind. */
+  kind?: 'planning' | 'venue_search'
 }
 
 export function useAiRuns(params: AiRunsParams, enabled = true) {

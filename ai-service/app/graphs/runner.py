@@ -12,6 +12,7 @@ from app.clients.backend import BackendClient, BackendError, RunNotActive
 from app.core.config import Settings
 from app.core.logging import request_id_var, run_id_var
 from app.graphs.planning import RunScope, build_graph
+from app.graphs.venue import build_venue_graph
 from app.llm.base import (
     CallBudget,
     CallBudgetExceeded,
@@ -74,7 +75,7 @@ class RunManager:
     async def execute(self, request: RunRequest) -> None:
         run_id_var.set(str(request.run_id))
         request_id_var.set(request.correlation_id)
-        budget = CallBudget(self._settings.run_call_budget)
+        budget = CallBudget(self._settings.run_call_budget, agent="venue" if request.venue else "planning")
         scope = RunScope(
             request,
             self._client,
@@ -86,7 +87,8 @@ class RunManager:
         outcome, failure = "succeeded", None
         try:
             async with asyncio.timeout(self._settings.run_timeout_seconds):
-                await build_graph(scope).ainvoke({}, config={"recursion_limit": self._settings.run_step_budget})
+                graph = build_venue_graph(scope) if request.venue else build_graph(scope)
+                await graph.ainvoke({}, config={"recursion_limit": self._settings.run_step_budget})
         except RunNotActive:
             outcome = "cancelled"
         except TimeoutError:

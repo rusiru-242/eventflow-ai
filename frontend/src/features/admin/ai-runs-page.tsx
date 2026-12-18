@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { StatusBadge } from '@/components/status-badge'
 import { PAGE_SIZE, SelectField } from '@/features/admin/ui'
 import { useAiRuns } from '@/features/ai/api'
-import { stepLabel } from '@/features/ai/labels'
+import { durationLabel, stepLabel } from '@/features/ai/labels'
 import type { AiWorkflowStatus } from '@/lib/api/types'
 import { formatDateTime } from '@/lib/dates'
 import { usePageMeta } from '@/lib/seo'
@@ -15,7 +15,7 @@ import { statusLabel } from '@/lib/statuses'
 const STATUSES = ['Queued', 'Running', 'AwaitingReview', 'Failed', 'Cancelled'] as const
 const ZONE = 'UTC'
 
-/** /admin/ai-workflows: every AI planning run, newest first. */
+/** /admin/ai-workflows: every AI run (planning and venue search), newest first. */
 export function AiRunsPage() {
   usePageMeta({ title: 'AI workflows' })
   const [status, setStatus] = useState<AiWorkflowStatus | ''>('')
@@ -24,7 +24,7 @@ export function AiRunsPage() {
 
   return (
     <>
-      <PageHeader title="AI workflows" description="Planning runs, newest first. Times are UTC." />
+      <PageHeader title="AI workflows" description="Planning and venue-search runs, newest first. Times are UTC." />
       <SelectField
         label="Status"
         className="max-w-60"
@@ -60,7 +60,8 @@ export function AiRunsPage() {
                     {run.eventTitle}
                   </Link>
                   <span className="text-xs text-muted-foreground">
-                    {formatDateTime(run.createdAt, ZONE)} ·{' '}
+                    {run.kind === 'venue_search' ? 'Venue search' : 'Planning'} · {formatDateTime(run.createdAt, ZONE)}{' '}
+                    ·{' '}
                     {run.isSample
                       ? 'Sample definition, never run'
                       : `${run.progressStep ? stepLabel(run.progressStep) : 'Not started'} · ${String(run.progressPercent)}%`}
@@ -69,6 +70,12 @@ export function AiRunsPage() {
                   </span>
                   {run.error ? <span className="text-xs text-destructive">{run.error}</span> : null}
                 </div>
+                <dl className="flex items-baseline gap-2 text-xs sm:ml-auto">
+                  <dt className="text-muted-foreground">Latency</dt>
+                  <dd className="min-w-14 text-right tabular-nums">
+                    {run.durationMs == null ? '—' : durationLabel(run.durationMs)}
+                  </dd>
+                </dl>
                 <StatusBadge domain="aiWorkflow" status={run.status} />
               </li>
             ))}
