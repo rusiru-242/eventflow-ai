@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { apiUrl, password, signIn, token } from './real-api-helpers.js'
 
 /**
  * Phase 15, across the real web app, API and AI service (playwright.real-api.config.ts). Nothing is mocked; the model
@@ -9,27 +10,10 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  *             the hold and confirms it; a second event racing for the same venue gets a clean conflict.
  *   fallback: REAL_VENUE_PART=fallback with the AI service stopped: the run fails and the rule-based list stays.
  */
-const password = process.env.REAL_API_PASSWORD ?? ''
-const apiUrl = process.env.REAL_API_URL ?? 'http://localhost:5090'
 const part = process.env.REAL_VENUE_PART ?? 'main'
 const shots = '../docs/screenshots/phase-15'
 
 test.skip(!password, 'Set REAL_API_PASSWORD.')
-
-async function signIn(page: Page, user: string, landing: RegExp) {
-  await page.goto('/login')
-  await page.getByLabel('E-mail').fill(`${user}@eventflow.test`)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(landing)
-}
-
-async function token(request: APIRequestContext, user: string): Promise<string> {
-  const login = await request.post(`${apiUrl}/api/v1/auth/login`, {
-    data: { email: `${user}@eventflow.test`, password },
-  })
-  return ((await login.json()) as { accessToken: string }).accessToken
-}
 
 async function createEvent(page: Page, title: string, date: string): Promise<string> {
   await page.getByRole('navigation', { name: 'Organizer navigation' }).getByRole('link', { name: 'New event' }).click()

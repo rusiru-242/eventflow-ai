@@ -53,3 +53,13 @@ optional substitution note. Its graph is collect needs, baseline quantities, sug
 resources; it rejects its own answer when an item is not a candidate, an item repeats or a total is out of band, and the
 API checks again and clamps. Runs have a `kind`; a resource run, a venue run and a planning run may be active together.
 If the run fails, is rejected or hits its quota, the rule-based list stays. Fixtures in `ai-service/tests/fixtures/resource` are synthetic.
+
+### Resource quantity ratios and match scoring (configuration)
+`AiService:ResourceRatios` maps a need word to `{ perAttendee, min }` (defaults: chair/seat 1.0, table 0.1, microphone/mic
+0.02 min 2, speaker 0.01 min 2, projector/screen/laptop/display/desk 0.01, light 0.04 min 4, banner 0.02 min 2). Override one
+in configuration with `AiService__ResourceRatios__zorblax__PerAttendee=0.5` and `__Min=2`. A need word that has no ratio gets
+the safe baseline of 1: the backend never scales up a quantity it has no rule for, and the organizer's typed quantity always
+wins. Items are matched on whole words of the name and category (case, punctuation and plurals are ignored): all words
+in name or category score 100, the need being the item's category 70, one word 40, otherwise 0 (never offered). Ties
+break by stock, price, name, id, so the order is the same on every call. Labels with no usable word (symbols, emoji only)
+are dropped, not guessed.

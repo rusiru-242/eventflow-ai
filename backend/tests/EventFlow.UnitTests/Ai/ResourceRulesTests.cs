@@ -185,6 +185,44 @@ public class ResourceRulesTests
         ResourceRules.TopTier(need, []).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("🎤🎤")]
+    [InlineData("!!! ???")]
+    [InlineData("the of and")]
+    public void A_need_with_no_usable_word_is_dropped_not_guessed(string label)
+    {
+        ResourceRules.Normalise([new(label, null, ResourceSources.Organizer, null)], 5, 10_000).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Unusual_item_names_never_rank_oddly()
+    {
+        var need = Need("Wireless microphone");
+        // A name with no word of the need scores 0 and is never offered; punctuation and case do not change a match.
+        ResourceRules.Match(need, Item("Ω-7 ☃ gizmo", "Misc")).Should().Be(0);
+        ResourceRules.Match(need, Item("WIRELESS-MICROPHONE (pro)", "Audio")).Should().Be(100);
+        ResourceRules.Match(need, Item("", "Audio")).Should().Be(0);
+        // Words of the need spread over name and category still count as a full match (100); equal scores tie-break by name,
+        // so the order is stable, and a one-word match comes last.
+        var byName = Item("Wireless microphone kit", "Audio");
+        var byCategory = Item("Gizmo", "Wireless microphone");
+        var partial = Item("Microphone stand", "Audio");
+        var ranked = ResourceRules.Candidates(need, [partial, byCategory, byName], 5);
+        ranked.Select(i => i.Name).Should().Equal("Gizmo", "Wireless microphone kit", "Microphone stand");
+        ResourceRules.Candidates(need, [partial, byCategory, byName], 5).Select(i => i.Id)
+            .Should().Equal(ranked.Select(i => i.Id), "the order is the same on every call");
+    }
+
+    [Fact]
+    public void An_unknown_need_word_gets_the_safe_baseline_of_one_and_the_ratios_are_configurable()
+    {
+        ResourceRules.Baseline(Need("zorblax"), 500, Ratios, 10_000).Should().Be(1, "no ratio rule knows the word, so nothing is scaled up");
+        var custom = new Dictionary<string, ResourceRatio> { ["zorblax"] = new(0.5m, 2) };
+        ResourceRules.Baseline(Need("zorblax"), 101, custom, 10_000).Should().Be(51);
+        ResourceRules.Baseline(Need("zorblax"), 1, custom, 10_000).Should().Be(2, "the configured minimum applies");
+        ResourceRules.Baseline(Need("zorblax"), 1_000_000, custom, 300).Should().Be(300, "the maximum caps it");
+    }
+
     [Fact]
     public void A_need_without_candidates_is_an_honest_empty_line()
     {
