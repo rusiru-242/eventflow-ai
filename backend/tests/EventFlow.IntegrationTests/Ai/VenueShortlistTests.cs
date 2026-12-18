@@ -262,13 +262,18 @@ public class VenueShortlistTests(AuthFixture fixture) : IClassFixture<AuthFixtur
     }
 
     [Fact]
-    public async Task A_venue_run_does_not_cancel_an_active_planning_run_and_is_refused_while_one_is_active()
+    public async Task A_venue_run_runs_beside_an_active_planning_run_but_not_beside_another_venue_run()
     {
         await using var ai = new AiKit(fixture);
         var (eventId, runId, organizer) = await ai.QueueRunAsync();
         await VenueAsync(new VenueKit(fixture), capacity: guests + 50);
-        var response = await AuthApi.PostAsync(ai.Client, $"/api/v1/events/{eventId}/venue-shortlist/runs", new { attendees = 50 }, organizer);
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync());
+        var url = $"/api/v1/events/{eventId}/venue-shortlist/runs";
+        var first = await AuthApi.PostAsync(ai.Client, url, new { attendees = 50 }, organizer);
+        first.StatusCode.Should().Be(HttpStatusCode.Accepted, await first.Content.ReadAsStringAsync());
+        (await ai.RunAsync(runId, organizer))["run"]!["status"]!.GetValue<string>().Should().Be("Queued", "no run cancels another kind");
+
+        var second = await AuthApi.PostAsync(ai.Client, url, new { attendees = 50 }, organizer);
+        second.StatusCode.Should().Be(HttpStatusCode.Conflict, await second.Content.ReadAsStringAsync());
         (await ai.RunAsync(runId, organizer))["run"]!["status"]!.GetValue<string>().Should().Be("Queued");
     }
 

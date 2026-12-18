@@ -180,7 +180,9 @@ public class UniqueConstraintTests(SeededDatabaseFixture fixture) : IClassFixtur
 
         (await fixture.ExecuteAsync(queued)).Should().Be(1, "finished workflows do not count as active");
         await ShouldFailWithAsync(() => fixture.ExecuteAsync(queued + " AND status = 'Queued'"), "23505",
-            "ux_ai_workflows_one_active_per_event");
+            "ux_ai_workflows_one_active_per_event_kind");
+        var other = queued.Replace("status, tokens_used)", "status, kind, tokens_used)").Replace("'Queued', 0 FROM", "'Queued', 'venue_search', 0 FROM") + " LIMIT 1";
+        (await fixture.ExecuteAsync(other)).Should().Be(1, "another kind may run side by side");
     }
 
     [Fact]

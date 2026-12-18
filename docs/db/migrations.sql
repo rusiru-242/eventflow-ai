@@ -2598,3 +2598,51 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218101145_RunKind') THEN
+    ALTER TABLE ai_workflows ADD kind character varying(32) NOT NULL DEFAULT 'planning';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218101145_RunKind') THEN
+    UPDATE ai_workflows w SET kind = 'venue_search'
+     WHERE EXISTS (SELECT 1 FROM ai_workflow_steps s
+                    WHERE s.workflow_id = w.id AND s.agent = 'venue' AND s.step_key = 'venue_search');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218101145_RunKind') THEN
+    CREATE UNIQUE INDEX ux_ai_workflows_one_active_per_event_kind ON ai_workflows (event_id, kind) WHERE status IN ('Queued', 'Running');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218101145_RunKind') THEN
+    DROP INDEX ux_ai_workflows_one_active_per_event;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218101145_RunKind') THEN
+    ALTER TABLE ai_workflows ADD CONSTRAINT ck_ai_workflows_kind CHECK (kind IN ('planning', 'venue_search', 'resource_search'));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261218101145_RunKind') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261218101145_RunKind', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

@@ -139,3 +139,94 @@ export function venueShortlistFixture(overrides: Partial<Schemas['VenueShortlist
   }
   return value
 }
+
+export function resourceProposalFixture(overrides: Partial<Schemas['ResourceProposalResponse']> = {}) {
+  const item = (n: number, name: string, extra: Partial<Schemas['ResourceItem']> = {}) => {
+    const value: Schemas['ResourceItem'] = {
+      equipmentId: `q${String(n)}`,
+      rank: 1,
+      name,
+      sku: `SKU-${String(n)}`,
+      category: 'Furniture',
+      isSerialized: false,
+      quantity: 120,
+      capacity: 600,
+      peakDemand: 0,
+      available: 600,
+      shortage: 0,
+      dailyRate: '150.00',
+      days: 1,
+      lineCost: '18000.00',
+      currency: 'LKR',
+      heldByEvent: 0,
+      caveats: [],
+      availability: 'available',
+      ...extra,
+    }
+    return value
+  }
+  const chairs: Schemas['ResourceLine'] = {
+    needKey: 'chair',
+    label: 'Chairs',
+    source: 'plan',
+    baselineQuantity: 120,
+    band: { min: 90, max: 150 },
+    items: [item(1, 'Banquet chair', { reason: 'Best match for “Chairs”: 600 free at the busiest moment.' })],
+    alternatives: [
+      {
+        equipmentId: 'q2',
+        name: 'Folding chair',
+        category: 'Furniture',
+        isSerialized: false,
+        available: 200,
+        dailyRate: '90.00',
+        currency: 'LKR',
+      },
+    ],
+    shortage: 0,
+    lineTotal: '18000.00',
+    status: 'ok',
+  }
+  const projector: Schemas['ResourceLine'] = {
+    needKey: 'projector',
+    label: 'Projector',
+    source: 'organizer',
+    baselineQuantity: 3,
+    band: { min: 2, max: 4 },
+    items: [
+      item(21, 'Full HD projector', {
+        category: 'Video & Projection',
+        isSerialized: true,
+        quantity: 3,
+        capacity: 5,
+        peakDemand: 4,
+        available: 1,
+        shortage: 2,
+        dailyRate: '12000.00',
+        lineCost: '36000.00',
+        availability: 'short',
+      }),
+    ],
+    alternatives: [],
+    shortage: 2,
+    lineTotal: '36000.00',
+    status: 'shortage',
+  }
+  const value: Schemas['ResourceProposalResponse'] = {
+    eventId: 'e1',
+    provenance: 'rule_based',
+    window: { from: '2027-03-01T13:30:00Z', to: '2027-03-01T17:30:00Z' },
+    currency: 'LKR',
+    attendees: 120,
+    lines: [chairs, projector],
+    grandTotal: '54000.00',
+    totalShortage: 2,
+    exclusions: { considered: 30, inactive: 0, otherCurrency: 0, noMatch: 20 },
+    ai: { state: 'none' },
+    filters: { setupMinutes: 0, teardownMinutes: 0 },
+    stale: false,
+    computedAt: '2026-12-18T08:00:00Z',
+    ...overrides,
+  }
+  return value
+}

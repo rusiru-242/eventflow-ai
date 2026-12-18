@@ -12,6 +12,7 @@ from app.clients.backend import BackendClient, BackendError, RunNotActive
 from app.core.config import Settings
 from app.core.logging import request_id_var, run_id_var
 from app.graphs.planning import RunScope, build_graph
+from app.graphs.resource import build_resource_graph
 from app.graphs.venue import build_venue_graph
 from app.llm.base import (
     CallBudget,
@@ -27,6 +28,11 @@ from app.schemas.runs import RunRequest
 logger = logging.getLogger(__name__)
 
 REMEMBERED_DISPATCHES = 1000
+
+
+def _agent(request: RunRequest) -> str:
+    """The per-agent daily budget a run counts against."""
+    return "venue" if request.venue else "resource" if request.resource else "planning"
 
 
 class Busy(Exception):
@@ -75,7 +81,7 @@ class RunManager:
     async def execute(self, request: RunRequest) -> None:
         run_id_var.set(str(request.run_id))
         request_id_var.set(request.correlation_id)
-        budget = CallBudget(self._settings.run_call_budget, agent="venue" if request.venue else "planning")
+        budget = CallBudget(self._settings.run_call_budget, agent=_agent(request))
         scope = RunScope(
             request,
             self._client,
@@ -87,7 +93,13 @@ class RunManager:
         outcome, failure = "succeeded", None
         try:
             async with asyncio.timeout(self._settings.run_timeout_seconds):
-                graph = build_venue_graph(scope) if request.venue else build_graph(scope)
+                graph = (
+                    build_venue_graph(scope)
+                    if request.venue
+                    else build_resource_graph(scope)
+                    if request.resource
+                    else build_graph(scope)
+                )
                 await graph.ainvoke({}, config={"recursion_limit": self._settings.run_step_budget})
         except RunNotActive:
             outcome = "cancelled"

@@ -1,3 +1,4 @@
+using EventFlow.Domain.Ai;
 using EventFlow.Domain.Common;
 using EventFlow.Infrastructure.Venues;
 
@@ -42,12 +43,12 @@ public static class VenueAvailabilityStates
 }
 
 /// <summary>The AI side of a shortlist, for the UI: <c>none</c>, <c>not_enabled</c>, <c>queued</c>, <c>running</c>, <c>ready</c>, <c>rejected</c> or <c>failed</c>.</summary>
-public sealed record VenueAiState(string State, Guid? RunId, Guid? ProposalId, string? Message);
+public sealed record AiAssistState(string State, Guid? RunId, Guid? ProposalId, string? Message);
 
 /// <summary>GET /events/{id}/venue-shortlist. <c>stale</c>: some venue is no longer free; ask again.</summary>
 public sealed record VenueShortlistResponse(
     Guid EventId, string Provenance, TimeWindowDto Window, string Currency, int Attendees, string? BudgetCeiling,
-    IReadOnlyList<VenueShortlistEntry> Entries, VenueExclusions Exclusions, string? Note, VenueAiState Ai,
+    IReadOnlyList<VenueShortlistEntry> Entries, VenueExclusions Exclusions, string? Note, AiAssistState Ai,
     VenueShortlistFilters Filters, bool Stale, DateTime ComputedAt);
 
 /// <summary>POST /events/{id}/venue-shortlist/runs: the same filters as the rule-based search.</summary>
@@ -82,8 +83,9 @@ public sealed record AiVenueRunInput(
 
 public static class AiRunKinds
 {
-    public const string Planning = "planning";
-    public const string VenueSearch = "venue_search";
+    public const string Planning = AiWorkflowKinds.Planning;
+    public const string VenueSearch = AiWorkflowKinds.VenueSearch;
+    public const string ResourceSearch = AiWorkflowKinds.ResourceSearch;
 
     /// <summary>The step that marks a venue run and carries its candidate set (<c>ai_workflow_steps.summary</c>).</summary>
     public const string VenueStepKey = "venue_search";

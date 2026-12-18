@@ -52,7 +52,11 @@ const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).to
 test.describe('venue shortlist', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('rule-based, then AI-assisted, then a hold the venue manager confirms', async ({ page, request }) => {
+  test('rule-based, then AI-assisted, then a hold the venue manager confirms in the UI', async ({
+    page,
+    request,
+    browser,
+  }) => {
     test.skip(part !== 'main')
     test.setTimeout(180_000)
     const date = dayFromNow(150 + Math.floor(Math.random() * 150))
@@ -79,20 +83,20 @@ test.describe('venue shortlist', () => {
     await expect(page.getByText(`${venueName} is held for this event.`)).toBeVisible()
     await page.screenshot({ path: `${shots}/find-venue-held.png`, fullPage: true })
 
-    // The venue manager sees the hold in the reservation calendar and confirms it.
+    // The venue manager signs in and confirms the hold in the reservation calendar (the UI, not the API).
+    const managerPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await signIn(managerPage, 'venues', /\/admin\/venues$/)
+    await managerPage.goto('/admin/venues/reservations')
+    const eventTitle = `Venue hunt ${date}`
+    const holdRow = managerPage.getByRole('listitem').filter({ hasText: eventTitle }).first()
+    await expect(holdRow).toBeVisible({ timeout: 30_000 })
+    await expect(holdRow.getByText('Held', { exact: true })).toBeVisible()
+    await holdRow.getByRole('button', { name: `Confirm ${eventTitle}` }).click()
+    await expect(managerPage.getByText('Reservation confirmed')).toBeVisible()
+    await expect(managerPage.getByRole('button', { name: `Confirm ${eventTitle}` })).toHaveCount(0)
+    await managerPage.screenshot({ path: `../docs/screenshots/phase-16/venue-manager-confirmed.png`, fullPage: true })
+    await managerPage.close()
     const manager = await token(request, 'venues')
-    const calendar = await request.get(`${apiUrl}/api/v1/reservations?status=Held&pageSize=100`, {
-      headers: { Authorization: `Bearer ${manager}` },
-    })
-    expect(calendar.status()).toBe(200)
-    const held = ((await calendar.json()) as { items: { id: string; status: string; eventId: string }[] }).items.find(
-      (r) => r.eventId === eventId,
-    )
-    expect(held?.status).toBe('Held')
-    const confirmed = await request.post(`${apiUrl}/api/v1/reservations/${held?.id ?? ''}/confirm`, {
-      headers: { Authorization: `Bearer ${manager}` },
-    })
-    expect(confirmed.status()).toBe(200)
 
     // The race: a second event for the same time asks for the same venue at once.
     const organizer = await token(request, 'organizer')

@@ -25,6 +25,8 @@ public static class AiDependencyInjection
         services.AddScoped<AiRunQueue>();
         services.AddScoped<VenueCandidateService>();
         services.AddScoped<VenueShortlistService>();
+        services.AddScoped<ResourceCandidateService>();
+        services.AddScoped<ResourcePlanService>();
         services.AddScoped<AiRunService>();
         services.AddScoped<AiCallbackService>();
         services.AddScoped<ProposalReviewService>();

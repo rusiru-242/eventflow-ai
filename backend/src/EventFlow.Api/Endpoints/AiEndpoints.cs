@@ -54,6 +54,68 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status501NotImplemented);
     }
 
+    private static readonly string UpdateEventPolicy = PermissionPolicies.AnyOf(Permissions.Events.UpdateOwn, Permissions.Events.UpdateAny);
+
+    private static void MapResourceProposal(IEndpointRouteBuilder app)
+    {
+        var resources = app.MapV1("/events/{eventId:guid}/resource-proposal").WithTags("AI equipment list");
+
+        resources.MapGet("/", async (Guid eventId, int? attendees, int? setupMinutes, int? teardownMinutes, string[]? need, string? source,
+                ResourcePlanService service, CancellationToken ct) =>
+            {
+                if (source is not (null or "rules" or "latest"))
+                {
+                    throw ProblemException.Validation("source", "The source must be rules or latest.");
+                }
+
+                var needs = (need ?? []).Select(ParseNeed).ToList();
+                var filters = new ResourceFilters(attendees, setupMinutes ?? 0, teardownMinutes ?? 0, needs);
+                return TypedResults.Ok(await service.GetAsync(eventId, filters, rulesOnly: source == "rules", ct));
+            })
+            .RequireAuthorization(ReadEvent)
+            .WithName("GetResourceProposal")
+            .WithSummary("The equipment list for the event's window: one line per need (from the newest plan, the planning request and the optional need=Category[:quantity] parameters), with catalog items, quantities, availability at the exact peak, shortages and backend-computed LKR costs. source=rules is always the rule-based list; otherwise the latest validated AI list (availability read now), else the rule-based list with the AI state. Nothing is held.")
+            .Produces<ResourceProposalResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        resources.MapPost("/runs", async (Guid eventId, ResourceRunInput input, ResourcePlanService service, CancellationToken ct) =>
+            {
+                var result = await service.QueueRunAsync(eventId, input ?? new ResourceRunInput(), ct);
+                return TypedResults.Accepted($"/api/v1/ai/runs/{result.RunId}", result);
+            })
+            .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .WithName("QueueResourceRun")
+            .WithSummary("Asks the resource agent to improve the equipment list (own events, planning.submit_own). 409 no-candidates when there is no need or no matching item, 409 while another resource run is active (a venue or planning run may run at the same time), 501 ai-not-enabled when the AI service is not configured. The agent only chooses among the backend's catalog items; holding equipment stays a separate, human action.")
+            .Produces<ResourceRunResult>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status501NotImplemented);
+
+        resources.MapPost("/allocations", async (Guid eventId, ResourceAllocationRequest request, ResourcePlanService service,
+                CancellationToken ct) => TypedResults.Ok(await service.AllocateAsync(eventId, request, ct)))
+            .RequireAuthorization(UpdateEventPolicy)
+            .RequireIdempotencyKey<ResourceAllocationRequest>()
+            .WithName("RequestResourceAllocations")
+            .WithSummary("Requests holds for need lines of the list, each line on its own through the allocation service (the event's own organizer; Idempotency-Key required). Every line has an outcome: held (with its holds and expiry), shortage (409 insufficient-stock for that line) or refused (the problem type and title); a line that is not held changes nothing and does not affect the others. Nothing is confirmed here: a resource manager confirms the holds.")
+            .Produces<ResourceAllocationResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static ResourceNeedEntry ParseNeed(string text)
+    {
+        var at = text.LastIndexOf(':');
+        if (at > 0 && int.TryParse(text[(at + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var quantity))
+        {
+            return new ResourceNeedEntry(text[..at], quantity);
+        }
+
+        return new ResourceNeedEntry(text);
+    }
+
     private static readonly string ReadProposals = PermissionPolicies.AnyOf(Permissions.Proposals.ReadOwn, Permissions.Proposals.ReadAny);
     private static readonly string ExecuteProposals =
         PermissionPolicies.AnyOf(Permissions.Proposals.ExecuteOwn, Permissions.Proposals.ExecuteAny);
@@ -61,6 +123,7 @@ internal static class AiEndpoints
     public static IEndpointRouteBuilder MapAiEndpoints(this IEndpointRouteBuilder app)
     {
         MapVenueShortlist(app);
+        MapResourceProposal(app);
         var planning = app.MapV1("/events/{eventId:guid}/planning-requests").WithTags("AI planning");
 
         planning.MapPost("/", async (Guid eventId, PlanningRequestInput input, PlanningRequestService service, CancellationToken ct) =>

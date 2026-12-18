@@ -620,6 +620,14 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("planning")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Model")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -686,9 +694,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_ai_workflows_active")
                         .HasFilter("status IN ('Queued', 'Running')");
 
-                    b.HasIndex(new[] { "EventId" }, "ux_ai_workflows_one_active_per_event")
+                    b.HasIndex(new[] { "EventId", "Kind" }, "ux_ai_workflows_one_active_per_event_kind")
                         .IsUnique()
-                        .HasDatabaseName("ux_ai_workflows_one_active_per_event")
+                        .HasDatabaseName("ux_ai_workflows_one_active_per_event_kind")
                         .HasFilter("status IN ('Queued', 'Running')");
 
                     b.ToTable("ai_workflows", null, t =>
@@ -696,6 +704,8 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_ai_workflows_attempt_count", "attempt_count >= 0");
 
                             t.HasCheckConstraint("ck_ai_workflows_finished", "finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)");
+
+                            t.HasCheckConstraint("ck_ai_workflows_kind", "kind IN ('planning', 'venue_search', 'resource_search')");
 
                             t.HasCheckConstraint("ck_ai_workflows_progress_percent", "progress_percent BETWEEN 0 AND 100");
 

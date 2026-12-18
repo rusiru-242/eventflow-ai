@@ -9,6 +9,7 @@ from app.schemas.base import ApiModel
 from app.schemas.common import MONEY, Category, Severity
 from app.schemas.context import TimeWindow
 from app.schemas.plan import PlanningSection
+from app.schemas.resource import ResourceProposalSubmission
 from app.schemas.venue import VenueShortlistSubmission
 
 Text = Field(min_length=1, max_length=500)
@@ -82,3 +83,5 @@ class ProposalSubmission(ApiModel):
     plan: PlanningSection | None = None
     # Added in Phase 15 (optional): the venue agent's soft-fit scores for the run's candidates.
     venue_shortlist: VenueShortlistSubmission | None = None
+    # Added in Phase 16 (optional): the resource agent's choices among the run's candidate items.
+    resource_proposal: ResourceProposalSubmission | None = None

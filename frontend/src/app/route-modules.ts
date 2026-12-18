@@ -117,6 +117,7 @@ export const PORTAL_PAGES: Partial<Record<string, (typeof RouteModules)['Dashboa
       '/attendees',
       '/planning',
       '/find-venue',
+      '/find-equipment',
       '/proposal',
     ].map((tab) => [`organizer:events/:id${tab}`, RouteModules.EventWorkspacePage]),
   ),

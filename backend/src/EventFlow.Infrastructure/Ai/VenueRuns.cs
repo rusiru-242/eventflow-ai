@@ -25,17 +25,9 @@ internal static class VenueRuns
         return summary is null ? null : JsonSerializer.Deserialize<VenueRunSnapshot>(summary, StoredProposal.Json);
     }
 
-    /// <summary>Of these runs, the venue runs.</summary>
-    public static async Task<HashSet<Guid>> VenueRunIdsAsync(EventFlowDbContext db, IReadOnlyCollection<Guid> runIds, CancellationToken ct) =>
+    /// <summary>The kind of each of these runs (<c>ai_workflows.kind</c>).</summary>
+    public static async Task<Dictionary<Guid, string>> KindsAsync(EventFlowDbContext db, IReadOnlyCollection<Guid> runIds, CancellationToken ct) =>
         runIds.Count == 0
             ? []
-            : [.. await db.AiWorkflowSteps.AsNoTracking()
-                .Where(s => runIds.Contains(s.WorkflowId) && s.Agent == AiRunKinds.VenueStepAgent && s.StepKey == AiRunKinds.VenueStepKey)
-                .Select(s => s.WorkflowId).ToListAsync(ct)];
-
-    public static IQueryable<Guid> VenueRunIds(EventFlowDbContext db) =>
-        db.AiWorkflowSteps.Where(s => s.Agent == AiRunKinds.VenueStepAgent && s.StepKey == AiRunKinds.VenueStepKey)
-            .Select(s => s.WorkflowId);
-
-    public static string KindOf(bool isVenue) => isVenue ? AiRunKinds.VenueSearch : AiRunKinds.Planning;
+            : await db.AiWorkflows.AsNoTracking().Where(w => runIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Kind, ct);
 }

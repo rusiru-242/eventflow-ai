@@ -17,6 +17,8 @@ public static class AiAuditActions
     public const string RunFailed = "ai.run_failed";
     public const string ProposalSubmitted = "ai.proposal_submitted";
     public const string VenueRunQueued = "ai.venue_run_queued";
+    public const string ResourceRunQueued = "ai.resource_run_queued";
+    public const string ResourceAllocationRequested = "ai.resource_allocation_requested";
     public const string ProposalAccepted = "ai.proposal_accepted";
     public const string ProposalRejected = "ai.proposal_rejected";
     public const string ProposalEntity = "AiProposal";
@@ -30,16 +32,18 @@ public sealed class AiRunQueue(
     public bool IsEnabled => options.Value.IsConfigured;
 
     /// <summary>
-    /// The caller holds the event row lock. An event has at most one active run, so an older Queued or Running one is
-    /// cancelled: the newer request replaces it.
+    /// The caller holds the event row lock. An event has at most one active run per kind, so an older Queued or Running
+    /// run of the SAME kind is cancelled when <paramref name="cancelActive"/> is set (the newer request replaces it); runs
+    /// of other kinds are never touched.
     /// </summary>
     public async Task<AiWorkflow> QueueAsync(
-        Guid eventId, Guid eventRequestId, Guid userId, CancellationToken ct, bool cancelActive = true)
+        Guid eventId, Guid eventRequestId, Guid userId, CancellationToken ct, bool cancelActive = true,
+        string kind = AiWorkflowKinds.Planning)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var active = cancelActive
             ? await db.AiWorkflows.FromSql(
-                    $"SELECT w.*, w.xmin FROM ai_workflows w WHERE w.event_id = {eventId} AND w.status IN ('Queued', 'Running') FOR UPDATE")
+                    $"SELECT w.*, w.xmin FROM ai_workflows w WHERE w.event_id = {eventId} AND w.kind = {kind} AND w.status IN ('Queued', 'Running') FOR UPDATE")
                 .ToListAsync(ct)
             : [];
         foreach (var old in active)
@@ -58,6 +62,7 @@ public sealed class AiRunQueue(
         {
             EventId = eventId,
             EventRequestId = eventRequestId,
+            Kind = kind,
             TriggeredBy = userId,
             CorrelationId = http.HttpContext?.TraceIdentifier is { Length: > 0 and <= 64 } id ? id : Guid.NewGuid().ToString("N"),
         };

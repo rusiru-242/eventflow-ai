@@ -1,0 +1,35 @@
+{
+  "name": "no_candidates",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "expectedAttendance": 120,
+      "timeZone": "Asia/Colombo",
+      "currency": "LKR"
+    },
+    "window": {
+      "from": "2027-06-12T04:00:00Z",
+      "to": "2027-06-12T08:00:00Z"
+    },
+    "needs": [
+      {
+        "key": "fog-machine",
+        "label": "Fog machine",
+        "notes": null,
+        "baselineQuantity": 1,
+        "band": {
+          "min": 1,
+          "max": 2
+        },
+        "candidates": []
+      }
+    ]
+  },
+  "model_outputs": [],
+  "expect": {
+    "outcome": "valid",
+    "calls": 0,
+    "lines": {}
+  }
+}

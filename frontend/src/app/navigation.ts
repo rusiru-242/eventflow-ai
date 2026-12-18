@@ -117,6 +117,13 @@ const organizerPages: PortalPage[] = [
     phase: 10,
   },
   {
+    path: 'events/:id/find-equipment',
+    title: 'Find equipment',
+    description: 'List the equipment the event needs, rule-based or improved by the resource agent.',
+    permissions: ['planning.submit_own'],
+    phase: 10,
+  },
+  {
     path: 'events/:id/proposal',
     title: 'AI proposal',
     description: 'Review, compare and execute the proposal the agents prepared.',

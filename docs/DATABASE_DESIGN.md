@@ -606,6 +606,7 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 |---|---|---|---|---|
 | event_id | uuid | no | | FK → events RESTRICT |
 | event_request_id | uuid | no | | FK → event_requests RESTRICT |
+| kind ➕ | varchar(32) | no | `'planning'` | CK in (`planning`, `venue_search`, `resource_search`). What the run is for (migration 7) |
 | status | varchar(32) | no | `'Queued'` | CK in (`Queued`, `Running`, `Succeeded`, `Failed`, `TimedOut`, `Cancelled`, `AwaitingReview`) |
 | progress_step ➕ | varchar(64) | yes | | Last step the AI service reported |
 | progress_percent ➕ | integer | no | 0 | `CK BETWEEN 0 AND 100` |
@@ -620,7 +621,7 @@ Columns marked ➕ are additions beyond the brief; each one is justified in its 
 | tokens_used | integer | no | 0 | `CK >= 0` |
 - **IX** `ix_ai_workflows_event_id`, `ix_ai_workflows_event_request_id`, `ix_ai_workflows_triggered_by`,
   `ix_ai_workflows_active (started_at) WHERE status IN ('Queued','Running')` (timeout watchdog),
-  `ux_ai_workflows_one_active_per_event (event_id) WHERE status IN ('Queued','Running')` (at most one planning run per event).
+  `ux_ai_workflows_one_active_per_event_kind (event_id, kind) WHERE status IN ('Queued','Running')` (at most one active run per event and kind; migration 7 replaced `ux_ai_workflows_one_active_per_event`).
 
 #### 32. `ai_workflow_steps`: Profile M
 | Column | Type | Null | Default | Notes |
@@ -1080,7 +1081,7 @@ Because the row lock is held until commit, two allocations for the same item can
 ### 5.5 AI callbacks
 Every callback names its dispatch and is applied under the event and run locks; a stale one is refused.
 `ux_ai_workflow_steps_workflow_id_step_key` makes callbacks idempotent: `INSERT … ON CONFLICT (workflow_id, step_key) DO NOTHING`,
-then a conditional status update. `ux_ai_workflows_one_active_per_event` prevents concurrent planning runs for one event.
+then a conditional status update. `ux_ai_workflows_one_active_per_event_kind` prevents two concurrent runs of the same kind for one event; a planning, a venue and a resource run may be active together.
 
 ### 5.6 Refresh-token rotation (Phase 03)
 `UPDATE refresh_tokens SET revoked_at=now(), revoke_reason='Rotated', replaced_by_token_id=$2 WHERE id=$1 AND revoked_at IS NULL`.
@@ -1405,6 +1406,18 @@ Notes:
 Why migration 6 was needed: a run has to record how far it got, how often it was sent and which dispatch may still
 report on it, and a finished run that waits for a person is not `Succeeded`. No table is added (still 52) and no
 existing row changes. The indexes on active runs still cover only `Queued` and `Running`.
+
+| # | Migration | Contents | Kind |
+|---|---|---|---|
+| 7 | `RunKind` (Phase 16) | `ai_workflows.kind` (varchar(32) NOT NULL, default `planning`, `ck_ai_workflows_kind`), backfilled in the same migration (`venue_search` for runs with a `venue_search` step row, everything else `planning`); `ux_ai_workflows_one_active_per_event_kind (event_id, kind)` replaces `ux_ai_workflows_one_active_per_event`. Includes `Down()` (cancels, never deletes, all but the newest active run of an event so the old index can return). | EF-generated plus raw SQL for the backfill |
+
+Why migration 7 was needed: Phase 15 recognised a venue run by a step row, which made every list query join
+`ai_workflow_steps` and left no room for a third kind. A real column is cheaper and checkable. The same change
+relaxes "one active run per event" to "one active run per event and kind" so a venue run and a resource run can be
+active together; a new run never cancels another kind. Expand-style: the column has a default, so code from before the
+migration keeps inserting valid `planning` rows. No table is added (still 52); no row is deleted. The step row of a
+venue run stays, because it holds the run's candidate snapshot. The app role needs no new grant (table-level grants
+already cover the column); run `db-grant.ps1` after migrating as always.
 
 ---
 

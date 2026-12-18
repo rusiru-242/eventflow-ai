@@ -480,4 +480,8 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - **Logs** hold run ids, steps, timings and sanitised errors: no tokens, keys, prompts or model output.
 - **Exposure:** `/health/live` and `/health/ready` are open and say nothing about the inside. The service is meant for
   an internal network only.
-
+- **Resource agent (Phase 16, [ADR 0008](adr/0008-resource-agent-and-equipment-list.md)).** Equipment descriptions are
+  staff-written, untrusted text, scrubbed and sent as delimited data. The model sees no prices, may choose only supplied
+  items, and a model-supplied cost fails intake. The quantity is clamped to a backend band. The service identity cannot
+  call the allocation endpoints (401/403); only the organizer who owns the event can request holds, each line through
+  the existing allocation service (lock order, stock check, audit), and only a resource manager confirms.

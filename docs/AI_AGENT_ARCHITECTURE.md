@@ -42,3 +42,14 @@ collect candidates, score venues, validate scores, submit shortlist; the Fake mo
 calls Google. The API validates the result again, recomputes the ranking (the model can move a venue by at most 20 of
 100 points) and rebuilds every fact from the live venue. If the run fails, is rejected or hits its quota, the
 rule-based list stays. Fixtures in `ai-service/tests/fixtures/venue` are synthetic, not recordings of Gemini.
+
+## Resource agent (Phase 16)
+
+The backend builds the need lines (organizer entries, else the newest alive plan's equipment needs, else the request's
+wishes), matches them to the active catalog, reads availability at the exact peak and prices every line
+([ADR 0008](adr/0008-resource-agent-and-equipment-list.md)). The resource agent receives each need with its candidate
+items as delimited data (no prices) and the quantity band, and chooses items with a short reason, caveats and an
+optional substitution note. Its graph is collect needs, baseline quantities, suggest equipment, validate choices, submit
+resources; it rejects its own answer when an item is not a candidate, an item repeats or a total is out of band, and the
+API checks again and clamps. Runs have a `kind`; a resource run, a venue run and a planning run may be active together.
+If the run fails, is rejected or hits its quota, the rule-based list stays. Fixtures in `ai-service/tests/fixtures/resource` are synthetic.

@@ -41,6 +41,8 @@ class FakeModel(PydanticAiModel):
     @staticmethod
     def _default(messages: list[ModelMessage]) -> str:
         data = json.loads(unwrap_data(_user_prompt(messages)))
+        if "needs" in data:
+            return json.dumps(demo_resource_answer(data))
         return json.dumps(demo_venue_scores(data) if "candidates" in data else demo_plan(data))
 
 
@@ -137,3 +139,28 @@ def demo_venue_scores(data: dict[str, Any]) -> dict[str, Any]:
             }
         )
     return {"scores": scores, "note": "Demo scores from the Fake model."}
+
+
+def demo_resource_answer(data: dict[str, Any]) -> dict[str, Any]:
+    """Scripted, deterministic choices: the first candidate that is free (else the first), at the baseline quantity."""
+    lines = []
+    for need in data.get("needs", []):
+        candidates = need.get("candidates", [])
+        if not candidates:
+            continue
+        chosen = next((c for c in candidates if int(c.get("available", 0)) > 0), candidates[0])
+        shortage = int(chosen.get("available", 0)) < int(need["baselineQuantity"])
+        lines.append(
+            {
+                "needKey": need["needKey"],
+                "choices": [
+                    {
+                        "equipmentId": chosen["equipmentId"],
+                        "quantity": int(need["baselineQuantity"]),
+                        "reason": "Demo choice from the Fake model: no AI judgement was used.",
+                        "caveats": ["Not enough is free at the busiest moment."] if shortage else [],
+                    }
+                ],
+            }
+        )
+    return {"lines": lines, "note": "Demo choices from the Fake model."}

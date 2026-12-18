@@ -168,6 +168,32 @@ test('finding a venue shows the rule-based shortlist, explains the missing AI an
   expect(api.unexpected).toEqual([])
 })
 
+test('finding equipment shows the rule-based list, explains the missing AI and requests a hold only after a confirmation', async ({
+  page,
+}) => {
+  const problems = watchProblems(page)
+  const api = await signInAsOrganizer(page)
+  await createEvent(page, 'Equipment Hunt')
+
+  await openTab(page, 'Find equipment')
+  await expect(page.getByText('Rule-based', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chairs', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Improve with AI' }).click()
+  await expect(page.getByText(/AI service is not connected/).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(page.getByText('Every line was dismissed')).toBeVisible()
+  await page.getByRole('button', { name: /Show 1 dismissed/ }).click()
+
+  await page.getByRole('button', { name: 'Request allocation' }).click()
+  await expect(page.getByRole('alertdialog').getByText(/72 hours/)).toBeVisible()
+  await confirm(page, 'Request allocation')
+  await expect(page.getByText(/Held: \d+ × Banquet chair/)).toBeVisible()
+  expect(problems).toEqual([])
+  expect(api.unexpected).toEqual([])
+})
+
 test('a stale save says the event was changed elsewhere', async ({ page }) => {
   await signInAsOrganizer(page)
   await createEvent(page, 'Stale Draft')
@@ -205,6 +231,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['Approvals', 'Approval requests'],
       ['Attendees', 'Attendees'],
       ['Find venue', 'Find a venue'],
+      ['Find equipment', 'Find equipment'],
       ['AI planning', 'Planning request'],
     ]
     for (const [tab, heading] of pages) {

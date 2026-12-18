@@ -9,6 +9,7 @@ import { EventActions } from '@/features/organizer/event-actions'
 import { ApprovalsTab } from '@/features/organizer/tabs/approvals-tab'
 import { AttendeesTab } from '@/features/organizer/tabs/attendees-tab'
 import { BudgetTab } from '@/features/organizer/tabs/budget-tab'
+import { FindEquipmentTab } from '@/features/organizer/tabs/find-equipment-tab'
 import { FindVenueTab } from '@/features/organizer/tabs/find-venue-tab'
 import { OverviewTab } from '@/features/organizer/tabs/overview-tab'
 import { PlanningTab, ProposalTab } from '@/features/organizer/tabs/planning-tab'
@@ -44,6 +45,12 @@ const TABS = [
     permissions: ['attendees.read_own_events', 'attendees.read_any'],
   },
   { path: 'find-venue', label: 'Find venue', Component: FindVenueTab, permissions: ['planning.submit_own'] },
+  {
+    path: 'find-equipment',
+    label: 'Find equipment',
+    Component: FindEquipmentTab,
+    permissions: ['planning.submit_own'],
+  },
   { path: 'planning', label: 'AI planning', Component: PlanningTab, permissions: ['planning.submit_own'] },
   { path: 'proposal', label: 'AI proposal', Component: ProposalTab, permissions: ['proposals.read_own'], hidden: true },
 ] as const satisfies readonly {

@@ -1,0 +1,113 @@
+{
+  "name": "duplicate_ids_repaired",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "expectedAttendance": 120,
+      "timeZone": "Asia/Colombo",
+      "currency": "LKR"
+    },
+    "window": {
+      "from": "2027-06-12T04:00:00Z",
+      "to": "2027-06-12T08:00:00Z"
+    },
+    "needs": [
+      {
+        "key": "chair",
+        "label": "Chairs",
+        "notes": null,
+        "baselineQuantity": 120,
+        "band": {
+          "min": 90,
+          "max": 150
+        },
+        "candidates": [
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+            "name": "Banquet chair",
+            "category": "Furniture",
+            "description": null,
+            "isSerialized": false,
+            "capacity": 100,
+            "available": 600,
+            "dailyRate": "150.00",
+            "currency": "LKR"
+          },
+          {
+            "equipmentId": "cccccccc-0000-0000-0000-000000000002",
+            "name": "Folding chair",
+            "category": "Furniture",
+            "description": null,
+            "isSerialized": false,
+            "capacity": 100,
+            "available": 200,
+            "dailyRate": "90.00",
+            "currency": "LKR"
+          }
+        ]
+      }
+    ]
+  },
+  "model_outputs": [
+    {
+      "lines": [
+        {
+          "needKey": "chair",
+          "choices": [
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+              "quantity": 60,
+              "reason": "Fits the need.",
+              "caveats": []
+            },
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+              "quantity": 60,
+              "reason": "Fits the need.",
+              "caveats": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "needKey": "chair",
+          "choices": [
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000001",
+              "quantity": 60,
+              "reason": "Fits the need.",
+              "caveats": []
+            },
+            {
+              "equipmentId": "cccccccc-0000-0000-0000-000000000002",
+              "quantity": 60,
+              "reason": "Fits the need.",
+              "caveats": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 2,
+    "lines": {
+      "chair": [
+        [
+          "cccccccc-0000-0000-0000-000000000001",
+          60
+        ],
+        [
+          "cccccccc-0000-0000-0000-000000000002",
+          60
+        ]
+      ]
+    },
+    "retry_mentions": "chosen more than once"
+  }
+}

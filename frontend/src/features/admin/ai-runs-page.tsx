@@ -5,42 +5,65 @@ import { Pager } from '@/components/pager'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { StatusBadge } from '@/components/status-badge'
 import { PAGE_SIZE, SelectField } from '@/features/admin/ui'
-import { useAiRuns } from '@/features/ai/api'
-import { durationLabel, stepLabel } from '@/features/ai/labels'
+import { useAiRuns, type RunKind } from '@/features/ai/api'
+import { durationLabel, kindLabel, stepLabel } from '@/features/ai/labels'
 import type { AiWorkflowStatus } from '@/lib/api/types'
 import { formatDateTime } from '@/lib/dates'
 import { usePageMeta } from '@/lib/seo'
 import { statusLabel } from '@/lib/statuses'
 
 const STATUSES = ['Queued', 'Running', 'AwaitingReview', 'Failed', 'Cancelled'] as const
+const KINDS: readonly RunKind[] = ['planning', 'venue_search', 'resource_search']
 const ZONE = 'UTC'
 
-/** /admin/ai-workflows: every AI run (planning and venue search), newest first. */
+/** /admin/ai-workflows: every AI run (planning, venue and equipment search), newest first. */
 export function AiRunsPage() {
   usePageMeta({ title: 'AI workflows' })
   const [status, setStatus] = useState<AiWorkflowStatus | ''>('')
+  const [kind, setKind] = useState<RunKind | ''>('')
   const [page, setPage] = useState(1)
-  const runs = useAiRuns({ page, pageSize: PAGE_SIZE, ...(status ? { status } : {}) })
+  const runs = useAiRuns({ page, pageSize: PAGE_SIZE, ...(status ? { status } : {}), ...(kind ? { kind } : {}) })
 
   return (
     <>
-      <PageHeader title="AI workflows" description="Planning and venue-search runs, newest first. Times are UTC." />
-      <SelectField
-        label="Status"
-        className="max-w-60"
-        value={status}
-        onChange={(e) => {
-          setStatus(e.target.value as AiWorkflowStatus | '')
-          setPage(1)
-        }}
-      >
-        <option value="">All</option>
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {statusLabel(s)}
-          </option>
-        ))}
-      </SelectField>
+      <PageHeader
+        title="AI workflows"
+        description="Planning, venue-search and equipment-search runs, newest first. Times are UTC."
+      />
+      <div className="flex flex-wrap gap-4">
+        <SelectField
+          label="Kind"
+          className="w-60"
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value as RunKind | '')
+            setPage(1)
+          }}
+        >
+          <option value="">All</option>
+          {KINDS.map((k) => (
+            <option key={k} value={k}>
+              {kindLabel(k)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Status"
+          className="w-60"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as AiWorkflowStatus | '')
+            setPage(1)
+          }}
+        >
+          <option value="">All</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {statusLabel(s)}
+            </option>
+          ))}
+        </SelectField>
+      </div>
       {runs.isPending ? (
         <LoadingState label="Loading runs…" />
       ) : runs.isError ? (
@@ -60,8 +83,7 @@ export function AiRunsPage() {
                     {run.eventTitle}
                   </Link>
                   <span className="text-xs text-muted-foreground">
-                    {run.kind === 'venue_search' ? 'Venue search' : 'Planning'} · {formatDateTime(run.createdAt, ZONE)}{' '}
-                    ·{' '}
+                    {kindLabel(run.kind)} · {formatDateTime(run.createdAt, ZONE)} ·{' '}
                     {run.isSample
                       ? 'Sample definition, never run'
                       : `${run.progressStep ? stepLabel(run.progressStep) : 'Not started'} · ${String(run.progressPercent)}%`}
