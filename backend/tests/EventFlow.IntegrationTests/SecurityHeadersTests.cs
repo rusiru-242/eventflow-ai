@@ -34,6 +34,28 @@ public class SecurityHeadersTests : IClassFixture<SecurityHeadersTests.SwaggerAp
     }
 
     [Fact]
+    public async Task Permissions_policy_is_sent_and_signed_in_responses_are_not_cacheable()
+    {
+        using var anonymous = await _client.GetAsync(new Uri("/api/v1/ping", UriKind.Relative));
+        Header(anonymous, "Permissions-Policy").Should().Contain("camera=()").And.Contain("microphone=()").And.Contain("geolocation=()");
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/v1/me", UriKind.Relative));
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "x");
+        using var signedIn = await _client.SendAsync(request);
+        Header(signedIn, "Cache-Control").Should().Contain("no-store");
+    }
+
+    [Fact]
+    public async Task Hsts_is_sent_on_https_requests_outside_development_and_never_on_plain_http()
+    {
+        using var https = await _client.GetAsync(new Uri("https://api.example.test/api/v1/ping"));
+        Header(https, "Strict-Transport-Security").Should().Contain("max-age=31536000").And.Contain("includeSubDomains");
+
+        using var http = await _client.GetAsync(new Uri("http://api.example.test/api/v1/ping"));
+        Header(http, "Strict-Transport-Security").Should().BeEmpty("HSTS over plain HTTP would be ignored and is not sent");
+    }
+
+    [Fact]
     public async Task Swagger_ui_gets_a_policy_that_allows_its_own_assets_only()
     {
         var page = await _client.GetAsync(new Uri("/swagger/index.html", UriKind.Relative));

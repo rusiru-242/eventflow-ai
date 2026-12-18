@@ -19,6 +19,9 @@ internal static class SecurityHeaders
         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
+    /// <summary>The API needs no browser capability at all.</summary>
+    public const string PermissionsPolicy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()";
+
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
         app.Use((context, next) =>
         {
@@ -29,6 +32,13 @@ internal static class SecurityHeaders
                 headers.XContentTypeOptions = "nosniff";
                 headers.XFrameOptions = "DENY";
                 headers["Referrer-Policy"] = "no-referrer";
+                headers["Permissions-Policy"] = PermissionsPolicy;
+                if (context.Request.Headers.ContainsKey(Microsoft.Net.Http.Headers.HeaderNames.Authorization))
+                {
+                    // Responses to signed-in callers hold personal data: no shared or browser cache may keep them.
+                    headers.CacheControl = "no-store";
+                }
+
                 headers.ContentSecurityPolicy = context.Request.Path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase)
                     ? SwaggerCsp
                     : ApiCsp;

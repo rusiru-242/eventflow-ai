@@ -122,10 +122,22 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// HSTS (outside Development; only sent on HTTPS requests, as seen through the trusted forwarded headers).
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = true;
+});
+
 var app = builder.Build();
 
 // First, so the client IP and scheme are right for everything below (only trusted proxies are honoured).
 app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
