@@ -13,10 +13,11 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: /real-api[\w-]*\.spec\.ts/,
   workers: 1,
-  reporter: 'list',
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],
     baseURL: process.env.REAL_WEB_URL ?? 'http://localhost:4175',
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
 })
