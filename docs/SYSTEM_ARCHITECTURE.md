@@ -516,3 +516,9 @@ The API client and models are written by hand against `openapi/v1.json` (only th
 notifications use a small SignalR JSON-protocol client over a WebSocket: it negotiates through the authenticated HTTP
 client, reconnects with backoff (1 to 30 s) and on resume, and reloads after each connect. The camera and the hub
 socket sit behind providers, so tests replace them.
+
+### Equipment list flow (Phase 16)
+`GET /events/{id}/resource-proposal` is rule-based and always works. `POST .../runs` queues a `resource_search` run (a
+column on `ai_workflows`, one active run per event and kind); the dispatcher attaches the closed candidate set, the AI
+service answers with `resourceProposal`, the API validates and recomputes, and the outbox sends
+`ai.resource_proposal_ready`. `POST .../allocations` holds line by line through `AllocationService`; a resource manager confirms.

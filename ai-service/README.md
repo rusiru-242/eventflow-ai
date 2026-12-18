@@ -126,3 +126,9 @@ Fake model gives scripted scores, so tests and CI need no key. Fixtures: `tests/
 
 The API-side settings are `AiService:MaxVenueCandidates` (10), `AiService:MaxCapacityFactor` (10) and
 `AiService:DefaultBudgetSharePercent` (50). Design: [ADR 0007](../docs/adr/0007-venue-agent-and-shortlist.md).
+
+## Resource agent (Phase 16)
+Chooses catalog items for each need from the candidates the backend supplies, inside a quantity band. Graph:
+`collect_needs → baseline_quantities → suggest_equipment → validate_choices → submit_resources`. Budget variable:
+`AI_AGENT_DAILY_BUDGET_RESOURCE` (default 15). The Fake model is scripted (`demo_resource_answer`); fixtures live in
+`tests/fixtures/resource` (synthetic). No prices are sent to the model.
