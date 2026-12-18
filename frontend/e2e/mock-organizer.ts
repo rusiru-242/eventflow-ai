@@ -89,6 +89,8 @@ interface OrganizerEvent {
   budget: Budget | null
   approvals: EventApproval[]
   requests: EventRequest[]
+  /** Need keys of the equipment list that were held through the list (only the demo chair line). */
+  resourceHolds: Set<string>
   history: EventHistoryEntry[]
 }
 
@@ -471,6 +473,7 @@ export function createOrganizerMock(options: {
         budget: null,
         approvals: [],
         requests: [],
+        resourceHolds: new Set<string>(),
         history: [{ toStatus: 'Draft', changedBy: organizerId, reason: null, changedAt: now }],
       })
       return reply.json(201, event)
@@ -830,6 +833,90 @@ export function createOrganizerMock(options: {
       }
       case 'POST venue-shortlist/runs':
         return reply.problem(501, 'AI is not enabled.', 'ai-not-enabled')
+      case 'GET resource-proposal':
+      case 'GET resource-proposal/': {
+        // The rule-based list: one demo need (chairs for the crowd); the AI part is never available in this mock.
+        const from = e.startsAt ?? new Date().toISOString()
+        const to = e.endsAt ?? from
+        const held = o.resourceHolds.has('chair')
+        const quantity = Math.max(1, e.expectedAttendance)
+        return reply.json(200, {
+          eventId: e.id,
+          provenance: 'rule_based',
+          window: { from, to },
+          currency: CURRENCY,
+          attendees: e.expectedAttendance,
+          lines: [
+            {
+              needKey: 'chair',
+              label: 'Chairs',
+              source: 'organizer',
+              baselineQuantity: quantity,
+              band: { min: Math.max(1, Math.floor(quantity * 0.75)), max: Math.ceil(quantity * 1.25) },
+              items: [
+                {
+                  equipmentId: 'q-chair',
+                  rank: 1,
+                  name: 'Banquet chair',
+                  sku: 'DEMO-CHAIR',
+                  category: 'Furniture',
+                  isSerialized: false,
+                  quantity,
+                  capacity: 600,
+                  peakDemand: held ? quantity : 0,
+                  available: held ? 600 - quantity : 600,
+                  shortage: 0,
+                  dailyRate: '150.00',
+                  days: 1,
+                  lineCost: money(150 * quantity),
+                  currency: CURRENCY,
+                  heldByEvent: held ? quantity : 0,
+                  reason: 'Best match for “Chairs”: plenty free at the busiest moment.',
+                  caveats: [],
+                  availability: 'available',
+                },
+              ],
+              alternatives: [],
+              shortage: 0,
+              lineTotal: money(150 * quantity),
+              status: 'ok',
+            },
+          ],
+          grandTotal: money(150 * quantity),
+          totalShortage: 0,
+          exclusions: { considered: 1, inactive: 0, otherCurrency: 0, noMatch: 0 },
+          ai: { state: 'not_enabled' },
+          filters: { setupMinutes: 0, teardownMinutes: 0 },
+          stale: false,
+          computedAt: new Date().toISOString(),
+        })
+      }
+      case 'POST resource-proposal/runs':
+        return reply.problem(501, 'AI is not enabled.', 'ai-not-enabled')
+      case 'POST resource-proposal/allocations': {
+        const input = request.postDataJSON() as {
+          lines: { needKey: string; items: { equipmentId: string; quantity: number }[] }[]
+        }
+        o.resourceHolds.add('chair')
+        return reply.json(200, {
+          eventId: e.id,
+          held: input.lines.length,
+          notHeld: 0,
+          lines: input.lines.map((l) => ({
+            needKey: l.needKey,
+            outcome: 'held',
+            holds: l.items.map((i) => ({
+              allocationId: nextId('al'),
+              equipmentId: i.equipmentId,
+              equipmentName: 'Banquet chair',
+              quantity: i.quantity,
+              holdExpiresAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
+              cost: money(150 * i.quantity),
+            })),
+            total: money(150 * input.lines.reduce((n, x) => n + x.items.reduce((m, i) => m + i.quantity, 0), 0)),
+          })),
+        })
+      }
       case 'GET planning-requests':
         return reply.json(200, o.requests)
       case 'POST planning-requests': {

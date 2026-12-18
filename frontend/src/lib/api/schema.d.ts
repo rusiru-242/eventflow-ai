@@ -274,6 +274,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/resource-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The equipment list for the event's window: one line per need (from the newest plan, the planning request and the optional need=Category[:quantity] parameters), with catalog items, quantities, availability at the exact peak, shortages and backend-computed LKR costs. source=rules is always the rule-based list; otherwise the latest validated AI list (availability read now), else the rule-based list with the AI state. Nothing is held. */
+        get: operations["GetResourceProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/resource-proposal/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the resource agent to improve the equipment list (own events, planning.submit_own). 409 no-candidates when there is no need or no matching item, 409 while another resource run is active (a venue or planning run may run at the same time), 501 ai-not-enabled when the AI service is not configured. The agent only chooses among the backend's catalog items; holding equipment stays a separate, human action. */
+        post: operations["QueueResourceRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/resource-proposal/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Requests holds for need lines of the list, each line on its own through the allocation service (the event's own organizer; Idempotency-Key required). Every line has an outcome: held (with its holds and expiry), shortage (409 insufficient-stock for that line) or refused (the problem type and title); a line that is not held changes nothing and does not affect the others. Nothing is confirmed here: a resource manager confirms the holds. */
+        post: operations["RequestResourceAllocations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/planning-requests": {
         parameters: {
             query?: never;
@@ -2515,6 +2566,18 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        AllocationHold: {
+            /** Format: uuid */
+            allocationId: string;
+            /** Format: uuid */
+            equipmentId: string;
+            equipmentName: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            cost: string;
+        };
         AllocationItemInput: {
             /** Format: uuid */
             equipmentId: string;
@@ -3826,6 +3889,7 @@ export interface components {
             complianceFlags: components["schemas"]["ComplianceFlag"][];
             plan?: components["schemas"]["PlanningSection"];
             venueShortlist?: components["schemas"]["VenueShortlistInput"];
+            resourceProposal?: components["schemas"]["ResourceProposalInput"];
         };
         ProposalSubmissionResponse: {
             /** Format: uuid */
@@ -3860,6 +3924,7 @@ export interface components {
             plan?: components["schemas"]["PlanningSection"];
             validation?: components["schemas"]["ProposalValidationResult"][] | null;
             venueShortlist?: components["schemas"]["VenueShortlistSection"];
+            resourceProposal?: components["schemas"]["ResourceProposalSection"];
         };
         ProposalValidationResponse: {
             /** Format: uuid */
@@ -4128,6 +4193,146 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        ResourceAllocationItem: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        ResourceAllocationLine: {
+            needKey: string;
+            items: components["schemas"]["ResourceAllocationItem"][];
+        };
+        ResourceAllocationRequest: {
+            lines: components["schemas"]["ResourceAllocationLine"][];
+            /** Format: int32 */
+            setupMinutes: number;
+            /** Format: int32 */
+            teardownMinutes: number;
+        };
+        ResourceAllocationResponse: {
+            /** Format: uuid */
+            eventId: string;
+            lines: components["schemas"]["ResourceLineOutcome"][];
+            /** Format: int32 */
+            held: number;
+            /** Format: int32 */
+            notHeld: number;
+        };
+        ResourceAlternative: {
+            /** Format: uuid */
+            equipmentId: string;
+            name: string;
+            category: string;
+            isSerialized: boolean;
+            /** Format: int32 */
+            available: number;
+            dailyRate: string;
+            currency: string;
+        };
+        ResourceBand: {
+            /** Format: int32 */
+            min: number;
+            /** Format: int32 */
+            max: number;
+        };
+        ResourceChoiceInput: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            quantity: number;
+            reason: string;
+            caveats?: string[] | null;
+            substitutionNote?: string | null;
+            estimatedCost?: string | null;
+        };
+        ResourceExclusions: {
+            /** Format: int32 */
+            considered: number;
+            /** Format: int32 */
+            inactive: number;
+            /** Format: int32 */
+            otherCurrency: number;
+            /** Format: int32 */
+            noMatch: number;
+        };
+        ResourceFilters: {
+            /** Format: int32 */
+            attendees?: number | null;
+            /** Format: int32 */
+            setupMinutes: number;
+            /** Format: int32 */
+            teardownMinutes: number;
+            needs?: components["schemas"]["ResourceNeedEntry"][] | null;
+        };
+        ResourceItem: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            rank: number;
+            name: string;
+            sku: string;
+            category: string;
+            isSerialized: boolean;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            peakDemand: number;
+            /** Format: int32 */
+            available: number;
+            /** Format: int32 */
+            shortage: number;
+            dailyRate: string;
+            /** Format: int32 */
+            days: number;
+            lineCost: string;
+            currency: string;
+            /** Format: int32 */
+            heldByEvent: number;
+            reason?: string | null;
+            caveats: string[];
+            substitutionNote?: string | null;
+            availability: string;
+        };
+        ResourceLine: {
+            needKey: string;
+            label: string;
+            source: string;
+            notes?: string | null;
+            /** Format: int32 */
+            baselineQuantity: number;
+            band: components["schemas"]["ResourceBand"];
+            /** Format: int32 */
+            requestedQuantity?: number | null;
+            items: components["schemas"]["ResourceItem"][];
+            alternatives: components["schemas"]["ResourceAlternative"][];
+            /** Format: int32 */
+            shortage: number;
+            lineTotal: string;
+            status: string;
+            note?: string | null;
+        };
+        ResourceLineInput: {
+            needKey: string;
+            choices: components["schemas"]["ResourceChoiceInput"][];
+            note?: string | null;
+        };
+        ResourceLineOutcome: {
+            needKey: string;
+            outcome: string;
+            holds: components["schemas"]["AllocationHold"][];
+            total?: string | null;
+            problem?: string | null;
+            message?: string | null;
+        };
+        ResourceNeedEntry: {
+            category: string;
+            /** Format: int32 */
+            quantity?: number | null;
+            notes?: string | null;
+        };
         ResourcePlanLine: {
             /** Format: uuid */
             equipmentId: string;
@@ -4137,6 +4342,54 @@ export interface components {
             alternatives: string[];
             /** Format: int32 */
             shortage: number;
+        };
+        ResourceProposalInput: {
+            lines: components["schemas"]["ResourceLineInput"][];
+            note?: string | null;
+        };
+        ResourceProposalResponse: {
+            /** Format: uuid */
+            eventId: string;
+            provenance: string;
+            window: components["schemas"]["TimeWindowDto"];
+            currency: string;
+            /** Format: int32 */
+            attendees: number;
+            lines: components["schemas"]["ResourceLine"][];
+            grandTotal: string;
+            /** Format: int32 */
+            totalShortage: number;
+            exclusions: components["schemas"]["ResourceExclusions"];
+            note?: string | null;
+            ai: components["schemas"]["VenueAiState"];
+            filters: components["schemas"]["ResourceFilters"];
+            stale: boolean;
+            /** Format: date-time */
+            computedAt: string;
+        };
+        ResourceProposalSection: {
+            provenance: string;
+            window: components["schemas"]["TimeWindowDto"];
+            lines: components["schemas"]["ResourceLine"][];
+            note?: string | null;
+            filters: components["schemas"]["ResourceFilters"];
+        };
+        ResourceRunInput: {
+            /** Format: int32 */
+            attendees?: number | null;
+            /** Format: int32 */
+            setupMinutes: number;
+            /** Format: int32 */
+            teardownMinutes: number;
+            needs?: components["schemas"]["ResourceNeedEntry"][] | null;
+        };
+        ResourceRunResult: {
+            /** Format: uuid */
+            runId: string;
+            /** Format: int32 */
+            needs: number;
+            /** Format: int32 */
+            candidates: number;
         };
         RolePermissions: {
             /** Format: uuid */
@@ -5241,6 +5494,179 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetResourceProposal: {
+        parameters: {
+            query?: {
+                attendees?: number;
+                setupMinutes?: number;
+                teardownMinutes?: number;
+                need?: string[];
+                source?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceProposalResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    QueueResourceRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourceRunInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceRunResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestResourceAllocations: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique value per operation (for example a UUID). Retries with the same key and body replay the first response. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourceAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceAllocationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

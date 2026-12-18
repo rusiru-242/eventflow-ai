@@ -4,6 +4,11 @@ export function stepLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** A run's kind as the admin monitor shows it. */
+export function kindLabel(kind: string): string {
+  return kind === 'venue_search' ? 'Venue search' : kind === 'resource_search' ? 'Equipment search' : 'Planning'
+}
+
 /** 850 → "850 ms", 4250 → "4.3 s", 95000 → "1 min 35 s". */
 export function durationLabel(ms: number): string {
   if (ms < 1000) return `${String(Math.round(ms))} ms`

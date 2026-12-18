@@ -160,6 +160,12 @@ export type AiWorkflowStatus = Schemas['AiWorkflowStatus']
 // Venue shortlist (Phase 15)
 export type VenueShortlist = Schemas['VenueShortlistResponse']
 export type VenueShortlistEntry = Schemas['VenueShortlistEntry']
+// Equipment list (Phase 16)
+export type ResourceProposal = Schemas['ResourceProposalResponse']
+export type ResourceLine = Schemas['ResourceLine']
+export type ResourceItem = Schemas['ResourceItem']
+export type ResourceAllocationResponse = Schemas['ResourceAllocationResponse']
+export type ResourceLineOutcome = Schemas['ResourceLineOutcome']
 // Planning proposals (Phase 14)
 export type PlanningSection = Schemas['PlanningSection']
 export type ProposalValidationResult = Schemas['ProposalValidationResult']
