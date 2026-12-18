@@ -13,7 +13,7 @@ import { usePageMeta } from '@/lib/seo'
 import { statusLabel } from '@/lib/statuses'
 
 const STATUSES = ['Queued', 'Running', 'AwaitingReview', 'Failed', 'Cancelled'] as const
-const KINDS: readonly RunKind[] = ['planning', 'venue_search', 'resource_search']
+const KINDS: readonly RunKind[] = ['planning', 'venue_search', 'resource_search', 'budget_check']
 const ZONE = 'UTC'
 
 /** /admin/ai-workflows: every AI run (planning, venue and equipment search), newest first. */

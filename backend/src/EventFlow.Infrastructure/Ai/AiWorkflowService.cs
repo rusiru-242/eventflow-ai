@@ -59,8 +59,8 @@ public sealed class AiWorkflowService(
     private static string Link(Guid eventId, string kind) => kind switch
     {
         AiWorkflowKinds.Planning => $"/organizer/events/{eventId}/planning",
-        AiWorkflowKinds.VenueSearch => $"/organizer/events/{eventId}/venue-shortlist",
-        AiWorkflowKinds.ResourceSearch => $"/organizer/events/{eventId}/equipment-list",
+        AiWorkflowKinds.VenueSearch => $"/organizer/events/{eventId}/find-venue",
+        AiWorkflowKinds.ResourceSearch => $"/organizer/events/{eventId}/find-equipment",
         _ => $"/organizer/events/{eventId}/budget-check",
     };
 

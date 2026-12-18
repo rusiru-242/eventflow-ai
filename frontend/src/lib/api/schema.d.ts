@@ -274,6 +274,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/budget-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The budget compliance check: every rule's current backend result, a template explanation per rule, closed candidate fixes with their recomputed effect, and the approval outlook. source=rules is always the rule-based check; otherwise the latest validated AI advice when it still matches the budget, else the rule-based check with the AI state. The backend's rule results are the only authority; nothing is changed. */
+        get: operations["GetBudgetCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget-check/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the budget agent to explain the rules and rank the backend's candidate fixes (own events in Draft or ChangesRequested, planning.submit_own). 409 no-candidates when every rule passes, 409 while another budget run is active, 429 ai-event-cap when the event's daily AI run cap is reached, 501 ai-not-enabled when the AI service is not configured. The agent never changes the budget. */
+        post: operations["QueueBudgetRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/budget-check/fixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applies one candidate fix through the budget service (the event's own organizer, budgets.manage_own; Idempotency-Key required). The fix must still be a candidate of the current budget and, when given, the fingerprint of the check the organizer saw must still match, else 409 stale-fix. The change is one audited budget change: all or nothing. */
+        post: operations["ApplyBudgetFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/resource-proposal": {
         parameters: {
             query?: never;
@@ -660,6 +711,74 @@ export interface paths {
         put?: never;
         /** Asks the venue agent to improve the shortlist (own events, planning.submit_own). 409 no-candidates when the rule-based search finds none, 409 while another run is active, 501 ai-not-enabled when the AI service is not configured. The agent only ranks the backend's candidates; holding a venue stays a separate, human action. */
         post: operations["QueueVenueShortlistRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/ai-workflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The guided AI-assisted setup of an event: the stages (plan, venue shortlist, equipment list, budget check) with their latest run, status and provenance, the human checkpoints read from the real plan, bookings and budget, the event's AI quota and a suggested next action. Derived from the runs; nothing advances by itself. */
+        get: operations["GetEventAiWorkflow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/ai-workflow/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts the named stages (venue_search, resource_search, budget_check) side by side, each through its own agent endpoint's rules. Every stage has its own outcome (started, or the reason it was refused); one refusal never stops another. 429 ai-event-cap is reported per stage. */
+        post: operations["StartAiWorkflowStages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/ai-workflow/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels every queued or running AI run of the event. Holds, allocations, accepted plans and budget lines are left exactly as they are; those are released by their own owners. */
+        post: operations["CancelAiWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{id}/ai-assistance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What AI took part in the event behind an approval request: the runs that took place, the human actions that used AI output (from the audit trail) and the AI's rule explanations. The rule results of the request stay the only compliance verdict. Visibility follows the approval detail. */
+        get: operations["GetApprovalAiAssistance"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2539,6 +2658,17 @@ export interface components {
             summary: unknown;
             error?: string | null;
         };
+        AiWorkflowView: {
+            /** Format: uuid */
+            eventId: string;
+            aiEnabled: boolean;
+            stages: components["schemas"]["WorkflowStage"][];
+            checkpoints: components["schemas"]["WorkflowCheckpoint"][];
+            quota: components["schemas"]["WorkflowQuota"];
+            nextAction?: string | null;
+            hasActiveRuns: boolean;
+            note: string;
+        };
         AllocationCalendarItem: {
             /** Format: uuid */
             id: string;
@@ -2634,6 +2764,17 @@ export interface components {
         };
         /** @enum {string} */
         ApprovalAppliesTo: "Proposal" | "ManualEvent";
+        ApprovalAssistance: {
+            /** Format: uuid */
+            approvalId: string;
+            /** Format: uuid */
+            eventId: string;
+            used: boolean;
+            runs: components["schemas"]["AssistanceRun"][];
+            humanActions: components["schemas"]["AssistanceAction"][];
+            ruleExplanations: components["schemas"]["AssistanceExplanation"][];
+            statement: string;
+        };
         ApprovalBudgetSummary: {
             /** Format: uuid */
             id: string;
@@ -2765,6 +2906,30 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        AssistanceAction: {
+            action: string;
+            description: string;
+            /** Format: uuid */
+            actorId?: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        AssistanceExplanation: {
+            ruleCode: string;
+            text: string;
+        };
+        AssistanceRun: {
+            kind: string;
+            title: string;
+            status: string;
+            /** Format: uuid */
+            runId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            ai: boolean;
+        };
         AttendeeResponse: {
             /** Format: uuid */
             registrationId: string;
@@ -2856,8 +3021,59 @@ export interface components {
         };
         /** @enum {string} */
         BookingStatus: "Held" | "Confirmed" | "Released" | "Cancelled";
+        BudgetAdviceInput: {
+            explanations: components["schemas"]["BudgetExplanationInput"][];
+            recommendations: components["schemas"]["BudgetRecommendationInput"][];
+            risks?: string[] | null;
+            note?: string | null;
+        };
+        BudgetAdviceSection: {
+            explanations: components["schemas"]["BudgetExplanationInput"][];
+            recommendations: components["schemas"]["BudgetRecommendationInput"][];
+            risks: string[];
+            note?: string | null;
+            fingerprint: string;
+        };
+        BudgetApprovalOutlook: {
+            policyFound: boolean;
+            policyName?: string | null;
+            /** Format: int32 */
+            minApprovals: number;
+            requiredRole?: string | null;
+            note: string;
+        };
         /** @enum {string} */
         BudgetCategory: "Venue" | "Equipment" | "Catering" | "Staffing" | "Marketing" | "Other";
+        BudgetCheckResponse: {
+            /** Format: uuid */
+            eventId: string;
+            provenance: string;
+            currency: string;
+            total: string;
+            limit: string;
+            hasBlockingFailures: boolean;
+            /** Format: int32 */
+            warningCount: number;
+            rules: components["schemas"]["BudgetRuleView"][];
+            fixes: components["schemas"]["BudgetFixView"][];
+            risks: string[];
+            note?: string | null;
+            approval: components["schemas"]["BudgetApprovalOutlook"];
+            context: components["schemas"]["BudgetContext"];
+            ai: components["schemas"]["AiAssistState"];
+            stale: boolean;
+            fingerprint: string;
+            /** Format: date-time */
+            computedAt: string;
+            authority: string;
+        };
+        BudgetContext: {
+            planTotal?: string | null;
+            venueHolds?: string | null;
+            equipmentHolds?: string | null;
+            /** Format: int32 */
+            lineCount: number;
+        };
         BudgetEvaluationResponse: {
             total: string;
             limit: string;
@@ -2868,6 +3084,56 @@ export interface components {
             results: components["schemas"]["RuleResultResponse"][];
             /** Format: date-time */
             evaluatedAt: string;
+        };
+        BudgetExplanationInput: {
+            ruleCode: string;
+            text: string;
+        };
+        BudgetFix: {
+            id: string;
+            kind: string;
+            title: string;
+            /** Format: uuid */
+            itemId?: string | null;
+            category: components["schemas"]["BudgetCategory"];
+            description: string;
+            newQuantity: string;
+            unitCost: string;
+            newAmount: string;
+            effect: components["schemas"]["BudgetFixEffect"];
+        };
+        BudgetFixApplyRequest: {
+            fixId: string;
+            fingerprint?: string | null;
+        };
+        BudgetFixApplyResponse: {
+            /** Format: uuid */
+            eventId: string;
+            fixId: string;
+            kind: string;
+            /** Format: uuid */
+            itemId?: string | null;
+            outcome: string;
+            check: components["schemas"]["BudgetCheckResponse"];
+        };
+        BudgetFixEffect: {
+            totalBefore: string;
+            totalAfter: string;
+            delta: string;
+            /** Format: int32 */
+            failingBefore: number;
+            /** Format: int32 */
+            failingAfter: number;
+            ruleChanges: components["schemas"]["BudgetRuleChange"][];
+        };
+        BudgetFixView: {
+            fix: components["schemas"]["BudgetFix"];
+            /** Format: int32 */
+            rank: number;
+            recommended: boolean;
+            reason?: string | null;
+            tradeOff?: string | null;
+            recommendedBy: string;
         };
         BudgetInput: {
             totalLimit: string;
@@ -2927,6 +3193,12 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        BudgetRecommendationInput: {
+            fixId: string;
+            reason: string;
+            tradeOff?: string | null;
+            estimatedSaving?: string | null;
+        };
         BudgetResponse: {
             /** Format: uuid */
             id: string;
@@ -2955,6 +3227,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             version: string;
+        };
+        BudgetRuleChange: {
+            ruleCode: string;
+            passedBefore: boolean;
+            passedAfter: boolean;
         };
         BudgetRuleCreateInput: {
             code: string;
@@ -2987,6 +3264,27 @@ export interface components {
             parameters: unknown;
             severity: components["schemas"]["RuleSeverity"];
             isActive: boolean;
+        };
+        BudgetRuleView: {
+            ruleCode: string;
+            ruleName: string;
+            ruleType: components["schemas"]["BudgetRuleType"];
+            severity: components["schemas"]["RuleSeverity"];
+            passed: boolean;
+            message: string;
+            details: {
+                [key: string]: string;
+            };
+            explanation: string;
+            explanationSource: string;
+        };
+        BudgetRunResult: {
+            /** Format: uuid */
+            runId: string;
+            /** Format: int32 */
+            fixes: number;
+            /** Format: int32 */
+            failingRules: number;
         };
         /** @enum {string} */
         BudgetStatus: "Draft" | "Locked";
@@ -3898,6 +4196,7 @@ export interface components {
             plan?: components["schemas"]["PlanningSection"];
             venueShortlist?: components["schemas"]["VenueShortlistInput"];
             resourceProposal?: components["schemas"]["ResourceProposalInput"];
+            budgetAdvice?: components["schemas"]["BudgetAdviceInput"];
         };
         ProposalSubmissionResponse: {
             /** Format: uuid */
@@ -3933,6 +4232,7 @@ export interface components {
             validation?: components["schemas"]["ProposalValidationResult"][] | null;
             venueShortlist?: components["schemas"]["VenueShortlistSection"];
             resourceProposal?: components["schemas"]["ResourceProposalSection"];
+            budgetAdvice?: components["schemas"]["BudgetAdviceSection"];
         };
         ProposalValidationResponse: {
             /** Format: uuid */
@@ -4958,6 +5258,65 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        WorkflowCancelResponse: {
+            /** Format: int32 */
+            cancelled: number;
+            runIds: string[];
+            workflow: components["schemas"]["AiWorkflowView"];
+        };
+        WorkflowCheckpoint: {
+            key: string;
+            title: string;
+            done: boolean;
+            detail: string;
+        };
+        WorkflowQuota: {
+            /** Format: int32 */
+            used: number;
+            /** Format: int32 */
+            cap: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: int32 */
+            windowHours: number;
+        };
+        WorkflowStage: {
+            kind: string;
+            title: string;
+            status: string;
+            provenance?: string | null;
+            /** Format: uuid */
+            runId?: string | null;
+            /** Format: uuid */
+            proposalId?: string | null;
+            /** Format: date-time */
+            queuedAt?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            /** Format: int32 */
+            attempts: number;
+            /** Format: int32 */
+            progress: number;
+            message?: string | null;
+            link: string;
+        };
+        WorkflowStartOutcome: {
+            kind: string;
+            started: boolean;
+            /** Format: uuid */
+            runId?: string | null;
+            problemType?: string | null;
+            message?: string | null;
+        };
+        WorkflowStartRequest: {
+            kinds?: string[] | null;
+        };
+        WorkflowStartResponse: {
+            outcomes: components["schemas"]["WorkflowStartOutcome"][];
+            workflow: components["schemas"]["AiWorkflowView"];
+        };
     };
     responses: never;
     parameters: never;
@@ -5494,6 +5853,180 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetBudgetCheck: {
+        parameters: {
+            query?: {
+                source?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetCheckResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    QueueBudgetRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetRunResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApplyBudgetFix: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique value per operation (for example a UUID). Retries with the same key and body replay the first response. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetFixApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetFixApplyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -6522,6 +7055,143 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEventAiWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWorkflowView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartAiWorkflowStages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowStartResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAiWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowCancelResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetApprovalAiAssistance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalAssistance"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
