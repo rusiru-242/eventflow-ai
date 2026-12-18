@@ -883,6 +883,21 @@ service sends `{ scores: [{ venueId, softFit (0-5), reason, caveats }], note? }`
 API built. A venue proposal cannot be accepted or rejected as a plan (409 `invalid-state`). Holding a venue is the
 existing `POST /events/{eventId}/reservations`. New notification type: `ai.venue_shortlist_ready`.
 
+### Budget check and AI workflow (Phase 17)
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/events/{eventId}/budget-check/` | `budgets.read_own` / `read_any` | `source` (`rules` or `latest`) | **200** `{ rules[{ruleCode,passed,severity,message,explanation?}], fixes[{ fix{id,kind,itemId?,effect{totalAfter,rulesPassing,fixes}}, rank?, reason?, tradeOff? }], total, provenance, ai{state,runId?,message?}, advice?, stale }`. Rule results and effects are computed by the backend | 404 |
+| `POST /api/v1/events/{eventId}/budget-check/runs` | `planning.submit_own` (owner) | none | **202** `{ runId }` (a `budget_check` run) | 409 `invalid-state` (a budget run is active), 429 `ai-event-cap`, 501 `ai-not-enabled` |
+| `POST /api/v1/events/{eventId}/budget-check/fixes` | `budgets.manage_own`; `Idempotency-Key` required | `{ fixId, runId? }` | **200** the applied change and the new check | 404; 409 `stale-fix` (budget changed or fix no longer valid) |
+| `GET /api/v1/events/{eventId}/ai-workflow/` | `events.read_own` / `read_any` | none | **200** `{ stages[{kind,status,provenance,runId?,link}], checkpoints[], quota{used,cap,remaining,windowHours}, nextAction, hasActiveRuns, aiEnabled }` | 404 |
+| `POST /api/v1/events/{eventId}/ai-workflow/stages` | `planning.submit_own` | `{ kinds[] }` (`venue_search`, `resource_search`, `budget_check`) | **200** `{ outcomes[{kind,started,runId?,problem?,message?}], workflow }`; each stage independent | 400; 404 |
+| `POST /api/v1/events/{eventId}/ai-workflow/cancel` | `planning.submit_own` | none | **200** `{ cancelled, runIds }`; bookings are never touched | 404 |
+| `GET /api/v1/approvals/{approvalId}/ai-assistance` | `approvals.decide_assigned` | none | **200** the event's AI runs, what people did with the output, the AI rule explanations, and a statement that backend rule results are the only verdict | 404 |
+
+Starting any run kind can answer **429** `urn:eventflow:problems:ai-event-cap` ("AI quota reached, try later") once the
+event has used `AiService:MaxRunsPerEventPerDay` runs (default 12) in 24 hours. The active-run 409 is checked first.
+
 ### Service endpoints (the AI service only)
 
 These accept only a service token ([ADR 0005](adr/0005-ai-service-authentication.md)); a user token gets 401.

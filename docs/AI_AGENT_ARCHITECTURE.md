@@ -63,3 +63,16 @@ wins. Items are matched on whole words of the name and category (case, punctuati
 in name or category score 100, the need being the item's category 70, one word 40, otherwise 0 (never offered). Ties
 break by stock, price, name, id, so the order is the same on every call. Labels with no usable word (symbols, emoji only)
 are dropped, not guessed.
+
+## Budget agent (Phase 17)
+
+The backend computes the rule results and a closed list of candidate fixes (reduce quantity, trim to cap, add
+contingency), each with its effect recomputed on a copy of the budget by the rule engine
+([ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md)). The agent receives them as delimited data and
+returns an optional additive `budgetAdvice` section: one short explanation per failing rule, a ranking of fix ids with a
+reason and trade-off, and risk notes. Graph: collect budget, explain rules, rank fixes, validate advice, submit advice;
+it makes no model call when no rule fails. It cannot add a fix, number, cost, rule result or verdict; the agent and the
+API both check this, and the API rebuilds everything numeric from its own computation. If the run fails or is
+rejected, the rule-based check stays. The proposal contract stays frozen: `budgetAdvice` is optional and additive.
+Fixtures in `ai-service/tests/fixtures/budget` are synthetic. Runs have kind `budget_check`; one may be active together
+with the other kinds.
