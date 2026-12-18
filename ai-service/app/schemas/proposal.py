@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.base import ApiModel
+from app.schemas.budget import BudgetAdviceSubmission
 from app.schemas.common import MONEY, Category, Severity
 from app.schemas.context import TimeWindow
 from app.schemas.plan import PlanningSection
@@ -85,3 +86,5 @@ class ProposalSubmission(ApiModel):
     venue_shortlist: VenueShortlistSubmission | None = None
     # Added in Phase 16 (optional): the resource agent's choices among the run's candidate items.
     resource_proposal: ResourceProposalSubmission | None = None
+    # Added in Phase 17 (optional): the budget agent's explanations and ranking of the run's candidate fixes.
+    budget_advice: BudgetAdviceSubmission | None = None

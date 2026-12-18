@@ -86,6 +86,8 @@ class BackendClient:
             body.pop("venueShortlist", None)  # a planning proposal keeps exactly its Phase 14 shape
         if body.get("resourceProposal") is None:
             body.pop("resourceProposal", None)
+        if body.get("budgetAdvice") is None:
+            body.pop("budgetAdvice", None)
         await self._send("POST", "/api/v1/ai/proposals", request_id, json=body)
 
     async def _send(self, method: str, path: str, request_id: str, **kwargs: Any) -> httpx.Response:

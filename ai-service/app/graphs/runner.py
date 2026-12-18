@@ -11,6 +11,7 @@ from langgraph.errors import GraphRecursionError
 from app.clients.backend import BackendClient, BackendError, RunNotActive
 from app.core.config import Settings
 from app.core.logging import request_id_var, run_id_var
+from app.graphs.budget import build_budget_graph
 from app.graphs.planning import RunScope, build_graph
 from app.graphs.resource import build_resource_graph
 from app.graphs.venue import build_venue_graph
@@ -32,7 +33,7 @@ REMEMBERED_DISPATCHES = 1000
 
 def _agent(request: RunRequest) -> str:
     """The per-agent daily budget a run counts against."""
-    return "venue" if request.venue else "resource" if request.resource else "planning"
+    return "venue" if request.venue else "resource" if request.resource else "budget" if request.budget else "planning"
 
 
 class Busy(Exception):
@@ -98,6 +99,8 @@ class RunManager:
                     if request.venue
                     else build_resource_graph(scope)
                     if request.resource
+                    else build_budget_graph(scope)
+                    if request.budget
                     else build_graph(scope)
                 )
                 await graph.ainvoke({}, config={"recursion_limit": self._settings.run_step_budget})
