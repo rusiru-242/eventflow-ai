@@ -46,18 +46,28 @@ internal sealed class OutboxRouter(EventFlowDbContext db)
 
             case OutboxTypes.AiProposalInvalid:
             {
-                var venue = Text(p, "kind") == AiRunKinds.VenueSearch;
-                return One(ev?.OrganizerId, venue ? $"AI venue ranking not usable: {title}" : $"AI proposal not usable: {title}",
+                var kind = Text(p, "kind");
+                var venue = kind == AiRunKinds.VenueSearch;
+                var resource = kind == AiRunKinds.ResourceSearch;
+                return One(ev?.OrganizerId,
+                    venue ? $"AI venue ranking not usable: {title}" : resource ? $"AI equipment list not usable: {title}" : $"AI proposal not usable: {title}",
                     venue
                         ? $"The AI ranking of venues for {title} failed the checks and was not used. The rule-based list is still there."
-                        : $"The AI planning proposal for {title} failed the checks and was not applied. Open it to see which ones.",
-                    ev is null ? null : $"/organizer/events/{ev.Id}/{(venue ? "find-venue" : "proposal")}", p);
+                        : resource
+                            ? $"The AI equipment list for {title} failed the checks and was not used. The rule-based list is still there."
+                            : $"The AI planning proposal for {title} failed the checks and was not applied. Open it to see which ones.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/{(venue ? "find-venue" : resource ? "find-equipment" : "proposal")}", p);
             }
 
             case OutboxTypes.AiVenueShortlistReady:
                 return One(ev?.OrganizerId, $"AI venue shortlist ready: {title}",
                     $"The AI-assisted venue shortlist for {title} is ready to review. Nothing is held until you place a hold.",
                     ev is null ? null : $"/organizer/events/{ev.Id}/find-venue", p);
+
+            case OutboxTypes.AiResourceProposalReady:
+                return One(ev?.OrganizerId, $"AI equipment list ready: {title}",
+                    $"The AI-assisted equipment list for {title} is ready to review. Nothing is held until you request an allocation.",
+                    ev is null ? null : $"/organizer/events/{ev.Id}/find-equipment", p);
 
             case OutboxTypes.EventCancelled:
             {

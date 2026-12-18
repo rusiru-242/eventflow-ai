@@ -122,7 +122,7 @@ public class AiContractTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 
     /// <summary>ADR 0004 freezes these shapes: changing one must be a deliberate, reviewed change of this list and the ADR.</summary>
     [Theory]
-    [InlineData("ProposalV1", "id,eventId,workflowId,version,schemaVersion,status,requirements,venueOptions,resourcePlan,costEstimate,risks,requiredApprovals,complianceFlags,createdAt,plan,validation,venueShortlist")]
+    [InlineData("ProposalV1", "id,eventId,workflowId,version,schemaVersion,status,requirements,venueOptions,resourcePlan,costEstimate,risks,requiredApprovals,complianceFlags,createdAt,plan,validation,venueShortlist,resourceProposal")]
     [InlineData("PlanningSection", "agenda,tasks,venueCriteria,equipmentNeeds,budgetOutline,assumptions")]
     [InlineData("PlanBudgetOutline", "lines,total,currency")]
     [InlineData("ProposalReviewResult", "proposal,applied,proposalOnly")]

@@ -16,14 +16,15 @@ namespace EventFlow.Infrastructure.Ai;
 /// </summary>
 public sealed partial class AiCallbackService(
     EventFlowDbContext db, AuditWriter audit, PlatformSettings platform, TimeProvider timeProvider,
-    Microsoft.Extensions.Options.IOptions<AiServiceOptions> options, VenueCandidateService candidates)
+    Microsoft.Extensions.Options.IOptions<AiServiceOptions> options, VenueCandidateService candidates,
+    ResourceCandidateService resources)
 {
     private const int MaxText = 500;
 
     public async Task<AiProgressResponse> ProgressAsync(Guid runId, AiProgressInput input, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Step is null || !StepKey().IsMatch(input.Step) || input.Step == AiRunKinds.VenueStepKey || input.Percent is < 0 or > 100 ||
+        if (input.Step is null || !StepKey().IsMatch(input.Step) || input.Step == AiRunKinds.VenueStepKey || input.Step == ResourceRuns.StepKey || input.Percent is < 0 or > 100 ||
             input.Model is { Length: > 100 } || input.TokensUsed is < 0)
         {
             throw ProblemException.Validation("step", "A step is a short lower_snake_case key and percent is 0 to 100.");
@@ -75,15 +76,27 @@ public sealed partial class AiCallbackService(
         return await WithRunAsync(input.RunId, input.DispatchId, async (run, now) =>
         {
             var isVenue = run.Kind == AiWorkflowKinds.VenueSearch;
+            var isResource = run.Kind == AiWorkflowKinds.ResourceSearch;
             var snapshot = isVenue ? await VenueRuns.SnapshotAsync(db, run.Id, ct) : null;
+            var resourceSnapshot = isResource ? await ResourceRuns.SnapshotAsync(db, run.Id, ct) : null;
             if (!isVenue && input.VenueShortlist is not null)
             {
                 throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue shortlist belongs to a venue run.");
             }
 
-            if (isVenue && input.Plan is not null)
+            if (!isResource && input.ResourceProposal is not null)
             {
-                throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue run proposes a venue shortlist, not a plan.");
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "An equipment proposal belongs to an equipment run.");
+            }
+
+            if ((isVenue || isResource) && input.Plan is not null)
+            {
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "A venue or equipment run does not propose a plan.");
+            }
+
+            if (isResource && resourceSnapshot is null)
+            {
+                throw new ProblemException(422, ProblemTypes.InvalidProposal, "The equipment run has no stored candidate list.");
             }
 
             var version = (await db.AiProposals.Where(p => p.EventId == run.EventId).MaxAsync(p => (int?)p.Version, ct) ?? 0) + 1;
@@ -100,7 +113,7 @@ public sealed partial class AiCallbackService(
             string payload;
             IEnumerable<AiProposalItem> items;
             var proposalId = Guid.CreateVersion7();
-            if (!isVenue)
+            if (!isVenue && !isResource)
             {
                 var ev = await db.Events.AsNoTracking().FirstAsync(e => e.Id == run.EventId, ct);
                 var request = await db.EventRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == run.EventRequestId, ct);
@@ -110,6 +123,25 @@ public sealed partial class AiCallbackService(
                 payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, input.VenueOptions, input.ResourcePlan,
                     input.CostEstimate, input.Risks, input.RequiredApprovals, input.ComplianceFlags, input.Plan), StoredProposal.Json);
                 items = Items(proposalId, input);
+            }
+            else if (isResource)
+            {
+                var facts = resourceSnapshot!.Facts;
+                var window = facts.Input.Window;
+                var ids = facts.Input.Needs.SelectMany(n => n.Candidates.Select(c => c.EquipmentId)).Distinct().ToList();
+                var live = await resources.LiveAsync(run.EventId, ids, window.From, window.To, ct);
+                var zone = await db.Events.AsNoTracking().Where(e => e.Id == run.EventId).Select(e => e.TimeZone).FirstAsync(ct);
+                var outcome = ResourceProposals.Evaluate(input, facts, live, ResourceCandidateService.Pricing(zone, window.From, window.To),
+                    options.Value.MaxResourceItemsPerLine, options.Value.MaxResourceQuantity);
+                results = outcome.Results;
+                payload = JsonSerializer.Serialize(new StoredProposal(input.Requirements, [], [], input.CostEstimate, input.Risks, [], [],
+                    null, null, outcome.Section), StoredProposal.Json);
+                var rank = 0;
+                items = outcome.Section.Lines.SelectMany(l => l.Items).Select(i => new AiProposalItem
+                {
+                    ProposalId = proposalId, ItemType = ProposalItemType.Equipment, EquipmentId = i.EquipmentId, Quantity = i.Quantity,
+                    StartsAt = window.From, EndsAt = window.To, Amount = Money.TryParse(i.LineCost, out var cost) ? cost : null, Rank = ++rank,
+                });
             }
             else
             {
@@ -145,7 +177,8 @@ public sealed partial class AiCallbackService(
                 ProposalId = proposal.Id, RuleCode = r.RuleCode, Severity = r.Severity, Passed = r.Passed, Message = r.Message,
             }));
             run.AwaitReview(now);
-            Outbox.Add(db, valid ? (isVenue ? OutboxTypes.AiVenueShortlistReady : OutboxTypes.AiProposalReady) : OutboxTypes.AiProposalInvalid,
+            Outbox.Add(db, valid ? (isVenue ? OutboxTypes.AiVenueShortlistReady : isResource ? OutboxTypes.AiResourceProposalReady : OutboxTypes.AiProposalReady)
+                : OutboxTypes.AiProposalInvalid,
                 new { eventId = run.EventId, runId = run.Id, proposalId = proposal.Id, kind = run.Kind }, now);
             audit.Add(AiAuditActions.ProposalSubmitted, AiAuditActions.RunEntity, run.Id.ToString(), null,
                 new { run.EventId, proposalId = proposal.Id, version, valid, kind = run.Kind,

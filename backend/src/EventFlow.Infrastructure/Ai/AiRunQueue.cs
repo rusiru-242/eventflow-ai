@@ -17,6 +17,8 @@ public static class AiAuditActions
     public const string RunFailed = "ai.run_failed";
     public const string ProposalSubmitted = "ai.proposal_submitted";
     public const string VenueRunQueued = "ai.venue_run_queued";
+    public const string ResourceRunQueued = "ai.resource_run_queued";
+    public const string ResourceAllocationRequested = "ai.resource_allocation_requested";
     public const string ProposalAccepted = "ai.proposal_accepted";
     public const string ProposalRejected = "ai.proposal_rejected";
     public const string ProposalEntity = "AiProposal";
