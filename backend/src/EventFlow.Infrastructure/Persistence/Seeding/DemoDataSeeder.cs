@@ -167,15 +167,16 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
     /// <summary>
     /// Extra demand on the demo events' own windows, so that the equipment list of any event on the same day shows real
     /// shortages: serialized items (microphone kits, projectors, PA pairs, 4K projectors) are used up at the peak, stock
-    /// items (chairs, banners, tables) nearly so. Idempotent: an event that already holds an item gets nothing more.
-    /// The new rows copy the status, window and hold of the event's first allocation, so a held event stays held.
+    /// items (chairs, banners, tables) nearly so. Each entry is the event's TOTAL for the item: a smaller existing row is
+    /// raised to it, a missing row is added, a larger one is left alone, so a second run changes nothing. New rows copy the
+    /// status, window and hold of the event's first allocation, so a held event stays held.
     /// </summary>
     private async Task<int> SeedEquipmentDemandAsync(Dictionary<string, Equipment> equipment, CancellationToken cancellationToken)
     {
-        (string EventSlug, string Sku, int Quantity)[] demand =
+        (string EventSlug, string Sku, int Total)[] demand =
         [
-            ("demo-published-music-evening", MicKit, 2),
-            ("demo-published-music-evening", Projector, 4),
+            ("demo-published-music-evening", MicKit, 4),
+            ("demo-published-music-evening", Projector, 5),
             ("demo-published-music-evening", "demo-aud-pa-speaker-pair", 2),
             ("demo-published-music-evening", "demo-vid-4k-projector", 2),
             ("demo-published-music-evening", "demo-sig-rollup-banner", 18),
@@ -190,16 +191,29 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
         var events = await db.Events.IgnoreQueryFilters().Where(e => slugs.Contains(e.Slug)).ToDictionaryAsync(e => e.Slug, e => e.Id, cancellationToken);
         var ids = events.Values.ToList();
         var held = await db.ResourceAllocations.Where(a => ids.Contains(a.EventId)).ToListAsync(cancellationToken);
-        var added = 0;
-        foreach (var (slug, sku, quantity) in demand)
+        var changed = 0;
+        foreach (var (slug, sku, total) in demand)
         {
             if (!events.TryGetValue(slug, out var eventId) || !equipment.TryGetValue(sku, out var item))
             {
                 continue;
             }
 
-            var template = held.Where(a => a.EventId == eventId).OrderBy(a => a.CreatedAt).FirstOrDefault();
-            if (template is null || held.Any(a => a.EventId == eventId && a.EquipmentId == item.Id))
+            var mine = held.Where(a => a.EventId == eventId).ToList();
+            var existing = mine.FirstOrDefault(a => a.EquipmentId == item.Id);
+            if (existing is not null)
+            {
+                if (existing.Quantity < total)
+                {
+                    existing.Quantity = total;
+                    changed++;
+                }
+
+                continue;
+            }
+
+            var template = mine.OrderBy(a => a.CreatedAt).FirstOrDefault();
+            if (template is null)
             {
                 continue;
             }
@@ -208,7 +222,7 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
             {
                 EquipmentId = item.Id,
                 EventId = eventId,
-                Quantity = quantity,
+                Quantity = total,
                 During = template.During,
                 Status = template.Status,
                 HoldExpiresAt = template.HoldExpiresAt,
@@ -218,11 +232,11 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
             };
             db.ResourceAllocations.Add(row);
             held.Add(row);
-            added++;
+            changed++;
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return added;
+        return changed;
     }
 
     private async Task<Dictionary<string, Guid>> SeedUsersAsync(string password, CancellationToken cancellationToken)

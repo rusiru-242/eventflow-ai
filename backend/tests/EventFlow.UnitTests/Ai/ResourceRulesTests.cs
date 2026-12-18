@@ -159,6 +159,33 @@ public class ResourceRulesTests
     }
 
     [Fact]
+    public void A_partial_match_is_never_used_to_fill_a_need_that_has_better_matches()
+    {
+        var kit = Item("Wireless microphone kit", "Audio", capacity: 4, peak: 4);
+        var stand = Item("Microphone stand", "Audio", capacity: 30);
+        var line = ResourceRules.BuildLine(Need("Wireless microphone kit", 2), ResourceRules.Candidates(Need("Wireless microphone kit"), [stand, kit], 5),
+            2, new ResourceBand(1, 3), 3, Price, "LKR");
+        line.Items.Should().ContainSingle().Which.Name.Should().Be("Wireless microphone kit");
+        line.Status.Should().Be(ResourceLineStatuses.Shortage);
+        line.Alternatives.Should().ContainSingle().Which.Name.Should().Be("Microphone stand");
+
+        // With nothing better, a partial match is still offered.
+        var only = ResourceRules.BuildLine(Need("Wireless microphone kit", 2), [stand], 2, new ResourceBand(1, 3), 3, Price, "LKR");
+        only.Items.Should().ContainSingle().Which.Name.Should().Be("Microphone stand");
+    }
+
+    [Fact]
+    public void The_model_is_offered_only_the_best_tier_of_candidates()
+    {
+        var need = Need("Wireless microphone kit");
+        var kit = Item("Wireless microphone kit", "Audio");
+        var stand = Item("Microphone stand", "Audio");
+        ResourceRules.TopTier(need, [kit, stand]).Should().Equal(kit);
+        ResourceRules.TopTier(need, [stand]).Should().Equal(stand);
+        ResourceRules.TopTier(need, []).Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_need_without_candidates_is_an_honest_empty_line()
     {
         var line = ResourceRules.BuildLine(Need("fog machine"), [], 1, new ResourceBand(1, 2), 3, Price, "LKR");

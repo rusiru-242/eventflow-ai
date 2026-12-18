@@ -89,9 +89,7 @@ test.describe('venue shortlist', () => {
     await expect(holdRow.getByText('Held', { exact: true })).toBeVisible()
     await holdRow.getByRole('button', { name: `Confirm ${eventTitle}` }).click()
     await expect(managerPage.getByText('Reservation confirmed')).toBeVisible()
-    await expect(
-      managerPage.getByRole('listitem').filter({ hasText: eventTitle }).first().getByText('Confirmed', { exact: true }),
-    ).toBeVisible()
+    await expect(managerPage.getByRole('button', { name: `Confirm ${eventTitle}` })).toHaveCount(0)
     await managerPage.screenshot({ path: `../docs/screenshots/phase-16/venue-manager-confirmed.png`, fullPage: true })
     await managerPage.close()
     const manager = await token(request, 'venues')

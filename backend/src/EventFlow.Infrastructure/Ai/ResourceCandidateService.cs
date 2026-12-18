@@ -69,6 +69,7 @@ public sealed class ResourceCandidateService(
         {
             var take = Math.Min(settings.MaxResourceCandidatesPerNeed, Math.Max(0, settings.MaxResourceCandidates - used));
             var candidates = ResourceRules.Candidates(need, catalog.Items, take);
+            var offered = ResourceRules.TopTier(need, candidates);
             used += candidates.Count;
             foreach (var c in candidates)
             {
@@ -79,7 +80,7 @@ public sealed class ResourceCandidateService(
             var band = ResourceRules.Band(baseline, settings.ResourceBandPercent, settings.MaxResourceQuantity);
             lines.Add(ResourceRules.BuildLine(need, candidates, baseline, band, settings.MaxResourceItemsPerLine, price, currency));
             forModel.Add(new AiResourceNeed(need.Key, need.Label, need.Notes, baseline, band,
-                [.. candidates.Select(c => new AiResourceCandidate(c.Id, c.Name, c.Category, AiText.ForModel(c.Description, ModelDescriptionLength),
+                [.. offered.Select(c => new AiResourceCandidate(c.Id, c.Name, c.Category, AiText.ForModel(c.Description, ModelDescriptionLength),
                     c.IsSerialized, c.Capacity, c.Available, Money.Format(c.DailyRate), c.Currency))]));
         }
 

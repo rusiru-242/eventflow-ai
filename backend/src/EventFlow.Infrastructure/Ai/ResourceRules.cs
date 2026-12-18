@@ -215,6 +215,17 @@ public static partial class ResourceRules
     // ---- The rule-based choice ----------------------------------------------------------------------------------
 
     /// <summary>
+    /// The candidates a need may be filled from: those that match well (70 or more) when there are any, else all of them.
+    /// Candidates must already be ordered best first. The model is offered the same set, so it cannot pick a partial match.
+    /// </summary>
+    public static IReadOnlyList<CatalogItem> TopTier(ResourceNeed need, IReadOnlyList<CatalogItem> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(need);
+        ArgumentNullException.ThrowIfNull(candidates);
+        return candidates.Count > 0 && Match(need, candidates[0]) >= 70 ? [.. candidates.Where(c => Match(need, c) >= 70)] : candidates;
+    }
+
+    /// <summary>
     /// Fills the baseline from the best candidates in order, each as far as it is free at the peak; any remainder goes on
     /// the last chosen item (or the best candidate when none is free) and shows as a shortage. Candidates that are left
     /// are the alternatives.
@@ -232,9 +243,12 @@ public static partial class ResourceRules
                 Money.Format(0m), ResourceLineStatuses.NoCandidates, "Nothing in the equipment catalog matches this need.");
         }
 
+        // A partial match (some words of the need, score 40) is never used to fill a need that has better matches, even
+        // when those are out of stock: a microphone stand does not stand in for a wireless microphone kit. It stays an alternative.
+        var fillFrom = TopTier(need, candidates);
         var picks = new List<(CatalogItem Item, int Quantity)>();
         var remaining = baseline;
-        foreach (var c in candidates)
+        foreach (var c in fillFrom)
         {
             if (remaining == 0 || picks.Count >= maxItems)
             {

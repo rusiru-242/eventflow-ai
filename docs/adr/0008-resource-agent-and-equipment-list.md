@@ -14,6 +14,10 @@ Agents only propose; a human places holds and a resource manager confirms.
 ## Decision
 1. **A closed catalog.** The model sees only the active catalog items that match a need (match strength 100/70/40 by
    key tokens), in the platform currency. It can pick among them; any other id fails intake.
+1a. **Best tier only.** A need is filled, and the model is offered, only the candidates that match well (the need's words are
+   all in the item's name or category, or the need is its category). A partial match (one word) is used only when nothing
+   better exists, and otherwise stays an "also matched" alternative: a microphone stand does not stand in for a wireless
+   microphone kit, even when the kit is out of stock. Found in the real-stack run, fixed in `ResourceRules.TopTier`.
 2. **Backend baselines and a band.** Needs come from the organizer, else the newest alive planning proposal, else the
    planning request. The baseline quantity is the typed quantity, or attendees times a documented ratio
    (`AiService:ResourceRatios`). The model may suggest a quantity inside baseline ± `ResourceBandPercent` (25 %);
