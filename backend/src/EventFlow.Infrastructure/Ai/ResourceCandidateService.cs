@@ -134,10 +134,13 @@ public sealed class ResourceCandidateService(
     private async Task<Dictionary<Guid, int>> HeldByEventAsync(Guid eventId, IReadOnlyCollection<Guid> ids, DateTime from, DateTime to, CancellationToken ct)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var rows = await db.ResourceAllocations.AsNoTracking()
-            .Where(a => a.EventId == eventId && ids.Contains(a.EquipmentId) && a.During.Start < to && a.During.End > from &&
+        // The range column cannot be compared inside the query; one event holds few allocations, so overlap is checked here.
+        var mine = await db.ResourceAllocations.AsNoTracking()
+            .Where(a => a.EventId == eventId && ids.Contains(a.EquipmentId) &&
                         (a.Status == BookingStatus.Confirmed || (a.Status == BookingStatus.Held && a.HoldExpiresAt > now)))
-            .GroupBy(a => a.EquipmentId).Select(g => new { Id = g.Key, Quantity = g.Sum(a => a.Quantity) }).ToListAsync(ct);
+            .Select(a => new { a.EquipmentId, a.Quantity, a.During }).ToListAsync(ct);
+        var rows = mine.Where(a => a.During.Start < to && a.During.End > from)
+            .GroupBy(a => a.EquipmentId).Select(g => new { Id = g.Key, Quantity = g.Sum(a => a.Quantity) }).ToList();
         return rows.ToDictionary(r => r.Id, r => r.Quantity);
     }
 
