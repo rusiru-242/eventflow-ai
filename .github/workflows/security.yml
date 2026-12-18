@@ -1,0 +1,128 @@
+name: security
+
+# Supply-chain and secret checks (docs/SECURITY_REVIEW.md). Policy:
+#  - vulnerable dependency (any ecosystem) with severity high/critical: the job fails. Lower severities are reported
+#    and tracked in docs/SECURITY_REVIEW.md with a decision (fix, accept with reason, or wait for upstream).
+#  - a secret anywhere in the git history fails the job; a reviewed false positive goes in .gitleaks.toml with a reason.
+#  - a strong-copyleft or non-commercial licence fails the job; allowed licences are listed in .github/licenses and
+#    scripts/ci/python-license-check.py.
+#  - SBOMs (CycloneDX) are uploaded as artifacts on every run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # weekly: new advisories appear without any change of ours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the whole history: a secret that was deleted later is still leaked
+      - name: gitleaks (full history)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest git /repo \
+            --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
+  npm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: npm audit (high and critical fail the job; the report lists everything)
+        run: |
+          npm audit --omit=dev || true
+          npm audit --audit-level=high
+      - name: Licences (production dependencies)
+        run: >
+          npx --yes license-checker-rseidelsohn --production --excludePrivatePackages
+          --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;Unlicense;OFL-1.1;MIT-0;BlueOak-1.0.0;CC0-1.0;CC-BY-4.0;Python-2.0;MIT AND ISC AND BSD-3-Clause;(MIT OR CC0-1.0)"
+      - name: SBOM
+        run: npx --yes @cyclonedx/cyclonedx-npm --omit dev --output-format JSON --output-file ../sbom-web.cdx.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom-web, path: sbom-web.cdx.json }
+
+  dotnet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: backend/global.json
+      - run: dotnet restore
+      - name: Vulnerable packages (direct and transitive)
+        run: |
+          dotnet list EventFlow.sln package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then echo "::error::vulnerable NuGet packages found"; exit 1; fi
+      - name: Licences
+        run: |
+          dotnet tool install --global nuget-license
+          nuget-license -i EventFlow.sln -t -a ../.github/licenses/nuget-allowed.json -override ../.github/licenses/nuget-overrides.json > /dev/null
+      - name: SBOM
+        run: |
+          dotnet tool install --global CycloneDX
+          dotnet CycloneDX EventFlow.sln -o .. -fn sbom-api.cdx.json -F Json --exclude-test-projects
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom-api, path: sbom-api.cdx.json }
+
+  python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/pyproject.toml
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e . pip-audit cyclonedx-bom
+      - name: pip-audit
+        run: pip-audit --skip-editable
+      - name: Licences
+        run: python ../scripts/ci/python-license-check.py
+      - name: SBOM
+        run: cyclonedx-py environment --output-format JSON --output-file ../sbom-ai-service.cdx.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom-ai-service, path: sbom-ai-service.cdx.json }
+
+  flutter:
+    # pub.dev advisories are shown by `flutter pub get`; outdated/discontinued packages are listed for a human. Informational:
+    # there is no vulnerability gate for pub yet (see docs/SECURITY_REVIEW.md, residual risks).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter pub outdated --no-dev-dependencies || true
