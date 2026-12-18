@@ -38,5 +38,5 @@ Agents only propose; a human places holds and a resource manager confirms.
 
 ## Consequences
 - Migration 7 must be applied to Neon (`neon-setup.ps1`).
-- `VenueAiState` is reused for the resource AI state (naming wart).
+- `AiAssistState` (renamed from `VenueAiState`; only an OpenAPI component name changed) is the AI state of both the venue and the resource list.
 - Quantity ratios are coarse defaults; the organizer can type quantities.

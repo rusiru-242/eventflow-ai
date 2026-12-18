@@ -70,7 +70,7 @@ public sealed record ResourceExclusions(int Considered, int Inactive, int OtherC
 /// <summary>GET /events/{id}/resource-proposal. <c>stale</c>: availability or the event window changed; ask again.</summary>
 public sealed record ResourceProposalResponse(
     Guid EventId, string Provenance, TimeWindowDto Window, string Currency, int Attendees, IReadOnlyList<ResourceLine> Lines,
-    string GrandTotal, int TotalShortage, ResourceExclusions Exclusions, string? Note, VenueAiState Ai, ResourceFilters Filters, bool Stale,
+    string GrandTotal, int TotalShortage, ResourceExclusions Exclusions, string? Note, AiAssistState Ai, ResourceFilters Filters, bool Stale,
     DateTime ComputedAt);
 
 /// <summary>POST /events/{id}/resource-proposal/runs: the same filters as the rule-based list.</summary>

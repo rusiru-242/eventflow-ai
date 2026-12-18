@@ -245,7 +245,7 @@ public sealed class ResourcePlanService(
 
     private static ResourceProposalResponse Response(
         Guid eventId, string provenance, TimeWindowDto window, string currency, int attendees, IReadOnlyList<ResourceLine> lines,
-        ResourceExclusions exclusions, string? note, VenueAiState ai, ResourceFilters filters, bool stale, DateTime now)
+        ResourceExclusions exclusions, string? note, AiAssistState ai, ResourceFilters filters, bool stale, DateTime now)
     {
         var total = lines.Sum(l => Money.TryParse(l.LineTotal, out var v) ? v : 0m);
         return new ResourceProposalResponse(eventId, provenance, window, currency, attendees, lines, Money.Format(total),
@@ -269,47 +269,47 @@ public sealed class ResourcePlanService(
         return snapshot is null ? null : new LatestRun(run, snapshot.Facts);
     }
 
-    private async Task<VenueAiState> AiStateAsync(LatestRun? latest, CancellationToken ct)
+    private async Task<AiAssistState> AiStateAsync(LatestRun? latest, CancellationToken ct)
     {
         if (latest is null)
         {
-            return new VenueAiState(runs.IsEnabled ? "none" : "not_enabled", null, null, null);
+            return new AiAssistState(runs.IsEnabled ? "none" : "not_enabled", null, null, null);
         }
 
         var run = latest.Run;
         switch (run.Status)
         {
             case AiWorkflowStatus.Queued:
-                return new VenueAiState("queued", run.Id, null, null);
+                return new AiAssistState("queued", run.Id, null, null);
             case AiWorkflowStatus.Running:
-                return new VenueAiState("running", run.Id, null, null);
+                return new AiAssistState("running", run.Id, null, null);
             case AiWorkflowStatus.Failed or AiWorkflowStatus.TimedOut:
-                return new VenueAiState("failed", run.Id, null, run.Error ?? "The AI run failed.");
+                return new AiAssistState("failed", run.Id, null, run.Error ?? "The AI run failed.");
             case AiWorkflowStatus.Cancelled:
-                return new VenueAiState("failed", run.Id, null, "The AI run was cancelled.");
+                return new AiAssistState("failed", run.Id, null, "The AI run was cancelled.");
         }
 
         var proposal = await db.AiProposals.AsNoTracking().Where(p => p.WorkflowId == run.Id).OrderByDescending(p => p.Version)
             .Select(p => new { p.Id, p.Status }).FirstOrDefaultAsync(ct);
         if (proposal is null)
         {
-            return new VenueAiState("running", run.Id, null, null);
+            return new AiAssistState("running", run.Id, null, null);
         }
 
         switch (proposal.Status)
         {
             case AiProposalStatus.Validated:
-                return new VenueAiState("ready", run.Id, proposal.Id, null);
+                return new AiAssistState("ready", run.Id, proposal.Id, null);
             case AiProposalStatus.Invalid:
             {
                 var failed = await db.AiValidationResults.AsNoTracking()
                     .Where(v => v.ProposalId == proposal.Id && !v.Passed && v.Severity == ValidationSeverity.Blocking)
                     .OrderBy(v => v.Id).Select(v => v.Message).ToListAsync(ct);
-                return new VenueAiState("rejected", run.Id, proposal.Id, string.Join(" ", failed.Take(3)));
+                return new AiAssistState("rejected", run.Id, proposal.Id, string.Join(" ", failed.Take(3)));
             }
 
             default:
-                return new VenueAiState("none", run.Id, proposal.Id, null);
+                return new AiAssistState("none", run.Id, proposal.Id, null);
         }
     }
 }

@@ -160,6 +160,68 @@ internal sealed class DemoDataSeeder(EventFlowDbContext db, TimeProvider timePro
 
         var added = db.ChangeTracker.Entries().Count(e => e.State == EntityState.Added);
         await db.SaveChangesAsync(cancellationToken);
+        added += await SeedEquipmentDemandAsync(equipment, cancellationToken);
+        return added;
+    }
+
+    /// <summary>
+    /// Extra demand on the demo events' own windows, so that the equipment list of any event on the same day shows real
+    /// shortages: serialized items (microphone kits, projectors, PA pairs, 4K projectors) are used up at the peak, stock
+    /// items (chairs, banners, tables) nearly so. Idempotent: an event that already holds an item gets nothing more.
+    /// The new rows copy the status, window and hold of the event's first allocation, so a held event stays held.
+    /// </summary>
+    private async Task<int> SeedEquipmentDemandAsync(Dictionary<string, Equipment> equipment, CancellationToken cancellationToken)
+    {
+        (string EventSlug, string Sku, int Quantity)[] demand =
+        [
+            ("demo-published-music-evening", MicKit, 2),
+            ("demo-published-music-evening", Projector, 4),
+            ("demo-published-music-evening", "demo-aud-pa-speaker-pair", 2),
+            ("demo-published-music-evening", "demo-vid-4k-projector", 2),
+            ("demo-published-music-evening", "demo-sig-rollup-banner", 18),
+            ("demo-published-music-evening", "demo-furn-round-table", 55),
+            ("demo-scheduled-training-day", "demo-aud-pa-speaker-pair", 1),
+            ("demo-scheduled-training-day", "demo-sig-rollup-banner", 6),
+            ("demo-approved-networking-night", "demo-furn-cocktail-table", 28),
+            ("demo-approved-networking-night", "demo-vid-4k-projector", 1),
+        ];
+
+        var slugs = demand.Select(d => d.EventSlug).Distinct().ToList();
+        var events = await db.Events.IgnoreQueryFilters().Where(e => slugs.Contains(e.Slug)).ToDictionaryAsync(e => e.Slug, e => e.Id, cancellationToken);
+        var ids = events.Values.ToList();
+        var held = await db.ResourceAllocations.Where(a => ids.Contains(a.EventId)).ToListAsync(cancellationToken);
+        var added = 0;
+        foreach (var (slug, sku, quantity) in demand)
+        {
+            if (!events.TryGetValue(slug, out var eventId) || !equipment.TryGetValue(sku, out var item))
+            {
+                continue;
+            }
+
+            var template = held.Where(a => a.EventId == eventId).OrderBy(a => a.CreatedAt).FirstOrDefault();
+            if (template is null || held.Any(a => a.EventId == eventId && a.EquipmentId == item.Id))
+            {
+                continue;
+            }
+
+            var row = new ResourceAllocation
+            {
+                EquipmentId = item.Id,
+                EventId = eventId,
+                Quantity = quantity,
+                During = template.During,
+                Status = template.Status,
+                HoldExpiresAt = template.HoldExpiresAt,
+                ProposalId = template.ProposalId,
+                ConfirmedBy = template.ConfirmedBy,
+                ConfirmedAt = template.ConfirmedAt,
+            };
+            db.ResourceAllocations.Add(row);
+            held.Add(row);
+            added++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
         return added;
     }
 

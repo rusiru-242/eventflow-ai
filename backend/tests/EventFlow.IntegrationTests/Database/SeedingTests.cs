@@ -66,6 +66,16 @@ public class SeedingTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixtu
             EventStatus.Published, EventStatus.Completed,
         ]);
 
+        // Equipment demand (Phase 16): serialized and stock items are used up on the demo events' windows, never beyond capacity.
+        (await fixture.ScalarAsync<long>(
+            "SELECT count(*) FROM resource_allocations a JOIN equipment q ON q.id = a.equipment_id WHERE a.status = 'Confirmed' AND q.is_serialized " +
+            "AND a.quantity >= (SELECT count(*) FROM equipment_units u WHERE u.equipment_id = q.id)")).Should().BePositive("a serialized item is fully used");
+        (await fixture.ScalarAsync<long>(
+            "SELECT count(*) FROM (SELECT a.event_id, a.equipment_id FROM resource_allocations a JOIN equipment q ON q.id = a.equipment_id " +
+            "GROUP BY a.event_id, a.equipment_id, q.is_serialized, q.id, q.total_quantity " +
+            "HAVING sum(a.quantity) > CASE WHEN q.is_serialized THEN (SELECT count(*) FROM equipment_units u WHERE u.equipment_id = q.id) ELSE q.total_quantity END) o"))
+            .Should().Be(0, "no equipment is allocated beyond its stock");
+
         // Every event's history ends at its current status.
         (await fixture.ScalarAsync<long>(
             "SELECT count(*) FROM events e WHERE e.status <> (SELECT h.to_status FROM event_status_history h " +

@@ -2381,6 +2381,14 @@ export interface components {
             /** Format: date-time */
             to: string;
         };
+        AiAssistState: {
+            state: string;
+            /** Format: uuid */
+            runId?: string | null;
+            /** Format: uuid */
+            proposalId?: string | null;
+            message?: string | null;
+        };
         AiBudgetRuleContext: {
             code: string;
             name: string;
@@ -4361,7 +4369,7 @@ export interface components {
             totalShortage: number;
             exclusions: components["schemas"]["ResourceExclusions"];
             note?: string | null;
-            ai: components["schemas"]["VenueAiState"];
+            ai: components["schemas"]["AiAssistState"];
             filters: components["schemas"]["ResourceFilters"];
             stale: boolean;
             /** Format: date-time */
@@ -4659,14 +4667,6 @@ export interface components {
         };
         /** @enum {string} */
         ValidationSeverity: "Info" | "Warning" | "Blocking";
-        VenueAiState: {
-            state: string;
-            /** Format: uuid */
-            runId?: string | null;
-            /** Format: uuid */
-            proposalId?: string | null;
-            message?: string | null;
-        };
         VenueBlockInput: {
             /** Format: date-time */
             from: string;
@@ -4870,7 +4870,7 @@ export interface components {
             entries: components["schemas"]["VenueShortlistEntry"][];
             exclusions: components["schemas"]["VenueExclusions"];
             note?: string | null;
-            ai: components["schemas"]["VenueAiState"];
+            ai: components["schemas"]["AiAssistState"];
             filters: components["schemas"]["VenueShortlistFilters"];
             stale: boolean;
             /** Format: date-time */

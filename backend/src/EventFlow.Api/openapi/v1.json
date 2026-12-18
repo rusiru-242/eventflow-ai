@@ -9799,6 +9799,32 @@
         },
         "additionalProperties": false
       },
+      "AiAssistState": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AiBudgetRuleContext": {
         "required": [
           "code",
@@ -16594,7 +16620,7 @@
             "nullable": true
           },
           "ai": {
-            "$ref": "#/components/schemas/VenueAiState"
+            "$ref": "#/components/schemas/AiAssistState"
           },
           "filters": {
             "$ref": "#/components/schemas/ResourceFilters"
@@ -17609,32 +17635,6 @@
         ],
         "type": "string"
       },
-      "VenueAiState": {
-        "required": [
-          "state"
-        ],
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string"
-          },
-          "runId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "proposalId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "message": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
       "VenueBlockInput": {
         "required": [
           "from",
@@ -18349,7 +18349,7 @@
             "nullable": true
           },
           "ai": {
-            "$ref": "#/components/schemas/VenueAiState"
+            "$ref": "#/components/schemas/AiAssistState"
           },
           "filters": {
             "$ref": "#/components/schemas/VenueShortlistFilters"

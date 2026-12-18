@@ -22,6 +22,9 @@ public class ResourceProposalTests(AuthFixture fixture) : IClassFixture<AuthFixt
 
     private static int Offset() => Interlocked.Add(ref nextOffset, 3);
 
+    // Letters only, and never ending in "s". Need labels pass through AiText.ForModel, which redacts nine or more digits as a
+    // phone number, and the tokenizer singularises a trailing "s". A hex word ("q" + 10 hex characters) held such a digit run in
+    // about 3-4 % of draws, so its line key silently became "[phone]" and the need matched nothing (the earlier, rare failure).
     private static string Word() => "q" + string.Concat(Guid.NewGuid().ToByteArray().Take(10).Select(b => (char)('a' + (b % 26)))) + "x";
 
     private static async Task<JsonNode> JsonAsync(HttpResponseMessage response) => await EventKit.JsonAsync(response);
@@ -194,6 +197,18 @@ public class ResourceProposalTests(AuthFixture fixture) : IClassFixture<AuthFixt
         var undated = (await res.Venues.DraftEventAsync(s.Organizer, withDates: false)).Id;
         await EventKit.ShouldBeProblemAsync(await AuthApi.GetAsync(res.Client, $"/api/v1/events/{undated}/resource-proposal/", s.Organizer),
             HttpStatusCode.Conflict, "invalid-state");
+    }
+
+    [Fact]
+    public async Task A_need_that_looks_like_a_phone_number_is_redacted_before_it_becomes_a_line()
+    {
+        // The cause of the earlier rare failure, pinned: nine or more digits are redacted like a phone number.
+        var s = await SceneAsync();
+        var response = await AuthApi.GetAsync(res.Client, $"/api/v1/events/{s.EventId}/resource-proposal/?need=q1234567890:3", s.Organizer);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var keys = (await JsonAsync(response))["lines"]!.AsArray().Select(l => l!["needKey"]!.GetValue<string>()).ToList();
+        keys.Should().NotContain(k => k.Contains("1234567890", StringComparison.Ordinal));
+        keys.Should().Contain("q-phone");
     }
 
     [Fact]
