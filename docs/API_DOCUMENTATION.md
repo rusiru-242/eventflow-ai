@@ -867,6 +867,19 @@ SYSTEM_ARCHITECTURE.md, AI run lifecycle.
 | `POST /api/v1/proposals/{id}/reject` | same | `{ reason }` (1–500 characters) | **200** `{ proposal, applied: [], proposalOnly: [] }`; status `Rejected` | 400/422; 404; 403; 409 |
 | `POST /api/v1/proposals/{id}/execute` | `proposals.execute_own` or `execute_any` | `{ proposalVersion }` + `Idempotency-Key` | | **501** `ai-not-enabled` |
 
+### Venue shortlist (Phase 15)
+
+| Method & path | Permission | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/v1/events/{eventId}/venue-shortlist/` | `events.read_own` or `events.read_any` | `attendees`, `budgetSharePercent` (1-100), `feature` (repeatable, at most 10), `setupMinutes`, `teardownMinutes` (0-1440), `source` (`rules` or `latest`) | **200** `{ eventId, provenance (rule_based or ai_assisted), window, currency, attendees, budgetCeiling, entries[{ venueId, rank, name, city, capacity, featureCodes, price, fit{capacity,price,features,total}, matchedFeatures, missingFeatures, score, modelSoftFit?, reason?, caveats, availability }], exclusions{considered,booked,otherCurrency,tooSmall,tooLarge,overBudget}, note?, ai{state,runId?,proposalId?,message?}, filters, stale, computedAt }`. `source=rules` is always rule-based; otherwise the latest validated AI shortlist (availability re-checked now) when there is one. `ai.state` is `none`, `not_enabled`, `queued`, `running`, `ready`, `rejected` or `failed` | 400; 404; 409 `invalid-state` (no dates) |
+| `POST /api/v1/events/{eventId}/venue-shortlist/runs` | `planning.submit_own` (owner only) | `{ attendees?, budgetSharePercent?, requiredFeatures?, setupMinutes?, teardownMinutes? }` | **202** `{ runId, candidates }` (a `venue_search` run, kind `venue_search` in `AiRunSummary`) | 404; 409 `no-candidates`, 409 `invalid-state` (event not reservable) or while another run is active; 501 `ai-not-enabled` |
+
+Entries carry venue facts only: no manager or contact data. `GET /ai/runs` also takes `kind` (`planning` or
+`venue_search`); `AiRunSummary` has `kind` and `durationMs`. `ProposalV1.venueShortlist` is optional and additive: the
+service sends `{ scores: [{ venueId, softFit (0-5), reason, caveats }], note? }`; the stored section has the entries the
+API built. A venue proposal cannot be accepted or rejected as a plan (409 `invalid-state`). Holding a venue is the
+existing `POST /events/{eventId}/reservations`. New notification type: `ai.venue_shortlist_ready`.
+
 ### Service endpoints (the AI service only)
 
 These accept only a service token ([ADR 0005](adr/0005-ai-service-authentication.md)); a user token gets 401.

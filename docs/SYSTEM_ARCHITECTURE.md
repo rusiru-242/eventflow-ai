@@ -388,6 +388,29 @@ sequenceDiagram
   assemble proposal. Only `plan` uses a model; ids, availability and prices come from the API's context. Each run has
   a time limit, a step budget and a model-call budget.
 
+### Venue shortlist flow (Phase 15)
+
+```mermaid
+sequenceDiagram
+    actor O as Organizer
+    participant API
+    participant AI as AI service
+    O->>API: GET /events/{id}/venue-shortlist?source=rules
+    API-->>O: rule-based shortlist (hard filters, deterministic score, why others were left out)
+    O->>API: POST /events/{id}/venue-shortlist/runs
+    API->>API: one transaction: venue run (Queued) with the closed candidate set, outbox ai.run_requested
+    API->>AI: POST /v1/runs with the candidates (no database access on the service side)
+    AI->>API: progress, then POST /ai/proposals with venueShortlist (soft fits only)
+    API->>API: validate (ids in the set, active, still free, no model cost), rebuild entries from live venues
+    API-->>O: ai.venue_shortlist_ready; GET shows ai_assisted (or rule-based plus the reason)
+    O->>API: POST /events/{id}/reservations (existing hold flow, Idempotency-Key, confirmation dialog)
+```
+
+The run kind is stored in a `venue_search` step row, so no table or migration was added. A venue run never cancels
+an active planning run (409 while one is active), and a venue proposal never supersedes a plan (supersession is per
+kind). Accepting or rejecting a venue proposal as a plan is refused. The hold race is the Phase 06 one: venue
+advisory locks and the exclusion constraint give one winner and a clean 409. Details: [ADR 0007](adr/0007-venue-agent-and-shortlist.md).
+
 ## Background jobs
 
 Recurring work runs inside the API process as hosted services (`RecurringJobService<TJob>`), not in a separate

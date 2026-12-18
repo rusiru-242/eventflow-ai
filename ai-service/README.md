@@ -51,7 +51,7 @@ it. In Development the API already points at `http://localhost:8000`. Then save 
 | `ENVIRONMENT` | `Production` | `Development` is needed for the free tier |
 | `AI_DAILY_REQUEST_CAP` | 100 | Model requests per day (resets at midnight Pacific, like Google's quotas); then runs fail with "AI quota reached, try later." |
 | `AI_AGENT_DAILY_BUDGET_PLANNING` | 40 | The planning agent's share of the daily cap |
-| `AI_AGENT_DAILY_BUDGET_VENUE` | 30 | The venue agent's share |
+| `AI_AGENT_DAILY_BUDGET_VENUE` | 30 | The venue agent's share (Phase 15) |
 | `AI_AGENT_DAILY_BUDGET_RESOURCE` | 15 | Reserved for the resource agent (Phase 16) |
 | `AI_AGENT_DAILY_BUDGET_BUDGET` | 10 | Reserved for the budget agent (Phase 17). The four shares may not add up to more than `AI_DAILY_REQUEST_CAP` |
 | `AI_MAX_CONCURRENT_CALLS` | 2 | Simultaneous model calls, shared by all agents |
@@ -113,3 +113,16 @@ key is in place.
 `pytest -m live_gemini tests/test_live_gemini.py -s` with `AI_LIVE_TEST=1`, `GOOGLE_API_KEY`, `GEMINI_MODEL` and, on the
 free tier, `AI_LIVE_DATA_IS_DEMO=true`, `ENVIRONMENT=Development` and `AI_ALLOW_UNPAID_TIER_DATA=true` set in your shell.
 It sends one request built from invented data, prints only token counts and is never run in CI.
+
+## Venue agent (Phase 15)
+
+A venue run is a normal run whose request carries `venue`: the event summary, the window, the filters and the API's
+closed candidate list. The service never queries a database. Its graph (`app/graphs/venue.py`) is collect candidates,
+score venues (one batched model call, `app/agents/venue.py`), validate scores, submit the shortlist. The model returns
+a soft fit from 0 to 5, a short reason and caveats for ids in the list only; unknown, duplicate or missing ids are fed
+back for a repair retry, and the API checks them again. There is no venue-specific model setting: it uses the same
+provider choice as planning, counts against `AI_AGENT_DAILY_BUDGET_VENUE`, and shares `AI_MAX_CONCURRENT_CALLS`. The
+Fake model gives scripted scores, so tests and CI need no key. Fixtures: `tests/fixtures/venue` (synthetic).
+
+The API-side settings are `AiService:MaxVenueCandidates` (10), `AiService:MaxCapacityFactor` (10) and
+`AiService:DefaultBudgetSharePercent` (50). Design: [ADR 0007](../docs/adr/0007-venue-agent-and-shortlist.md).
