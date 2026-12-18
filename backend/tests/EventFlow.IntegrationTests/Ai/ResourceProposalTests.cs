@@ -16,7 +16,7 @@ namespace EventFlow.IntegrationTests.Ai;
 /// </summary>
 public class ResourceProposalTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 {
-    private static int nextOffset = 400 + (Environment.TickCount % 200);
+    private static int nextOffset = 400;
 
     private readonly ResourceKit res = new(fixture);
 

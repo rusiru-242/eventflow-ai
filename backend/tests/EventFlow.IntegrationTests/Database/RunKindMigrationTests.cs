@@ -91,9 +91,9 @@ public class RunKindMigrationTests(SeededDatabaseFixture fixture) : IClassFixtur
         {
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlAsync($"DELETE FROM ai_workflows WHERE event_id = {eventId} AND status IN ('Queued','Running')");
-            var older = Guid.CreateVersion7();
-            await Task.Delay(20);
-            var newer = Guid.CreateVersion7();
+            var stamp = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var older = Guid.CreateVersion7(stamp);
+            var newer = Guid.CreateVersion7(stamp.AddSeconds(1));
             foreach (var (id, kind, at) in new[] { (older, "planning", -2), (newer, "resource_search", -1) })
             {
                 await db.Database.ExecuteSqlAsync($"""

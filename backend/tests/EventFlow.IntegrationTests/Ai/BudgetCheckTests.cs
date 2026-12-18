@@ -22,7 +22,7 @@ namespace EventFlow.IntegrationTests.Ai;
 /// </summary>
 public class BudgetCheckTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 {
-    private static int nextOffset = 700 + (Environment.TickCount % 200);
+    private static int nextOffset = 700;
 
     private readonly ApprovalKit kit = new(fixture);
 
@@ -70,7 +70,7 @@ public class BudgetCheckTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         var budgets = scope.ServiceProvider.GetRequiredService<BudgetService>();
 
         var act = () => budgets.AddItemAsync(s.EventId, new BudgetItemCommand(BudgetCategory.Other, "Contingency", 1, 100m), CancellationToken.None,
-            () => throw new InvalidOperationException("injected fault"));
+            _ => throw new InvalidOperationException("injected fault"));
         await act.Should().ThrowAsync<InvalidOperationException>();
 
         (await kit.BudgetAsync(s.EventId, s.Organizer))["planned"]!.GetValue<string>().Should().Be("15000.00");
