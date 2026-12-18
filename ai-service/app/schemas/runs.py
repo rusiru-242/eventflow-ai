@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.base import ApiModel
+from app.schemas.venue import VenueRunInput
 
 
 class RunRequest(ApiModel):
@@ -12,6 +13,8 @@ class RunRequest(ApiModel):
     dispatch_id: UUID
     event_id: UUID
     correlation_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9:_.-]+$")
+    # Present for a venue run: the closed candidate list (the planning run has none).
+    venue: VenueRunInput | None = None
 
 
 class RunAccepted(ApiModel):

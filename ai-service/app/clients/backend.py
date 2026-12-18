@@ -82,6 +82,8 @@ class BackendClient:
 
     async def submit_proposal(self, proposal: ProposalSubmission, request_id: str) -> None:
         body = proposal.model_dump(mode="json", by_alias=True)
+        if body.get("venueShortlist") is None:
+            body.pop("venueShortlist", None)  # a planning proposal keeps exactly its Phase 14 shape
         await self._send("POST", "/api/v1/ai/proposals", request_id, json=body)
 
     async def _send(self, method: str, path: str, request_id: str, **kwargs: Any) -> httpx.Response:

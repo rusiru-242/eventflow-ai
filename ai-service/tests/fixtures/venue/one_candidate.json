@@ -1,0 +1,63 @@
+{
+  "name": "one_candidate",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "category": "Dinner",
+      "expectedAttendance": 150,
+      "timeZone": "Asia/Colombo",
+      "currency": "LKR",
+      "budgetCeiling": "100000.00"
+    },
+    "window": {
+      "from": "2027-06-12T04:00:00Z",
+      "to": "2027-06-12T08:00:00Z"
+    },
+    "filters": {
+      "attendees": 150,
+      "requiredFeatures": []
+    },
+    "candidates": [
+      {
+        "venueId": "aaaaaaaa-0000-0000-0000-000000000001",
+        "name": "Lotus Hall",
+        "city": "Colombo",
+        "capacity": 200,
+        "features": [
+          "stage"
+        ],
+        "description": null,
+        "price": "40000.00",
+        "currency": "LKR",
+        "deterministicScore": 60,
+        "missingFeatures": []
+      }
+    ]
+  },
+  "model_outputs": [
+    {
+      "scores": [
+        {
+          "venueId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "softFit": 4,
+          "reason": "Fits well.",
+          "caveats": [
+            "Check the stage."
+          ]
+        }
+      ],
+      "note": "Only one option."
+    }
+  ],
+  "expect": {
+    "outcome": "valid",
+    "calls": 1,
+    "ids": [
+      "aaaaaaaa-0000-0000-0000-000000000001"
+    ],
+    "fits": [
+      4
+    ]
+  }
+}

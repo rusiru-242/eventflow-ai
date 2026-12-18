@@ -1,0 +1,30 @@
+{
+  "name": "no_candidates",
+  "run": {
+    "event": {
+      "title": "Annual gala",
+      "description": "A dinner.",
+      "category": "Dinner",
+      "expectedAttendance": 150,
+      "timeZone": "Asia/Colombo",
+      "currency": "LKR",
+      "budgetCeiling": "100000.00"
+    },
+    "window": {
+      "from": "2027-06-12T04:00:00Z",
+      "to": "2027-06-12T08:00:00Z"
+    },
+    "filters": {
+      "attendees": 150,
+      "requiredFeatures": []
+    },
+    "candidates": []
+  },
+  "model_outputs": [],
+  "expect": {
+    "outcome": "valid",
+    "calls": 0,
+    "ids": [],
+    "fits": []
+  }
+}

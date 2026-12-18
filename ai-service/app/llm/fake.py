@@ -40,7 +40,8 @@ class FakeModel(PydanticAiModel):
 
     @staticmethod
     def _default(messages: list[ModelMessage]) -> str:
-        return json.dumps(demo_plan(json.loads(unwrap_data(_user_prompt(messages)))))
+        data = json.loads(unwrap_data(_user_prompt(messages)))
+        return json.dumps(demo_venue_scores(data) if "candidates" in data else demo_plan(data))
 
 
 def _user_prompt(messages: list[ModelMessage]) -> str:
@@ -118,3 +119,21 @@ def demo_plan(data: dict[str, Any]) -> dict[str, Any]:
         },
         "risks": [{"message": "This text is demo output from the Fake model.", "severity": "Info"}],
     }
+
+
+def demo_venue_scores(data: dict[str, Any]) -> dict[str, Any]:
+    """Scripted, deterministic soft fits: derived from the candidate's position and facts, never from its text."""
+    candidates = data.get("candidates", [])
+    scores = []
+    for index, candidate in enumerate(candidates):
+        missing = len(candidate.get("missingFeatures", []))
+        soft = max(0.0, min(5.0, 4.5 - 0.5 * index - 0.5 * missing))
+        scores.append(
+            {
+                "venueId": candidate["venueId"],
+                "softFit": soft,
+                "reason": "Demo score from the Fake model: no AI judgement was used.",
+                "caveats": [f"Missing {missing} requested feature(s)."] if missing else [],
+            }
+        )
+    return {"scores": scores, "note": "Demo scores from the Fake model."}
