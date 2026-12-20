@@ -53,7 +53,12 @@ jobs:
       # Integration tests start a local postgres:17 container with Testcontainers (Docker is preinstalled on
       # ubuntu-latest). No database secrets are needed or used.
       - name: Test
-        run: dotnet test -c Release --no-build --logger "trx" --results-directory TestResults
+        run: dotnet test -c Release --no-build --logger "trx" --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      # Measured in Phase 18 (unit + integration): Api 96.7, Application 90.0, Domain 85.1, Infrastructure 98.7 % of lines.
+      # The floor is 80 so an honest refactor does not trip it; raise it, never lower it to pass.
+      - name: Coverage floor
+        run: python3 scripts/ci/coverage-gate.py TestResults --lines 80
 
       - name: Upload test results
         if: always()
