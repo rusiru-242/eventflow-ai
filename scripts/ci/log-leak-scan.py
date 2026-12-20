@@ -60,7 +60,11 @@ def main(argv: list[str]) -> int:
             for name, pattern in PATTERNS.items():
                 for match in pattern.finditer(line):
                     text = match.group(0)
-                    if name == "refresh-token-shape" and (LIKELY_ID.match(text) or "/" in line.split(text)[0][-2:]):
+                    if name == "refresh-token-shape" and (
+                        LIKELY_ID.match(text)
+                        or "/" in line.split(text)[0][-2:]
+                        or not (re.search(r"\d", text) and re.search(r"[a-z]", text) and re.search(r"[A-Z]", text))
+                    ):  # a random 32-byte token has digits and both cases; type names and words do not
                         continue
                     if name == "email-address" and SAFE_EMAIL.search(text):
                         continue
