@@ -13,4 +13,5 @@ paths = [
   '''ai-service/tests/test_guards\.py''',
   '''backend/tests/EventFlow\.IntegrationTests/Auth/SecretLeakTests\.cs''',
   '''backend/tests/EventFlow\.UnitTests/Events/EventHelpersTests\.cs''',
+  '''backend/tests/EventFlow\.UnitTests/Email/ResendClientTests\.cs''',
 ]

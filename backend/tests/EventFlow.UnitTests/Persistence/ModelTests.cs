@@ -22,7 +22,8 @@ public sealed class ModelTests : IDisposable
 
     /// <summary>The design-time model keeps CHECK constraints and defaults (the runtime model drops them).</summary>
     private IEnumerable<IEntityType> EntityTypes =>
-        _db.GetService<IDesignTimeModel>().Model.GetEntityTypes().Where(t => !t.IsOwned());
+        _db.GetService<IDesignTimeModel>().Model.GetEntityTypes()
+            .Where(t => !t.IsOwned() && t.ClrType != typeof(Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey)); // framework table (migration 10), not part of the designed 52
 
     public void Dispose() => _db.Dispose();
 
