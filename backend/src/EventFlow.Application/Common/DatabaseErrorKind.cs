@@ -24,6 +24,9 @@ public enum DatabaseErrorKind
     /// <summary>23503: a referenced row does not exist (or is still referenced).</summary>
     ForeignKeyViolation,
 
+    /// <summary>22021/22P05: text the database cannot store (for example a NUL character). A client error, not a server fault.</summary>
+    InvalidText,
+
     /// <summary>Optimistic concurrency (xmin) conflict.</summary>
     ConcurrencyConflict,
 

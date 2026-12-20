@@ -22,6 +22,7 @@ public sealed class PostgresErrorClassifier : IDatabaseErrorClassifier
             "EF002" => DatabaseErrorKind.VenueBlockConflict,
             "EF003" => DatabaseErrorKind.AppendOnlyViolation,
             "EF004" => DatabaseErrorKind.ImmutableProposalViolation,
+            "22021" or "22P05" => DatabaseErrorKind.InvalidText,
             PostgresErrorCodes.UniqueViolation => DatabaseErrorKind.Duplicate,
             PostgresErrorCodes.CheckViolation => DatabaseErrorKind.CheckViolation,
             PostgresErrorCodes.ForeignKeyViolation => DatabaseErrorKind.ForeignKeyViolation,
