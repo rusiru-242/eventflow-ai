@@ -26,14 +26,16 @@ for (const [role, email] of Object.entries({
 
 const get = (name, path, role) => ({ name, path, role })
 const scenario = [
-  get('public events list', '/api/v1/public/events?pageSize=20', null),
-  get('public events search', '/api/v1/public/events?search=perf&pageSize=20', null),
+  get('public events list', '/api/v1/events/public?pageSize=20', null),
+  get('public events search', '/api/v1/events/public?search=perf&pageSize=20', null),
   get('my events (organizer)', '/api/v1/events/mine?pageSize=20', 'organizer'),
   get('events list (staff)', '/api/v1/events?pageSize=20&sort=startsAt:desc', 'approver'),
   get('budgets list (staff)', '/api/v1/budgets?pageSize=20', 'approver'),
   get('budgets over limit', '/api/v1/budgets?overLimit=true&pageSize=20', 'approver'),
   get('audit log page', '/api/v1/audit-logs?pageSize=50', 'admin'),
   get('notifications', '/api/v1/notifications?pageSize=20', 'attendee'),
+  get('unread count', '/api/v1/notifications/unread-count', 'attendee'),
+  get('my registrations', '/api/v1/me/registrations?pageSize=20', 'attendee'),
   get('me', '/api/v1/me', 'attendee'),
 ]
 const stats = new Map(scenario.map((s) => [s.name, { times: [], errors: 0, statuses: {} }]))
