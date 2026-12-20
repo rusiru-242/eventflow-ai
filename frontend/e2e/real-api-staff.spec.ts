@@ -80,7 +80,7 @@ test('the complete manual path, entirely through the UI', async ({ browser }) =>
     organizer: await unread(organizer),
   }
   const tab = (name: string) =>
-    organizer.getByRole('navigation', { name: 'Event sections' }).getByRole('link', { name }).click()
+    organizer.getByRole('navigation', { name: 'Event sections' }).getByRole('link', { name, exact: true }).click()
   const confirmDialog = (name: string) => organizer.getByRole('alertdialog').getByRole('button', { name }).click()
   let eventPath = ''
 

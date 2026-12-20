@@ -47,4 +47,25 @@ public class RateLimitTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         problem!.Status.Should().Be(429);
         problem.Type.Should().EndWith("rate-limited");
     }
+
+    [Theory]
+    [InlineData("/api/v1/checkins/scan", "RateLimiting:CheckInsPerMinute")]
+    [InlineData("/api/v1/events/00000000-0000-0000-0000-0000000000aa/budget-check/runs", "RateLimiting:AiRunStartsPerMinute")]
+    [InlineData("/api/v1/events/00000000-0000-0000-0000-0000000000aa/venue-shortlist/runs", "RateLimiting:AiRunStartsPerMinute")]
+    [InlineData("/api/v1/events/00000000-0000-0000-0000-0000000000aa/resource-proposal/runs", "RateLimiting:AiRunStartsPerMinute")]
+    [InlineData("/api/v1/events/00000000-0000-0000-0000-0000000000aa/ai-workflow/stages", "RateLimiting:AiRunStartsPerMinute")]
+    public async Task Check_in_and_AI_run_endpoints_are_limited_per_client(string url, string setting)
+    {
+        const int limit = 4;
+        await using var factory = fixture.CreateFactory(s => s[setting] = limit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var client = fixture.Client(factory);
+        for (var i = 0; i < limit; i++)
+        {
+            (await AuthApi.PostAsync(client, url, new { })).StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests, $"request {i + 1} of {limit}");
+        }
+
+        var rejected = await AuthApi.PostAsync(client, url, new { });
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        rejected.Headers.RetryAfter.Should().NotBeNull();
+    }
 }

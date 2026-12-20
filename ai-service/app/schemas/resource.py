@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.base import ApiModel
+from app.schemas.base import ApiModel, CurrencyCode, Money, TimeZoneName
 from app.schemas.context import TimeWindow
 from app.schemas.plan import Sentence, StrictModel
 from app.schemas.venue import Caveat
@@ -22,8 +22,8 @@ class ResourceEvent(ApiModel):
     title: str
     description: str | None = None
     expected_attendance: int
-    time_zone: str
-    currency: str
+    time_zone: TimeZoneName
+    currency: CurrencyCode
 
 
 class ResourceBand(ApiModel):
@@ -39,8 +39,8 @@ class ResourceCandidate(ApiModel):
     is_serialized: bool = False
     capacity: int = 0
     available: int = 0
-    daily_rate: str = "0.00"
-    currency: str = "LKR"
+    daily_rate: Money = "0.00"
+    currency: CurrencyCode = "LKR"
 
 
 class ResourceNeed(ApiModel):

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/page-header'
 import { Pager } from '@/components/pager'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationItem } from '@/features/attendee/notification-item'
 import { useMarkAllNotificationsRead, useNotifications, useUnreadCount } from '@/features/notifications/api'
 import { usePageMeta } from '@/lib/seo'
@@ -50,40 +50,43 @@ export function NotificationsPage() {
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="unread">Unread{unreadCount > 0 ? ` (${String(unreadCount)})` : ''}</TabsTrigger>
         </TabsList>
+        {/* The list is the tab panel: each trigger's aria-controls must point at a real element. */}
+        <TabsContent value={filter} className="mt-4 flex flex-col gap-4">
+          {list.isPending ? (
+            <LoadingState label="Loading notifications…" rows={4} />
+          ) : list.isError ? (
+            <ErrorState error={list.error} onRetry={() => void list.refetch()} retrying={list.isFetching} />
+          ) : list.data.items.length === 0 ? (
+            <EmptyState
+              icon={Bell}
+              title={filter === 'unread' ? 'You are all caught up' : 'No notifications yet'}
+              description={
+                filter === 'unread'
+                  ? 'Nothing unread.'
+                  : 'We tell you here when a registration changes, a waitlist place becomes a seat or an event is cancelled.'
+              }
+              className="rounded-xl border border-dashed"
+            />
+          ) : (
+            <>
+              <ul className="flex flex-col divide-y rounded-xl border bg-card">
+                {list.data.items.map((notification) => (
+                  <li key={notification.id}>
+                    <NotificationItem notification={notification} />
+                  </li>
+                ))}
+              </ul>
+              <Pager
+                page={list.data.page}
+                totalPages={list.data.totalPages}
+                totalCount={list.data.totalCount}
+                onPageChange={setPage}
+                label="Notification pages"
+              />
+            </>
+          )}
+        </TabsContent>
       </Tabs>
-      {list.isPending ? (
-        <LoadingState label="Loading notifications…" rows={4} />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} retrying={list.isFetching} />
-      ) : list.data.items.length === 0 ? (
-        <EmptyState
-          icon={Bell}
-          title={filter === 'unread' ? 'You are all caught up' : 'No notifications yet'}
-          description={
-            filter === 'unread'
-              ? 'Nothing unread.'
-              : 'We tell you here when a registration changes, a waitlist place becomes a seat or an event is cancelled.'
-          }
-          className="rounded-xl border border-dashed"
-        />
-      ) : (
-        <>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
-            {list.data.items.map((notification) => (
-              <li key={notification.id}>
-                <NotificationItem notification={notification} />
-              </li>
-            ))}
-          </ul>
-          <Pager
-            page={list.data.page}
-            totalPages={list.data.totalPages}
-            totalCount={list.data.totalCount}
-            onPageChange={setPage}
-            label="Notification pages"
-          />
-        </>
-      )}
     </>
   )
 }

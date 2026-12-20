@@ -6,6 +6,11 @@ const MAX_DETAIL = 300
 export function describeError(error: unknown): { title: string; detail?: string } {
   if (error instanceof ApiError) {
     const detail = error.detail ? error.detail.slice(0, MAX_DETAIL) : undefined
+    if (error.status === 429 && error.retryAfterSeconds) {
+      // Every rate-limited call says when to come back (Retry-After); the generic handler passes that on.
+      const wait = `Try again in ${String(error.retryAfterSeconds)} second${error.retryAfterSeconds === 1 ? '' : 's'}.`
+      return { title: error.message, detail: detail ? `${detail} ${wait}` : wait }
+    }
     return detail ? { title: error.message, detail } : { title: error.message }
   }
   return { title: 'Something went wrong. Try again.' }

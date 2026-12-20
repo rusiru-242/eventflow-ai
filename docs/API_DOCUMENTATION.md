@@ -225,8 +225,10 @@ deleted through the API.
 ### Settings: `settings.manage`
 
 `GET /settings` returns `[{ key, type, value, label, description, readOnly, min, max, updatedAt }]`.
-`PUT /settings` takes `{ changes: [{ key, value }] }`; settings not listed stay. It has no ETag / `If-Match`: the last
-write wins per key, and every change is audited with the value before and after. Unknown, read-only, repeated or
+`PUT /settings` takes `{ changes: [{ key, value }] }`; settings not listed stay. `GET` returns one `ETag` for the whole page
+(a hash of every stored setting's key and `xmin`); `PUT` needs it as `If-Match` (**428** missing, **412** stale, checked
+under an advisory lock so check and write are atomic) and answers with the new ETag. Every change is audited with the
+value before and after. Unknown, read-only, repeated or
 invalid values are **400**.
 
 | Key | Type | Effect |

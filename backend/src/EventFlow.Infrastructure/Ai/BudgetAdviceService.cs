@@ -63,6 +63,17 @@ public sealed class BudgetAdviceService(
         EventBudget Budget, IReadOnlyList<BudgetFixLine> Lines, IReadOnlyList<BudgetRule> Rules, BudgetEvaluation Evaluation,
         IReadOnlyList<BudgetFix> Fixes, string Fingerprint, BudgetApprovalOutlook Approval, BudgetContext Context, string Currency);
 
+    /// <summary>The fingerprint of the budget as it is stored right now (limit, live lines, rule results).</summary>
+    private async Task<string> CurrentFingerprintAsync(Guid eventId, CancellationToken ct)
+    {
+        var budget = await db.EventBudgets.AsNoTracking().FirstAsync(b => b.EventId == eventId, ct);
+        var lines = await db.BudgetItems.AsNoTracking().Where(i => i.BudgetId == budget.Id && i.RemovedAt == null)
+            .OrderBy(i => i.CreatedAt).ThenBy(i => i.Id)
+            .Select(i => new BudgetFixLine(i.Id, i.Category, i.Description, i.Quantity, i.UnitCost, i.Amount, i.Source, i.SourceRef)).ToListAsync(ct);
+        var rules = await db.BudgetRules.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Code).ToListAsync(ct);
+        return BudgetAdvice.Fingerprint(budget.TotalLimit, lines, BudgetFixes.Evaluate(rules, budget.TotalLimit, lines).Results);
+    }
+
     private async Task<CheckState> StateAsync(Event ev, CancellationToken ct)
     {
         var budget = await db.EventBudgets.AsNoTracking().FirstOrDefaultAsync(b => b.EventId == ev.Id, ct)
@@ -267,16 +278,35 @@ public sealed class BudgetAdviceService(
         var recommendedBy = (await GetAsync(eventId, false, ct)).Fixes.FirstOrDefault(f => f.Fix.Id == fix.Id)?.RecommendedBy ?? "rules";
         var quantity = decimal.Parse(fix.NewQuantity, NumberStyles.Number, CultureInfo.InvariantCulture);
         var unit = decimal.Parse(fix.UnitCost, NumberStyles.Number, CultureInfo.InvariantCulture);
+        async Task InTransaction(CancellationToken c)
+        {
+            // The budget row is locked here. A second apply of the same fix, or any other edit that got in first, changed the
+            // fingerprint: refuse instead of applying the fix to a budget it was not computed for.
+            if (await CurrentFingerprintAsync(eventId, c) != before.Fingerprint)
+            {
+                throw Stale();
+            }
+
+            WriteProvenance();
+        }
+
+        void WriteProvenance() => audit.Add(AiAuditActions.BudgetFixApplied, AiAuditActions.RunEntity, eventId.ToString(), access.UserId, new
+        {
+            eventId, fixId = fix.Id, fix.Kind, itemId = fix.ItemId, recommendedBy, totalBefore = fix.Effect.TotalBefore, totalAfter = fix.Effect.TotalAfter,
+            failingBefore = fix.Effect.FailingBefore, failingAfter = fix.Effect.FailingAfter,
+        });
+
         try
         {
+            // The provenance row is added inside the budget change's own transaction: both commit or neither does.
             if (fix.ItemId is { } itemId)
             {
                 var version = await db.BudgetItems.AsNoTracking().Where(i => i.Id == itemId).Select(i => i.RowVersion).FirstAsync(ct);
-                await budgets.UpdateItemAsync(eventId, itemId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), version, ct);
+                await budgets.UpdateItemAsync(eventId, itemId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), version, ct, InTransaction);
             }
             else
             {
-                await budgets.AddItemAsync(eventId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), ct);
+                await budgets.AddItemAsync(eventId, new BudgetItemCommand(fix.Category, fix.Description, quantity, unit), ct, InTransaction);
             }
         }
         catch (ProblemException ex) when (ex.Status == 412)
@@ -284,12 +314,6 @@ public sealed class BudgetAdviceService(
             throw Stale();
         }
 
-        audit.Add(AiAuditActions.BudgetFixApplied, AiAuditActions.RunEntity, eventId.ToString(), access.UserId, new
-        {
-            eventId, fixId = fix.Id, fix.Kind, itemId = fix.ItemId, recommendedBy, totalBefore = fix.Effect.TotalBefore, totalAfter = fix.Effect.TotalAfter,
-            failingBefore = fix.Effect.FailingBefore, failingAfter = fix.Effect.FailingAfter,
-        });
-        await db.SaveChangesAsync(ct);
         return new BudgetFixApplyResponse(eventId, fix.Id, fix.Kind, fix.ItemId, "applied", await GetAsync(eventId, false, ct));
     }
 

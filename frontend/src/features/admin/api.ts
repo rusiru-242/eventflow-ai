@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiDownload, apiRequest } from '@/lib/api-client'
+import { apiDownload, apiRequest, apiRequestWithHeaders } from '@/lib/api-client'
 import {
   toQuery,
   type AdminOverview,
@@ -185,16 +185,27 @@ export function useSetRolePermissions() {
 
 // ---- Settings, audit, budgets, events, contact messages --------------------------------------------------------
 
+/** The settings page with its version (the ETag of the read): a save must send it back. */
+export interface SettingsPage {
+  settings: Setting[]
+  etag: string
+}
+
 export function useSettings() {
   return useQuery({
     queryKey: adminKeys.settings,
-    queryFn: ({ signal }) => apiRequest<Setting[]>(`${API}/settings`, { signal }),
+    queryFn: async ({ signal }): Promise<SettingsPage> => {
+      const { data, headers } = await apiRequestWithHeaders<Setting[]>(`${API}/settings`, { signal })
+      return { settings: data, etag: headers.get('ETag') ?? '' }
+    },
   })
 }
 
+/** A save made from a page that someone else has changed since fails with 412 (`precondition-failed`). */
 export function useSaveSettings() {
   return useInvalidating(
-    (changes: SettingChange[]) => apiRequest<Setting[]>(`${API}/settings`, { method: 'PUT', body: { changes } }),
+    ({ changes, etag }: { changes: SettingChange[]; etag: string }) =>
+      apiRequest<Setting[]>(`${API}/settings`, { method: 'PUT', body: { changes }, headers: { 'If-Match': etag } }),
     [adminKeys.settings, adminKeys.auditAll],
   )
 }

@@ -23,6 +23,17 @@ export default defineConfig({
   },
   projects: [
     { name: 'preview', use: { baseURL: PREVIEW_URL }, testIgnore: /(dev-ui|real-api[\w-]*)\.spec\.ts/ },
+    // Cross-browser smoke only (the full suite stays in Chromium): see e2e/cross-browser-smoke.spec.ts.
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'], baseURL: PREVIEW_URL },
+      testMatch: /cross-browser-smoke\.spec\.ts/,
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'], baseURL: PREVIEW_URL },
+      testMatch: /cross-browser-smoke\.spec\.ts/,
+    },
     { name: 'dev', use: { baseURL: DEV_URL }, testMatch: /dev-ui\.spec\.ts/ },
   ],
   webServer: [

@@ -413,3 +413,43 @@ describe('reservation calendar', () => {
     expect(screen.queryByRole('button', { name: 'Confirm Confirmed show' })).not.toBeInTheDocument()
   })
 })
+
+describe('settings concurrency', () => {
+  const setting = {
+    key: 'platform.name',
+    type: 'string',
+    value: 'EventFlow',
+    label: 'Platform name',
+    description: 'Named in e-mails.',
+    readOnly: false,
+    min: 2,
+    max: 60,
+    updatedAt: null,
+  }
+
+  it('sends the ETag of the last read and offers a reload when the page is stale', async () => {
+    let seen: string | null = null
+    signIn(
+      'SystemAdministrator',
+      http.get(`${API}/api/v1/settings`, () => HttpResponse.json([setting], { headers: { ETag: '"777"' } })),
+      http.put(`${API}/api/v1/settings`, ({ request }) => {
+        seen = request.headers.get('If-Match')
+        return HttpResponse.json(
+          { title: 'Precondition failed', status: 412, type: 'urn:eventflow:problems:precondition-failed' },
+          { status: 412 },
+        )
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/settings')
+
+    const field = await screen.findByLabelText('Platform name')
+    await user.clear(field)
+    await user.type(field, 'Concurrent Events')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+
+    expect(await screen.findByText(/changed by someone else/)).toBeInTheDocument()
+    expect(seen).toBe('"777"')
+    expect(screen.getByRole('button', { name: 'Reload the latest settings' })).toBeInTheDocument()
+  })
+})

@@ -1538,6 +1538,12 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_budget_items_budget_id_source_ref")
                         .HasFilter("source_ref IS NOT NULL AND removed_at IS NULL");
 
+                    b.HasIndex(new[] { "BudgetId" }, "ix_budget_items_live_amount")
+                        .HasDatabaseName("ix_budget_items_live_amount")
+                        .HasFilter("removed_at IS NULL");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "BudgetId" }, "ix_budget_items_live_amount"), new[] { "Amount" });
+
                     b.ToTable("budget_items", null, t =>
                         {
                             t.HasCheckConstraint("ck_budget_items_ai_source", "source <> 'AIProposal' OR proposal_item_id IS NOT NULL");
@@ -1931,6 +1937,11 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "StartsAt" }, "ix_events_public_listing")
                         .HasDatabaseName("ix_events_public_listing")
                         .HasFilter("deleted_at IS NULL AND visibility = 'Public' AND status = 'Published'");
+
+                    b.HasIndex(new[] { "StartsAt", "Id" }, "ix_events_starts_at_id")
+                        .IsDescending(true, false)
+                        .HasDatabaseName("ix_events_starts_at_id")
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("events", null, t =>
                         {
@@ -2634,6 +2645,10 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "EntityType", "EntityId", "OccurredAt" }, "ix_audit_logs_entity")
                         .HasDatabaseName("ix_audit_logs_entity");
+
+                    b.HasIndex(new[] { "OccurredAt", "Id" }, "ix_audit_logs_occurred_at_id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_audit_logs_occurred_at_id");
 
                     b.ToTable("audit_logs", null, t =>
                         {

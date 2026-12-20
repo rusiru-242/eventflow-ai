@@ -17,7 +17,7 @@ public class VenueShortlistTests(AuthFixture fixture) : IClassFixture<AuthFixtur
 {
     private static int nextGuests = 20_000;
     private int guests;
-    private static int nextOffset = 300 + (Environment.TickCount % 200);
+    private static int nextOffset = 300;
 
     private static int Offset() => Interlocked.Add(ref nextOffset, 3);
 

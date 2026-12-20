@@ -44,6 +44,8 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         b.HasIndex(x => x.OrganizerId);
         b.HasIndex(x => x.CategoryId);
         b.HasIndex(x => x.Status);
+        // The staff event list sorts by start date: a page is read in index order, not by sorting every event.
+        b.HasIndex(x => new { x.StartsAt, x.Id }, "ix_events_starts_at_id").HasDatabaseName("ix_events_starts_at_id").IsDescending(true, false).HasFilter("deleted_at IS NULL");
         b.HasIndex(x => x.StartsAt, "ix_events_public_listing").HasDatabaseName("ix_events_public_listing").HasFilter("deleted_at IS NULL AND visibility = 'Public' AND status = 'Published'");
     }
 }

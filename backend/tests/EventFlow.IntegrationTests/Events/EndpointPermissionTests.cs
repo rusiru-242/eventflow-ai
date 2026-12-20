@@ -17,14 +17,14 @@ namespace EventFlow.IntegrationTests.Events;
 public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 {
     private const string Id = "00000000-0000-0000-0000-0000000000aa";
-    private const string Anonymous = "anonymous";
+    internal const string Anonymous = "anonymous";
 
     /// <summary>Any signed-in user (the fallback policy): the endpoint only touches the caller's own data.</summary>
-    private const string Authenticated = "authenticated";
+    internal const string Authenticated = "authenticated";
 
     /// <summary>Only the AI service's token: every user, whatever the role, is unauthenticated there.</summary>
-    private const string ReadContext = "service:ai.read_context";
-    private const string SubmitProposal = "service:ai.submit_proposal";
+    internal const string ReadContext = "service:ai.read_context";
+    internal const string SubmitProposal = "service:ai.submit_proposal";
 
     private static readonly Dictionary<string, string> DemoUserByRole = new(StringComparer.Ordinal)
     {
@@ -37,7 +37,7 @@ public class EndpointPermissionTests(AuthFixture fixture) : IClassFixture<AuthFi
     };
 
     /// <summary>(method, route pattern, permissions any one of which is enough; "anonymous" for public endpoints).</summary>
-    private static readonly (string Method, string Route, string[] Permissions)[] Catalog =
+    internal static readonly (string Method, string Route, string[] Permissions)[] Catalog =
     [
         ("GET", "event-categories/", [Anonymous]),
         ("POST", "event-categories/", [Permissions.EventCategories.Manage]),

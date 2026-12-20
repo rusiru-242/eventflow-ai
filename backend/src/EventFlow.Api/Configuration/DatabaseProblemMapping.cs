@@ -26,6 +26,8 @@ public static class DatabaseProblemMapping
             "A record with the same unique value already exists."),
         DatabaseErrorKind.ConcurrencyConflict => new(StatusCodes.Status409Conflict, TypePrefix + "concurrency-conflict",
             "The record was changed by someone else. Reload it and try again."),
+        DatabaseErrorKind.InvalidText => new(StatusCodes.Status400BadRequest, TypePrefix + "validation",
+            "The request contains a character that cannot be stored."),
         DatabaseErrorKind.CheckViolation => new(StatusCodes.Status422UnprocessableEntity, TypePrefix + "validation",
             "The data violates a validation rule."),
         DatabaseErrorKind.ForeignKeyViolation => new(StatusCodes.Status422UnprocessableEntity, TypePrefix + "reference-not-found",

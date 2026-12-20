@@ -81,7 +81,7 @@ test('organizer portal screenshots', async ({ page, request }) => {
   await shot(page, 'dashboard')
 
   const sections = page.getByRole('navigation', { name: 'Event sections' })
-  const openTab = (name: string) => sections.getByRole('link', { name }).click()
+  const openTab = (name: string) => sections.getByRole('link', { name, exact: true }).click()
   const sidebar = page.getByRole('navigation', { name: 'Organizer navigation' })
 
   await sidebar.getByRole('link', { name: 'My events' }).click()

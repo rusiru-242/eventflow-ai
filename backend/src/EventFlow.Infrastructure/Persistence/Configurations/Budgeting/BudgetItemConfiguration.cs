@@ -41,5 +41,7 @@ internal sealed class BudgetItemConfiguration : IEntityTypeConfiguration<BudgetI
         b.RefersTo<BudgetItem, AiProposalItem>(x => x.ProposalItemId);
         b.HasIndex(x => new { x.BudgetId, x.Category });
         b.HasIndex(x => x.ProposalItemId);
+        // Covering index for "sum of a budget's live lines" (over-limit filter, budget totals): an index-only scan.
+        b.HasIndex(x => x.BudgetId, "ix_budget_items_live_amount").HasDatabaseName("ix_budget_items_live_amount").IncludeProperties(x => x.Amount).HasFilter("removed_at IS NULL");
     }
 }

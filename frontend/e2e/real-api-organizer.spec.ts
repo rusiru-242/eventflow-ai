@@ -46,7 +46,7 @@ test('an organizer takes an event from the wizard to the public page', async ({ 
   const date = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10)
   const dialog = (name: string) => page.getByRole('alertdialog').getByRole('button', { name })
   const openTab = (name: string) =>
-    page.getByRole('navigation', { name: 'Event sections' }).getByRole('link', { name }).click()
+    page.getByRole('navigation', { name: 'Event sections' }).getByRole('link', { name, exact: true }).click()
 
   await page.goto('/login?returnTo=%2Forganizer%2Fevents%2Fnew')
   await page.getByLabel('E-mail').fill('organizer@eventflow.test')

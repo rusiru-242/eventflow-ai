@@ -119,7 +119,7 @@
         "effect": {
           "totalBefore": "15000.00",
           "totalAfter": "15750.00",
-          "delta": "--750.00",
+          "delta": "-750.00",
           "failingBefore": 3,
           "failingAfter": 2,
           "ruleChanges": [

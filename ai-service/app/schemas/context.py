@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.base import ApiModel
+from app.schemas.base import ApiModel, CurrencyCode, TimeZoneName
 
 
 class TimeWindow(ApiModel):
@@ -27,7 +27,7 @@ class Requirements(ApiModel):
     required_venue_features: list[str] = Field(default_factory=list)
     equipment_wishes: list[EquipmentWish] = Field(default_factory=list)
     budget_limit: str | None = None
-    currency: str | None = None
+    currency: CurrencyCode | None = None
     notes: str | None = None
 
 
@@ -36,12 +36,12 @@ class EventContext(ApiModel):
     title: str
     description: str | None = None
     category: str | None = None
-    time_zone: str
+    time_zone: TimeZoneName
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     objectives: str
     requirements: Requirements
-    platform_currency: str
+    platform_currency: CurrencyCode
 
 
 class Venue(ApiModel):
@@ -51,7 +51,7 @@ class Venue(ApiModel):
     capacity: int
     features: list[str] = Field(default_factory=list)
     price_estimate: str
-    currency: str
+    currency: CurrencyCode
 
 
 class Equipment(ApiModel):
@@ -61,7 +61,7 @@ class Equipment(ApiModel):
     capacity: int
     available: int
     daily_rate: str
-    currency: str
+    currency: CurrencyCode
 
 
 class BudgetRule(ApiModel):

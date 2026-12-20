@@ -1422,6 +1422,7 @@ already cover the column); run `db-grant.ps1` after migrating as always.
 | # | Migration | Contents | Kind |
 |---|---|---|---|
 | 8 | `BudgetCheckKind` (Phase 17) | Replaces `ck_ai_workflows_kind` so `budget_check` is allowed next to `planning`, `venue_search` and `resource_search`. Down cancels active budget runs, relabels `budget_check` rows to `planning` (history kept) and restores the three-kind CHECK. | Expand (CHECK only) |
+| 9 | `ListIndexes` (Phase 18) | Three indexes found by EXPLAIN on a synthetic large database: `ix_audit_logs_occurred_at_id (occurred_at DESC, id DESC)`, `ix_events_starts_at_id (starts_at DESC, id) WHERE deleted_at IS NULL`, and a covering `ix_budget_items_live_amount (budget_id) INCLUDE (amount) WHERE removed_at IS NULL`. All `IF NOT EXISTS`; Down drops them. Audit page 52 ms to 0.09 ms, events list 23 ms to 0.13 ms at the synthetic size (docs/PERFORMANCE_REPORT.md; ADR 0010). | Expand (indexes only; on a large live table build them `CONCURRENTLY` by hand first) |
 
 Why migration 8 was needed: a budget run is a run of its own kind and the CHECK is closed. No table or column is added
 (still 52 tables). Run `neon-setup.ps1` after pulling. See [ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md).

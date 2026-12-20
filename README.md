@@ -108,6 +108,18 @@ docker compose up --build              # API :5000 + AI service :8000 (needs Jwt
 ./scripts/dev-up.sh --native           # API + AI service + web without Docker (Windows: -Native)
 ```
 
+`docker compose up` was run end to end in Phase 18 (both images build, both containers become healthy, the API answers
+`/health/ready`). What it needs, learned from that run:
+
+- The compose file does not create the schema. Apply it first (`scripts/db/neon-setup.ps1`, or `docs/db/migrations.sql`
+  with `psql`). Against an empty database the background jobs log a `42P01` error every interval until you do.
+- `AiService__SharedSecret` (API) and `SERVICE_SHARED_SECRET` (AI service) must be the same value, or every AI call is refused.
+- `Jwt__SigningKey` and `Qr__SigningKey` (32+ bytes each) and `ConnectionStrings__DefaultConnection` come from your `.env`.
+- Outside Development the API starts without an e-mail sender, so `POST /auth/register` answers 503
+  `email-not-configured` by design (Phase 19 adds delivery).
+- The API container prints `libgssapi_krb5.so.2: cannot open shared object file` once at start. It is Npgsql probing for
+  Kerberos; it is harmless because the database uses passwords.
+
 ## Running all tests
 
 ```bash

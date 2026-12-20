@@ -26,6 +26,14 @@ if (SeedCommand.IsInvoked(args))
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Every request body in this API is small JSON: refuse anything over 1 MiB before it is read (413), and bound the headers.
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = 1024 * 1024;
+    kestrel.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+});
+
 // Logging: human-readable console in Development, structured JSON everywhere else. Each host owns its logger
 // (preserveStaticLogger): nothing uses the static Log.Logger, and several hosts in one process (integration tests)
 // must not write through, or dispose, each other's logger.
@@ -122,13 +130,40 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// HSTS (outside Development; only sent on HTTPS requests, as seen through the trusted forwarded headers).
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = true;
+});
+
 var app = builder.Build();
 
 // First, so the client IP and scheme are right for everything below (only trusted proxies are honoured).
 app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// PostgreSQL text cannot hold a NUL character: one in the path or query would surface as a database error (500). Refuse it up front.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.Value?.Contains('\0', StringComparison.Ordinal) == true
+        || context.Request.Query.Any(q => q.Key.Contains('\0', StringComparison.Ordinal) || q.Value.Any(v => v?.Contains('\0', StringComparison.Ordinal) == true)))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(
+            new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = 400, Title = "The request contains a character that is not allowed.", Type = "urn:eventflow:problems:validation" });
+        return;
+    }
+
+    await next();
+});
 app.UseSerilogRequestLogging();
 
 var swaggerEnabled = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled");

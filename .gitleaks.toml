@@ -1,0 +1,16 @@
+# gitleaks configuration (secret scanning in .github/workflows/security.yml).
+# Every allow-listed path was reviewed: they hold made-up values (idempotency keys in .http request samples, wrong-password
+# and signing-key placeholders in tests), not credentials. Anything else that matches fails the job.
+title = "EventFlow gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Reviewed false positives: sample idempotency keys and obviously fake test values"
+paths = [
+  '''backend/src/EventFlow\.Api/requests/.*\.http''',
+  '''ai-service/tests/test_guards\.py''',
+  '''backend/tests/EventFlow\.IntegrationTests/Auth/SecretLeakTests\.cs''',
+  '''backend/tests/EventFlow\.UnitTests/Events/EventHelpersTests\.cs''',
+]

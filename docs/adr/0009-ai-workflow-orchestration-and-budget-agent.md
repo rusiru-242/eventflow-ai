@@ -34,6 +34,5 @@ runs to `planning` after cancelling active ones, so it can be rolled back.
 
 ## Consequences
 Fixes only change lines without a source reference plus contingency lines; "choose a cheaper alternative" and
-"shift between categories" are not offered. The Apply-fix audit row is written in a second save after the budget
-service's own transaction (a crash between the two leaves a fix without its AI-provenance row; the budget change itself
-is audited by the budget service).
+"shift between categories" are not offered. The Apply-fix provenance audit row is written inside the budget change's own transaction (changed in Phase 18; a
+fault-injection test proves a failure while writing it rolls the budget change back).

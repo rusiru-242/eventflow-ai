@@ -84,7 +84,7 @@ public sealed class AttendeeExportService(
     }
 
     /// <summary>Neutralizes spreadsheet formulas, then quotes the cell when it holds a comma, quote or line break.</summary>
-    internal static string Cell(string value)
+    public static string Cell(string value)
     {
         if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
         {

@@ -36,15 +36,25 @@ internal static class StaffEndpoints
         MapAudit(app);
 
         var settings = app.MapV1("/settings").WithTags("Admin: settings").RequireAuthorization(Permissions.Settings.Manage);
-        settings.MapGet("/", async (SettingsService service, CancellationToken ct) => TypedResults.Ok(await service.ListAsync(ct)))
+        settings.MapGet("/", async (SettingsService service, HttpContext http, CancellationToken ct) =>
+            {
+                var version = await service.VersionAsync(ct);
+                var list = await service.ListAsync(ct);
+                EntityTags.Set(http, version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return TypedResults.Ok(list);
+            })
             .WithName("ListSettings")
             .WithSummary("The editable platform settings and the read-only currency, with their types and limits.")
             .Produces<IReadOnlyList<SettingResponse>>();
-        settings.MapPut("/", async (UpdateSettingsRequest request, SettingsService service, CancellationToken ct) =>
-                TypedResults.Ok(await service.UpdateAsync(request.Changes, ct)))
+        settings.MapPut("/", async (UpdateSettingsRequest request, SettingsService service, HttpContext http, CancellationToken ct) =>
+            {
+                var list = await service.UpdateAsync(request.Changes, EntityTags.Required(http.Request), ct);
+                EntityTags.Set(http, (await service.VersionAsync(ct)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return TypedResults.Ok(list);
+            })
             .Validate<UpdateSettingsRequest>()
             .WithName("UpdateSettings")
-            .WithSummary("Changes the given settings (others stay). Unknown, read-only or invalid values are a 400. Audited with before and after.")
+            .WithSummary("Changes the given settings (others stay). Needs If-Match with the ETag of the last read (428 missing, 412 stale). Unknown, read-only or invalid values are a 400. Audited with before and after.")
             .Produces<IReadOnlyList<SettingResponse>>()
             .ProducesValidationProblem();
 

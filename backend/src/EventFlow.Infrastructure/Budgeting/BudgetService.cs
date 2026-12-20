@@ -104,7 +104,8 @@ public sealed class BudgetService(
 
     // ---- Items ----------------------------------------------------------------------------------------------
 
-    public async Task<BudgetItemResponse> AddItemAsync(Guid eventId, BudgetItemCommand command, CancellationToken ct)
+    /// <param name="inTransaction">Runs inside the same transaction (budget row locked), before it is saved: a last check that may throw, and extra audit rows that must not be lost.</param>
+    public async Task<BudgetItemResponse> AddItemAsync(Guid eventId, BudgetItemCommand command, CancellationToken ct, Func<CancellationToken, Task>? inTransaction = null)
     {
         var amount = Amount(command);
         await WritableEventAsync(eventId, ct);
@@ -120,12 +121,17 @@ public sealed class BudgetService(
             db.BudgetItems.Add(item);
             audit.Add(BudgetAuditActions.ItemAdded, BudgetAuditActions.ItemEntity, item.Id.ToString(), actorId,
                 new { eventId, budgetId = budget.Id, category = item.Category.ToString(), amount = Money.Format(amount) });
+            if (inTransaction is not null)
+            {
+                await inTransaction(c);
+            }
+
             await db.SaveChangesAsync(c);
             return ToResponse(item);
         }, ct);
     }
 
-    public async Task<BudgetItemResponse> UpdateItemAsync(Guid eventId, Guid itemId, BudgetItemCommand command, uint version, CancellationToken ct)
+    public async Task<BudgetItemResponse> UpdateItemAsync(Guid eventId, Guid itemId, BudgetItemCommand command, uint version, CancellationToken ct, Func<CancellationToken, Task>? inTransaction = null)
     {
         var amount = Amount(command);
         await WritableEventAsync(eventId, ct);
@@ -147,6 +153,11 @@ public sealed class BudgetService(
             item.Amount = amount;
             audit.Add(BudgetAuditActions.ItemChanged, BudgetAuditActions.ItemEntity, item.Id.ToString(), actorId,
                 new { eventId, budgetId = budget.Id, from = before, to = new { category = item.Category.ToString(), amount = Money.Format(amount) } });
+            if (inTransaction is not null)
+            {
+                await inTransaction(c);
+            }
+
             await db.SaveChangesAsync(c);
             return ToResponse(item);
         }, ct);

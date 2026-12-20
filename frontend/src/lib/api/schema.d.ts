@@ -181,7 +181,7 @@ export interface paths {
         };
         /** The editable platform settings and the read-only currency, with their types and limits. */
         get: operations["ListSettings"];
-        /** Changes the given settings (others stay). Unknown, read-only or invalid values are a 400. Audited with before and after. */
+        /** Changes the given settings (others stay). Needs If-Match with the ETag of the last read (428 missing, 412 stale). Unknown, read-only or invalid values are a 400. Audited with before and after. */
         put: operations["UpdateSettings"];
         post?: never;
         delete?: never;

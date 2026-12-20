@@ -154,8 +154,11 @@ public class AdminScreenTests(AuthFixture fixture) : IClassFixture<AuthFixture>
     public async Task Settings_are_validated_stored_and_audited_and_the_currency_is_read_only()
     {
         var admin = await AdminAsync();
-        Task<HttpResponseMessage> PutAsync(string key, object value) =>
-            AuthApi.SendAsync(Client, HttpMethod.Put, "/api/v1/settings", new { changes = new[] { new { key, value } } }, admin);
+        async Task<HttpResponseMessage> PutAsync(string key, object value)
+        {
+            var etag = (await AuthApi.GetAsync(Client, "/api/v1/settings", admin)).Headers.ETag!.Tag;
+            return await events.SendWithIfMatchAsync(HttpMethod.Put, "/api/v1/settings", new { changes = new[] { new { key, value } } }, admin, etag);
+        }
 
         foreach (var (key, value) in new (string, object)[]
                  {
@@ -176,6 +179,31 @@ public class AdminScreenTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         (await fixture.Database.ScalarAsync<string>("SELECT changes::text FROM audit_logs WHERE action = 'settings.updated'"))
             .Should().Contain("\"before\": 24").And.Contain("\"after\": 12");
         (await fixture.Database.ScalarAsync<long>("SELECT count(*) FROM audit_logs WHERE action = 'settings.updated'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Settings_need_the_etag_of_the_last_read_and_a_stale_save_is_refused()
+    {
+        var admin = await AdminAsync();
+        var body = new { changes = new[] { new { key = "platform.name", value = (object)"Concurrent Events" } } };
+        var first = await AuthApi.GetAsync(Client, "/api/v1/settings", admin);
+        var seen = first.Headers.ETag!.Tag;
+
+        (await events.SendWithIfMatchAsync(HttpMethod.Put, "/api/v1/settings", body, admin, null)).StatusCode
+            .Should().Be(HttpStatusCode.PreconditionRequired);
+        (await events.SendWithIfMatchAsync(HttpMethod.Put, "/api/v1/settings", body, admin, "W/\"1\"")).StatusCode
+            .Should().Be(HttpStatusCode.PreconditionFailed);
+
+        var saved = await events.SendWithIfMatchAsync(HttpMethod.Put, "/api/v1/settings", body, admin, seen);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        saved.Headers.ETag!.Tag.Should().NotBe(seen, "the page has a new version after a change");
+
+        // A second editor still holding the old page loses cleanly, and nothing is overwritten.
+        var stale = new { changes = new[] { new { key = "platform.name", value = (object)"Overwritten" } } };
+        await EventKit.ShouldBeProblemAsync(await events.SendWithIfMatchAsync(HttpMethod.Put, "/api/v1/settings", stale, admin, seen),
+            HttpStatusCode.PreconditionFailed, "precondition-failed");
+        var list = await GetAsync("/api/v1/settings", admin);
+        list.AsArray().Single(x => x!["key"]!.GetValue<string>() == "platform.name")!["value"]!.GetValue<string>().Should().Be("Concurrent Events");
     }
 
     [Fact]

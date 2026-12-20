@@ -17,6 +17,8 @@ internal static class RateLimitPolicies
     public const string AttendeeExport = "attendee-export";
     public const string AuditExport = "audit-export";
     public const string Devices = "devices";
+    public const string CheckIn = "check-in";
+    public const string AiRuns = "ai-runs";
 }
 
 internal static class RateLimitingConfiguration
@@ -53,6 +55,11 @@ internal static class RateLimitingConfiguration
             AddPerMinute(options, RateLimitPolicies.AuditExport, configuration.GetValue("RateLimiting:AuditExportsPerMinute", 3));
             // Push registrations per IP (an app registers once per start and on token changes).
             AddPerMinute(options, RateLimitPolicies.Devices, configuration.GetValue("RateLimiting:DeviceChangesPerMinute", 20));
+
+            // QR scans per IP: a door team scans a few per second at most, a guessing script far more. Staff at one door share an IP, so it is generous.
+            AddPerMinute(options, RateLimitPolicies.CheckIn, configuration.GetValue("RateLimiting:CheckInsPerMinute", 240));
+            // Starting an AI run, stage or planning request per IP (each queues paid model work; the per-event daily cap and the per-user quota still apply).
+            AddPerMinute(options, RateLimitPolicies.AiRuns, configuration.GetValue("RateLimiting:AiRunStartsPerMinute", 30));
 
             options.OnRejected = async (context, cancellationToken) =>
             {
