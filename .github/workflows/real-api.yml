@@ -124,12 +124,17 @@ jobs:
         if: always()
         run: scripts/ci/real-api-stack.sh down
 
-      # Logs hold no secrets (a log-leak scan runs in the backend tests); traces and screenshots only on failure.
+      # On failure only: Playwright traces, screenshots and the HTML report (frontend/test-results, frontend/playwright-report) and
+      # the stack's logs. Nothing here is a real secret: the database, signing keys, AI shared secret and demo password are
+      # generated for this run by real-api-stack.sh, exist only on this runner (the .env and .secret files are NOT uploaded,
+      # only *.log), and die with the job. Traces do record the throwaway demo password and short-lived tokens typed or
+      # sent during the run; they are useless once the run ends. A log-leak scan of these logs runs in the Phase 18 checks.
       - name: Upload artifacts
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: real-api-artifacts
+          retention-days: 7
           path: |
             frontend/playwright-report
             frontend/test-results

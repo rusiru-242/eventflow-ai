@@ -30,7 +30,10 @@ phase "2 (AI service running)"
 "$STACK" ai-start || exit 1
 pw e2e/real-api-ai.spec.ts -g "retry" || status=1
 # The three specs above run their main part; the AI spec skips itself without REAL_AI_STAMP.
-REAL_AI_STAMP= pw --grep-invert "a run fails with a reason|retry finishes the run|a queued run can be cancelled" || status=1
+# The screenshot specs reuse the data the behaviour specs leave behind (the finished "Staff flow" event, the "Real flow"
+# events); alphabetically they would run first, so they are held back and run last. They skip themselves unless REAL_API_SCREENSHOTS=1.
+REAL_AI_STAMP= pw --grep-invert "a run fails with a reason|retry finishes the run|a queued run can be cancelled|organizer portal screenshots|staff screens|approval center on a phone" || status=1
+pw e2e/real-api-screenshots.spec.ts e2e/real-api-staff-screenshots.spec.ts || status=1
 
 phase "3 (AI service stopped)"
 "$STACK" ai-stop || exit 1

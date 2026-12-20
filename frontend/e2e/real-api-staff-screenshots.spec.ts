@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * Screenshots of the staff screens into docs/screenshots/phase-11/, against the real API with demo data (run
- * real-api-staff.spec.ts first, so there is a finished event with movements). SCREENSHOTS=1 to run.
+ * Screenshots of the staff screens into docs/screenshots/phase-11/, against the real API with demo data (it needs the finished event with movements that
+ * real-api-staff.spec.ts leaves behind, so real-api-run.sh runs the screenshot specs LAST: file-name order would run
+ * this file first, because "-" sorts before "."). SCREENSHOTS=1 to run.
  */
 const password = process.env.REAL_API_PASSWORD ?? ''
 const OUT = '../docs/screenshots/phase-11'
@@ -34,7 +35,7 @@ async function go(page: Page, link: string) {
 }
 
 const tab = (page: Page, screens: string, name: string) =>
-  page.getByRole('navigation', { name: screens }).getByRole('link', { name }).click()
+  page.getByRole('navigation', { name: screens }).getByRole('link', { name, exact: true }).click()
 
 test('staff screens', async ({ page }) => {
   test.setTimeout(90_000)
