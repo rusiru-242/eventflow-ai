@@ -27,7 +27,7 @@ for (const [role, email] of Object.entries({
 const get = (name, path, role) => ({ name, path, role })
 const scenario = [
   get('public events list', '/api/v1/events/public?pageSize=20', null),
-  get('public events search', '/api/v1/events/public?search=perf&pageSize=20', null),
+  get('public events search', '/api/v1/events/public?q=event%2015330&pageSize=20', null),
   get('my events (organizer)', '/api/v1/events/mine?pageSize=20', 'organizer'),
   get('events list (staff)', '/api/v1/events?pageSize=20&sort=startsAt:desc', 'approver'),
   get('budgets list (staff)', '/api/v1/budgets?pageSize=20', 'approver'),
