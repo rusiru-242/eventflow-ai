@@ -51,7 +51,7 @@ down() {
     while read -r pid; do
       [ -n "$pid" ] || continue
       if command -v taskkill >/dev/null 2>&1; then # Git Bash on Windows: kill the whole process tree (npx, cmd, node)
-        winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2{print $4}')"
+        winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2{print $4}' || true)"
         [ -n "$winpid" ] && taskkill //PID "$winpid" //T //F >/dev/null 2>&1 || true
       fi
       kill "$pid" 2>/dev/null || true
@@ -76,7 +76,7 @@ ai_stop() {
   [ -f "$RUN_DIR/ai.pid" ] || return 0
   local pid; pid="$(cat "$RUN_DIR/ai.pid")"
   if command -v taskkill >/dev/null 2>&1; then
-    local winpid; winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2{print $4}')"
+    local winpid; winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2{print $4}' || true)"
     [ -n "$winpid" ] && taskkill //PID "$winpid" //T //F >/dev/null 2>&1 || true
   fi
   kill "$pid" 2>/dev/null || true
