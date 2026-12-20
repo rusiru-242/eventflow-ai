@@ -17,9 +17,9 @@ for (const role of ROLE_NAMES) {
     await page.goto(expected.path)
     const nav = page.getByRole('navigation', { name: expected.navLabel })
     await expect(nav.getByRole('link').first()).toBeVisible()
-    const hrefs = [...new Set(await nav.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href') ?? '')))].filter(
-      (href) => href.startsWith('/'),
-    )
+    const hrefs = [
+      ...new Set(await nav.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href') ?? ''))),
+    ].filter((href) => href.startsWith('/'))
     expect(hrefs.length).toBeGreaterThan(1)
 
     const failures: Record<string, unknown> = {}
