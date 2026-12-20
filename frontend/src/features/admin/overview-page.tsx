@@ -158,6 +158,14 @@ function HealthPanel() {
             Version {health.data.version} · Database {health.data.databaseHealthy ? 'healthy' : 'unreachable'} · Outbox:{' '}
             {health.data.outbox.pending} pending, {health.data.outbox.deadLetter} dead-lettered
           </p>
+          <p className="text-sm">
+            E-mail delivery: {health.data.email.status === 'Disabled' ? <strong>DISABLED</strong> : 'configured'} · sent{' '}
+            {health.data.email.sent}, failed {health.data.email.failed}
+            {health.data.email.dropped > 0 ? `, dropped ${health.data.email.dropped}` : ''} since this instance started
+            {health.data.email.status === 'Disabled'
+              ? '. Registration and password reset are unavailable until a sender is configured (RESEND_API_KEY, EMAIL_FROM_ADDRESS).'
+              : ''}
+          </p>
           <div
             className="overflow-x-auto rounded-xl border bg-card"
             tabIndex={0}

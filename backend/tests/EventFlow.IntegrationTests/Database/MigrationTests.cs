@@ -24,11 +24,11 @@ public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyD
             await db.Database.MigrateAsync();
             (await db.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
             (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(db.Database.GetMigrations());
-            (await fixture.ScalarAsync<long>(CountTables)).Should().Be(53, "52 tables plus __EFMigrationsHistory");
+            (await fixture.ScalarAsync<long>(CountTables)).Should().Be(54, "53 tables plus __EFMigrationsHistory");
 
             // No-op
             await db.Database.MigrateAsync();
-            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(9);
+            (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(10);
             (await fixture.ScalarAsync<long>(ReminderIndex)).Should().Be(1, "migration 4 adds the approval reminder index in raw SQL");
 
             // Down to migration 1 (reverts 4, 3, then 2): the raw-SQL objects go, the tables stay; then up again.
@@ -51,7 +51,7 @@ public class MigrationTests(EmptyDatabaseFixture fixture) : IClassFixture<EmptyD
 
             // Up again
             await db.Database.MigrateAsync();
-            (await fixture.ScalarAsync<long>(CountTables)).Should().Be(53);
+            (await fixture.ScalarAsync<long>(CountTables)).Should().Be(54);
             (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
         });
     }
@@ -89,7 +89,7 @@ public class MigrationScriptTests(EmptyDatabaseFixture fixture) : IClassFixture<
         await fixture.ExecuteAsync(script);
         await fixture.ExecuteAsync(script);
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(9);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\"")).Should().Be(10);
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")).Should().Be(19);
     }
 }

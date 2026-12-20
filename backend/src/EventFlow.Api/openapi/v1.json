@@ -13568,6 +13568,33 @@
         },
         "additionalProperties": false
       },
+      "EmailDeliveryInfo": {
+        "required": [
+          "dropped",
+          "failed",
+          "sent",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dropped": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
       "EquipmentAvailabilityResponse": {
         "required": [
           "allocations",
@@ -18280,6 +18307,7 @@
         "required": [
           "checkedAt",
           "databaseHealthy",
+          "email",
           "jobs",
           "note",
           "outbox",
@@ -18301,6 +18329,9 @@
             "items": {
               "$ref": "#/components/schemas/JobHealth"
             }
+          },
+          "email": {
+            "$ref": "#/components/schemas/EmailDeliveryInfo"
           },
           "note": {
             "type": "string"

@@ -3470,6 +3470,15 @@ export interface components {
             lastSeenAt: string;
             currentSession: boolean;
         };
+        EmailDeliveryInfo: {
+            status: string;
+            /** Format: int64 */
+            sent: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            dropped: number;
+        };
         EquipmentAvailabilityResponse: {
             /** Format: uuid */
             equipmentId: string;
@@ -4830,6 +4839,7 @@ export interface components {
             databaseHealthy: boolean;
             outbox: components["schemas"]["OutboxCounts"];
             jobs: components["schemas"]["JobHealth"][];
+            email: components["schemas"]["EmailDeliveryInfo"];
             note: string;
             /** Format: date-time */
             checkedAt: string;

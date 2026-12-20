@@ -154,6 +154,7 @@ export function createStaffMock(role: RoleName) {
           version: 'e2e',
           databaseHealthy: true,
           outbox: { pending: 0, deadLetter: 0 },
+          email: { status: 'Configured', sent: 0, failed: 0, dropped: 0 },
           jobs: [],
           note: 'Job status is kept per API instance.',
           checkedAt: new Date().toISOString(),

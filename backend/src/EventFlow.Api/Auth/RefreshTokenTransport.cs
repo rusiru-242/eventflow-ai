@@ -4,7 +4,7 @@ using EventFlow.Infrastructure.Auth;
 namespace EventFlow.Api.Auth;
 
 /// <summary>
-/// How the refresh token travels. Web (default): an HttpOnly, SameSite=Strict cookie limited to /api/v1/auth,
+/// How the refresh token travels. Web (default): an HttpOnly cookie (SameSite from Auth:RefreshCookie, Strict by default) limited to /api/v1/auth,
 /// Secure except in Development over plain http; never in the JSON body. Mobile (header <c>X-Client: mobile</c>):
 /// in the JSON body, both ways.
 /// </summary>
@@ -45,11 +45,14 @@ internal static class RefreshTokenTransport
     private static CookieOptions CookieOptions(HttpContext context, DateTimeOffset? expires)
     {
         var environment = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
+        var settings = context.RequestServices.GetService<Microsoft.Extensions.Options.IOptions<RefreshCookieOptions>>()?.Value ?? new RefreshCookieOptions();
         return new CookieOptions
         {
             HttpOnly = true,
-            Secure = !(environment.IsDevelopment() && !context.Request.IsHttps),
-            SameSite = SameSiteMode.Strict,
+            // SameSite=None is only honoured with Secure, so None forces it (Development over http included: the browser would drop it anyway).
+            Secure = settings.Mode == SameSiteMode.None || !(environment.IsDevelopment() && !context.Request.IsHttps),
+            SameSite = settings.Mode,
+            Domain = string.IsNullOrWhiteSpace(settings.Domain) ? null : settings.Domain.Trim(),
             Path = CookiePath,
             Expires = expires,
             IsEssential = true,

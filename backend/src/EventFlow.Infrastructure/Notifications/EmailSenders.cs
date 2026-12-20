@@ -28,7 +28,7 @@ public sealed partial class LoggingEmailSender(ILogger<LoggingEmailSender> logge
 public sealed class NotConfiguredEmailSender : IEmailSender
 {
     public const string Message =
-        "E-mail delivery is not configured for this environment. A real e-mail provider is added in Phase 19.";
+        "E-mail delivery is not configured for this environment. Set RESEND_API_KEY and EMAIL_FROM_ADDRESS (docs/DEPLOYMENT.md).";
 
     public bool IsConfigured => false;
 

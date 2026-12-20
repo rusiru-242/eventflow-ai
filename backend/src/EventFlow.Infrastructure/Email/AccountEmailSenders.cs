@@ -37,11 +37,11 @@ public sealed partial class LoggingAccountEmailSender(ILogger<LoggingAccountEmai
     private static partial void LogNotice(ILogger logger, string email);
 }
 
-/// <summary>Every environment except Development until a real provider is added (Phase 19): fails clearly.</summary>
+/// <summary>Production without RESEND_API_KEY and EMAIL_FROM_ADDRESS: e-mail is DISABLED and every send fails clearly.</summary>
 public sealed class NotConfiguredAccountEmailSender : IAccountEmailSender
 {
     public const string Message =
-        "E-mail delivery is not configured for this environment. A real e-mail provider is added in Phase 19.";
+        "E-mail delivery is not configured for this environment. Set RESEND_API_KEY and EMAIL_FROM_ADDRESS (docs/DEPLOYMENT.md).";
 
     public bool IsConfigured => false;
 
