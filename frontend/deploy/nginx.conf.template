@@ -1,0 +1,106 @@
+# Gateway for the EventFlow web app (rendered by the nginx image: only ${API_UPSTREAM} and ${NGINX_LOCAL_RESOLVERS} are substituted).
+#
+# - static files with the security headers from dist/security-headers.conf (generated at build from security-headers.ts)
+# - hashed assets cached for a year; index.html never cached; unknown paths fall back to index.html (SPA routing)
+# - /api/ and /hubs/ forwarded to the API on the private network (same origin for the browser, WebSockets included)
+# - the client IP: the platform's edge appends it to X-Forwarded-For; only private addresses are trusted as proxies, and the API is given
+#   exactly one address (the client's), which it trusts because this gateway is on its private network (ForwardedHeaders:KnownNetworks).
+
+# The edge terminates TLS and says so; fall back to the local scheme when a request reaches the gateway without that header.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    "" $scheme;
+}
+
+# HSTS only on requests that came in over HTTPS at the edge (an empty value is not sent).
+map $forwarded_proto $hsts {
+    default "";
+    https "max-age=31536000; includeSubDomains";
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    server_tokens off;
+    client_max_body_size 1m;
+
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    set_real_ip_from fc00::/7;
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    # Resolve the API's private name when a request needs it (not once at start), so the gateway starts even while the API is still deploying.
+    # NGINX_LOCAL_RESOLVERS comes from the image's own 15-local-resolvers script (resolv.conf).
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+    include /usr/share/nginx/html/security-headers.conf;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /assets/ {
+        include /usr/share/nginx/html/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    location ^~ /api/ {
+        set $api ${API_UPSTREAM};
+        proxy_pass $api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Connection "";
+        proxy_read_timeout 60s;
+    }
+
+    location ^~ /health/ {
+        set $api ${API_UPSTREAM};
+        proxy_pass $api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Connection "";
+        proxy_read_timeout 60s;
+    }
+
+    location ^~ /swagger {
+        set $api ${API_UPSTREAM};
+        proxy_pass $api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Connection "";
+        proxy_read_timeout 60s;
+    }
+
+    location ^~ /hubs/ {
+        set $api ${API_UPSTREAM};
+        proxy_pass $api;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+
+    location / {
+        include /usr/share/nginx/html/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

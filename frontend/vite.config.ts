@@ -18,19 +18,57 @@ function cspMetaTag(content: string): Plugin {
   }
 }
 
+/**
+ * Emits the production security headers next to the build, for hosts that serve the files themselves:
+ * `_headers` (Netlify, Cloudflare Pages and Render's static sites read this shape) and `security-headers.conf` (the nginx gateway
+ * image includes it). Same values as `vite preview` sends: security-headers.ts is the one source.
+ */
+function hostHeaderFiles(headers: Record<string, string>): Plugin {
+  return {
+    name: 'eventflow-host-headers',
+    apply: 'build',
+    generateBundle() {
+      const lines = Object.entries(headers)
+      this.emitFile({
+        type: 'asset',
+        fileName: '_headers',
+        source: `/*\n${lines.map(([name, value]) => `  ${name}: ${value}`).join('\n')}\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`,
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'security-headers.conf',
+        // $hsts is defined by the gateway's own map (HTTPS only, as seen through the edge's X-Forwarded-Proto).
+        source: `${lines.map(([name, value]) => `add_header ${name} "${value}" always;`).join('\n')}\nadd_header Strict-Transport-Security $hsts always;\n`,
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const apiOrigin = apiOriginFrom(env.VITE_API_BASE_URL)
+  // The container build sets this: a deployed web app must talk to an https API, never to a localhost default.
+  if (mode === 'production' && process.env.EVENTFLOW_REQUIRE_HTTPS_API === '1' && !apiOrigin?.startsWith('https://')) {
+    throw new Error('VITE_API_BASE_URL must be the public https URL of the API for a deployed build.')
+  }
 
   return {
-    plugins: [react(), tailwindcss(), cspMetaTag(metaCsp({ apiOrigin }))],
+    plugins: [
+      react(),
+      tailwindcss(),
+      cspMetaTag(metaCsp({ apiOrigin })),
+      hostHeaderFiles(productionHeaders({ apiOrigin })),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
       },
     },
     build: {
+      // Source maps are not published: they would hand the original source to anyone. Errors are read from the (minified) stack
+      // plus the commit; keep maps in CI artifacts if debugging production ever needs them (docs/DEPLOYMENT.md).
+      sourcemap: false,
       // Never inline assets as data: URLs (fonts would then need font-src data:).
       assetsInlineLimit: 0,
       rolldownOptions: {
