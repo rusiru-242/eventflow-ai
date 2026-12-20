@@ -158,10 +158,13 @@ A locked or deleted user fails the check.
 | `POST /api/v1/contact` (anonymous) | 3 / minute (`RateLimiting:ContactPerMinute`) |
 | `GET /api/v1/events/{eventId}/attendees/export` | 5 / minute (`RateLimiting:AttendeeExportsPerMinute`) |
 | `/hubs/notifications` (negotiate and connect) | 60 / minute (`RateLimiting:HubConnectionsPerMinute`) |
+| `GET /api/v1/audit-logs/export` | 3 / minute (`RateLimiting:AuditExportsPerMinute`) |
+| `POST /api/v1/checkins/scan` | 240 / minute (`RateLimiting:CheckInsPerMinute`) |
+| AI run starts (`/venue-shortlist/runs`, `/resource-proposal/runs`, `/budget-check/runs`, `/ai-workflow/stages`, `/planning-requests`) | 30 / minute (`RateLimiting:AiRunStartsPerMinute`) |
 | Everything else | global limit (`RateLimiting:PermitLimit` per `RateLimiting:WindowSeconds`) |
 
 Over the limit: **429** ProblemDetails (`urn:eventflow:problems:rate-limited`) with a `Retry-After` header. The limits
-are configurable under `RateLimiting:Auth:*`.
+are configurable under `RateLimiting:*` (ADR 0011).
 
 **Client IP behind a proxy:** `ForwardedHeaders` is applied first. `X-Forwarded-For` / `-Proto` are trusted only from
 loopback and from `ForwardedHeaders:KnownProxies` / `KnownNetworks`, which are empty by default. Without trusted
