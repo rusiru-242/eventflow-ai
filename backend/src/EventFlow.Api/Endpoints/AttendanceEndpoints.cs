@@ -131,6 +131,7 @@ internal static class AttendanceEndpoints
             .MapPost("/scan", async (CheckInRequest request, CheckInService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ScanAsync(request.EventId, request.Payload, request.DeviceInfo, ct)))
             .RequireAuthorization(PerformCheckIn)
+            .RequireRateLimiting(RateLimitPolicies.CheckIn)
             .Validate<CheckInRequest>()
             .WithName("ScanTicket")
             .WithSummary("Checks a ticket in at the door (organizer: checkin.perform_own_events; staff: checkin.perform_any). 422 invalid-ticket or wrong-event; 409 ticket-not-valid, check-in-window-closed or duplicate-check-in (with checkedInAt).")

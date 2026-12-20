@@ -46,6 +46,7 @@ internal static class AiEndpoints
                 return TypedResults.Accepted($"/api/v1/ai/runs/{result.RunId}", result);
             })
             .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .RequireRateLimiting(RateLimitPolicies.AiRuns)
             .WithName("QueueVenueShortlistRun")
             .WithSummary("Asks the venue agent to improve the shortlist (own events, planning.submit_own). 409 no-candidates when the rule-based search finds none, 409 while another run is active, 501 ai-not-enabled when the AI service is not configured. The agent only ranks the backend's candidates; holding a venue stays a separate, human action.")
             .Produces<VenueShortlistRunResult>(StatusCodes.Status202Accepted)
@@ -86,6 +87,7 @@ internal static class AiEndpoints
                 return TypedResults.Accepted($"/api/v1/ai/runs/{result.RunId}", result);
             })
             .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .RequireRateLimiting(RateLimitPolicies.AiRuns)
             .WithName("QueueResourceRun")
             .WithSummary("Asks the resource agent to improve the equipment list (own events, planning.submit_own). 409 no-candidates when there is no need or no matching item, 409 while another resource run is active (a venue or planning run may run at the same time), 501 ai-not-enabled when the AI service is not configured. The agent only chooses among the backend's catalog items; holding equipment stays a separate, human action.")
             .Produces<ResourceRunResult>(StatusCodes.Status202Accepted)
@@ -135,6 +137,7 @@ internal static class AiEndpoints
                 return TypedResults.Accepted($"/api/v1/ai/runs/{result.RunId}", result);
             })
             .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .RequireRateLimiting(RateLimitPolicies.AiRuns)
             .WithName("QueueBudgetRun")
             .WithSummary("Asks the budget agent to explain the rules and rank the backend's candidate fixes (own events in Draft or ChangesRequested, planning.submit_own). 409 no-candidates when every rule passes, 409 while another budget run is active, 429 ai-event-cap when the event's daily AI run cap is reached, 501 ai-not-enabled when the AI service is not configured. The agent never changes the budget.")
             .Produces<BudgetRunResult>(StatusCodes.Status202Accepted)
@@ -168,6 +171,7 @@ internal static class AiEndpoints
         flow.MapPost("/stages", async (Guid eventId, WorkflowStartRequest request, AiWorkflowService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.StartAsync(eventId, request, ct)))
             .RequireAuthorization(Permissions.Planning.SubmitOwn)
+            .RequireRateLimiting(RateLimitPolicies.AiRuns)
             .WithName("StartAiWorkflowStages")
             .WithSummary("Starts the named stages (venue_search, resource_search, budget_check) side by side, each through its own agent endpoint's rules. Every stage has its own outcome (started, or the reason it was refused); one refusal never stops another. 429 ai-event-cap is reported per stage.")
             .Produces<WorkflowStartResponse>()
@@ -221,6 +225,7 @@ internal static class AiEndpoints
             })
             .RequireAuthorization(Permissions.Planning.SubmitOwn)
             .Validate<PlanningRequestInput>()
+            .RequireRateLimiting(RateLimitPolicies.AiRuns)
             .WithName("SubmitPlanningRequest")
             .WithSummary("Saves a new version of the event's planning request (own events, planning.submit_own; Draft, ChangesRequested or PlanningFailed, else 409 invalid-state). The budget limit must be in the platform currency (422 currency-not-allowed). aiStatus is queued with a workflowId when the AI service is configured, else not-enabled; a newer request cancels the active run. The event status does not change.")
             .Produces<PlanningRequestResult>(StatusCodes.Status201Created)
