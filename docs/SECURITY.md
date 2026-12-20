@@ -163,6 +163,11 @@ A locked or deleted user fails the check.
 | AI run starts (`/venue-shortlist/runs`, `/resource-proposal/runs`, `/budget-check/runs`, `/ai-workflow/stages`, `/planning-requests`) | 30 / minute (`RateLimiting:AiRunStartsPerMinute`) |
 | Everything else | global limit (`RateLimiting:PermitLimit` per `RateLimiting:WindowSeconds`) |
 
+**Request limits (Phase 18):** bodies over 1 MiB and header blocks over 32 KiB are refused by Kestrel; a NUL character in
+the path or query is a 400, and in JSON text PostgreSQL's rejection (SQLSTATE 22021 / 22P05) is mapped to a 400
+`validation` problem instead of a 500. Authentication failures are logged at Warning or above only (the Information
+message names the signing-key thumbprint).
+
 Over the limit: **429** ProblemDetails (`urn:eventflow:problems:rate-limited`) with a `Retry-After` header. The limits
 are configurable under `RateLimiting:*` (ADR 0011).
 
@@ -236,8 +241,9 @@ shown so far; attendees fetch a new one (`GET /tickets/{id}/qr`) and nothing is 
 - **Data-protection keys** (they protect the Identity e-mail-confirmation and reset tokens) use the default key
   store: the user profile locally, the container file system in Docker. They are not shared between instances, and
   recreating a container invalidates unused links. Persist and share them when hosting is decided (Phase 19).
-- **HTTPS redirection and HSTS** are enabled with hosting (Phase 19). Outside Development the refresh cookie is
-  always `Secure`, so it needs HTTPS.
+- **HSTS** is sent outside Development, on HTTPS requests only (one year, includeSubDomains; Phase 18). **HTTPS
+  redirection** is left to the host that ends TLS (Phase 19). Outside Development the refresh cookie is always
+  `Secure`, so it needs HTTPS.
 - **No MFA or e-mail delivery yet:** out of scope for Phase 03.
 
 ## 10. Content security policy and security headers
@@ -284,6 +290,10 @@ Every response, including errors, 401s and rate-limit answers:
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `no-referrer` |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (JSON needs nothing) |
+| `Permissions-Policy` | camera, geolocation, microphone, payment and similar features denied (Phase 18) |
+| `Cache-Control` | `no-store` when the request carried an `Authorization` header (Phase 18) |
+| `Strict-Transport-Security` | outside Development, HTTPS requests only (Phase 18) |
+| `Server` | not sent |
 
 `/swagger` (Development, or `Swagger:Enabled`) gets a policy that allows Swagger UI's own scripts, styles and images
 from the API origin, with `'unsafe-inline'` for Swashbuckle's inline bootstrap. Integration tests check the headers
@@ -503,3 +513,7 @@ on ping, health, 401 and unknown routes, and that Swagger UI still loads and ref
 - Orchestration endpoints are owner-only (`planning.submit_own`) and never change event status. Per-event cap:
   429 `ai-event-cap`. Cancel-all never touches bookings.
 - No prompts or raw model output are stored, logged or returned.
+
+## 21. Phase 18 review
+
+The hardening review, its tests and the findings table are in [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Rate-limit policy: ADR 0011.

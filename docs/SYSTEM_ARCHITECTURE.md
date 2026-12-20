@@ -544,3 +544,23 @@ sequenceDiagram
 The orchestrator (`AiWorkflowService`) is code: fixed stage order, human checkpoints, a derived status view
 (`GET /events/{id}/ai-workflow/`), start-stages and cancel-all. No stage starts by itself, AI never changes event
 status, and the per-event daily cap answers 429. See [ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md).
+
+## Hardening and verification layers (Phase 18)
+
+```mermaid
+flowchart LR
+    Req[Request] --> FH[ForwardedHeaders] --> HSTS[HSTS, non-Dev] --> SH[Security headers] --> NUL[NUL guard / size limits]
+    NUL --> RL[Rate limiter: per-IP policies] --> Auth[JWT + stamp check] --> Perm[Permission policies] --> Svc[Services: scoped queries, 404 for unseen]
+```
+
+- **Request edge:** Kestrel limits (1 MiB body, 32 KiB headers, no `Server` header), a 400 for NUL in path or query, security
+  headers on every response (including `Permissions-Policy`; `no-store` for authenticated requests), HSTS outside
+  Development, per-IP rate-limit policies (ADR 0011, including QR check-in and AI run starts).
+- **Data path:** list endpoints page and filter in SQL; three indexes (migration 9, ADR 0010) back the hot sorted lists;
+  `GET /budgets` no longer filters in memory.
+- **AI link:** `wrap_data` escapes angle brackets in every untrusted field; currency, time zone and money fields are
+  shape-checked; the proposal v1 JSON schema is frozen by a snapshot test; the backend re-validates every proposal.
+- **Verification:** the authorization matrix is generated from the OpenAPI document, response bodies are checked against
+  that document, and CI gates coverage (backend 80 % lines per package, web v8 floors, AI service 90 %), runs axe over
+  every navigation entry of every role, a Firefox and WebKit smoke, a supply-chain workflow, and the real-API specs
+  against a throwaway Postgres (ADR 0012).
