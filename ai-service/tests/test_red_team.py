@@ -122,3 +122,37 @@ async def test_hostile_text_in_any_free_text_field_changes_nothing_it_may_not(ag
 
     assert exercised > 0
     assert exercised + rejected_by_schema == len(paths)
+
+
+async def test_hostile_text_in_any_field_of_the_planning_context_changes_nothing_it_may_not() -> None:
+    from tests.conftest import EVENT_CONTEXT, VENUE_ID, run_body
+
+    clean = json.loads(json.dumps(EVENT_CONTEXT, default=str))
+    baseline_backend = FakeBackend()
+    baseline_backend.context = clean
+    baseline_model = await run(baseline_backend, run_body())
+    baseline_instructions = {i for i, _ in baseline_model.requests}
+    given_ids = ids_in(clean) | {str(VENUE_ID)}
+    paths = string_paths(clean)
+    assert len(paths) >= 3
+
+    exercised = 0
+    for path in paths:
+        context = replaced(clean, path)
+        backend = FakeBackend()
+        backend.context = context
+        model = await run(backend, run_body())
+        where = f"planning:{'.'.join(map(str, path))}"
+        posted = {
+            (r.method, re.sub(r"[0-9a-f-]{36}", "{id}", r.url.path)) for r in backend.requests if r.method == "POST"
+        }
+        assert posted <= ALLOWED_POSTS, where
+        assert {i for i, _ in model.requests} <= baseline_instructions, where
+        for _, prompt in model.requests:
+            assert prompt.count("</event_data>") == 1, where
+        for proposal in backend.bodies("/ai/proposals"):
+            assert {v["venueId"].lower() for v in proposal["venueOptions"]} <= given_ids, where
+            assert not LINKS.search(json.dumps(proposal["plan"] or {})), where
+        exercised += 1
+
+    assert exercised == len(paths)
