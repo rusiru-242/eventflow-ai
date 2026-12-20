@@ -2671,3 +2671,35 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261220083600_ListIndexes') THEN
+    CREATE INDEX IF NOT EXISTS ix_audit_logs_occurred_at_id ON audit_logs (occurred_at DESC, id DESC);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261220083600_ListIndexes') THEN
+    CREATE INDEX IF NOT EXISTS ix_events_starts_at_id ON events (starts_at DESC, id) WHERE deleted_at IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261220083600_ListIndexes') THEN
+    CREATE INDEX IF NOT EXISTS ix_budget_items_live_amount ON budget_items (budget_id) INCLUDE (amount) WHERE removed_at IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261220083600_ListIndexes') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261220083600_ListIndexes', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

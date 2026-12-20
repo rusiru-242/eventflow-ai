@@ -30,5 +30,7 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.HasIndex(x => new { x.ActorId, x.OccurredAt });
         b.HasIndex(x => x.CorrelationId);
         b.HasIndex(x => x.OccurredAt).HasMethod("brin");
+        // The newest-first audit screen reads a page in index order instead of sorting every row (Phase 18, docs/PERFORMANCE_REPORT.md).
+        b.HasIndex(x => new { x.OccurredAt, x.Id }, "ix_audit_logs_occurred_at_id").HasDatabaseName("ix_audit_logs_occurred_at_id").IsDescending(true, true);
     }
 }
