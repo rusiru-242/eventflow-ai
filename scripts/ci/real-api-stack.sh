@@ -4,6 +4,7 @@
 # app. Used by .github/workflows/real-api.yml and, unchanged, on a developer machine.
 #
 #   PG_PASSWORD=... scripts/ci/real-api-stack.sh up      # then: source "$RUN_DIR/real-api.env"; run Playwright
+#   scripts/ci/real-api-stack.sh ai-stop | ai-start       # the AI service alone (specs that need it down)
 #   scripts/ci/real-api-stack.sh down                     # stops only the processes this script started
 #
 # Needs a Postgres 17 you may wipe. It only ever connects to PG_HOST (default 127.0.0.1) - never point it at Neon or any
@@ -47,9 +48,41 @@ wait_http() { # url name seconds
 
 down() {
   if [ -f "$PIDS" ]; then
-    while read -r pid; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done < "$PIDS"
+    while read -r pid; do
+      [ -n "$pid" ] || continue
+      if command -v taskkill >/dev/null 2>&1; then # Git Bash on Windows: kill the whole process tree (npx, cmd, node)
+        winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2{print $4}')"
+        [ -n "$winpid" ] && taskkill //PID "$winpid" //T //F >/dev/null 2>&1 || true
+      fi
+      kill "$pid" 2>/dev/null || true
+    done < "$PIDS"
     rm -f "$PIDS"
   fi
+}
+
+port_in_use() { curl -s -o /dev/null --max-time 2 "$1"; }
+
+# The AI service on its own: the specs that check "AI service down" stop and start it between phases.
+ai_start() {
+  local py="${AI_PYTHON:-python}"
+  (cd "$AI_DIR" && SERVICE_SHARED_SECRET="$(cat "$RUN_DIR/ai.secret")" BACKEND_BASE_URL="http://localhost:$API_PORT" AI_PROVIDER=fake \
+     exec "$py" -m uvicorn app.main:app --host 127.0.0.1 --port "$AI_PORT" >> "$RUN_DIR/ai.log" 2>&1) &
+  echo $! > "$RUN_DIR/ai.pid"
+  echo $! >> "$PIDS"
+  wait_http "http://127.0.0.1:$AI_PORT/health/ready" "AI service" 60
+}
+
+ai_stop() {
+  [ -f "$RUN_DIR/ai.pid" ] || return 0
+  local pid; pid="$(cat "$RUN_DIR/ai.pid")"
+  if command -v taskkill >/dev/null 2>&1; then
+    local winpid; winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2{print $4}')"
+    [ -n "$winpid" ] && taskkill //PID "$winpid" //T //F >/dev/null 2>&1 || true
+  fi
+  kill "$pid" 2>/dev/null || true
+  rm -f "$RUN_DIR/ai.pid"
+  for _ in $(seq 1 20); do curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$AI_PORT/health/live" || return 0; sleep 0.5; done
+  echo "AI service is still answering after ai-stop" >&2; return 1
 }
 
 up() {
@@ -59,6 +92,10 @@ up() {
   local pw jwt qr ai demo conn
   jwt="$(random 48)"; qr="$(random 48)"; ai="$(random 32)"; demo="Aa1-$(random 12)"
   conn="Host=$PG_HOST;Port=$PG_PORT;Database=$PG_DB;Username=$PG_USER;Password=$PG_PASSWORD"
+
+  for u in "http://localhost:$API_PORT/health/live" "http://127.0.0.1:$AI_PORT/health/live" "http://localhost:$WEB_PORT/"; do
+    if port_in_use "$u"; then echo "$u already answers: another process owns that port. Stop it (or set REAL_*_PORT) and retry." >&2; exit 1; fi
+  done
 
   echo "==> fresh database $PG_DB on $PG_HOST:$PG_PORT"
   psql_run -d postgres -c "DROP DATABASE IF EXISTS \"$PG_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$PG_DB\""
@@ -84,18 +121,17 @@ up() {
   (cd "$(dirname "$API_DLL")" && exec dotnet "$API_DLL" > "$RUN_DIR/api.log" 2>&1) &
   echo $! >> "$PIDS"
 
+  umask 077
+  echo "$ai" > "$RUN_DIR/ai.secret"
   echo "==> AI service (Fake model)"
-  local py="${AI_PYTHON:-python}"
-  (cd "$AI_DIR" && SERVICE_SHARED_SECRET="$ai" BACKEND_BASE_URL="http://localhost:$API_PORT" AI_PROVIDER=fake \
-     exec "$py" -m uvicorn app.main:app --host 127.0.0.1 --port "$AI_PORT" > "$RUN_DIR/ai.log" 2>&1) &
-  echo $! >> "$PIDS"
+  ai_start
 
   echo "==> web (production build, preview server)"
-  (cd "$ROOT/frontend" && exec npx vite preview --outDir "$WEB_DIST" --host localhost --port "$WEB_PORT" --strictPort > "$RUN_DIR/web.log" 2>&1) &
+  # The preview server derives its CSP connect-src from VITE_API_BASE_URL (the dist must have been built with the same value).
+  (cd "$ROOT/frontend" && VITE_API_BASE_URL="http://localhost:$API_PORT" exec npx vite preview --outDir "$WEB_DIST" --host localhost --port "$WEB_PORT" --strictPort > "$RUN_DIR/web.log" 2>&1) &
   echo $! >> "$PIDS"
 
   wait_http "http://localhost:$API_PORT/health/ready" "API" 90
-  wait_http "http://127.0.0.1:$AI_PORT/health/ready" "AI service" 60
   wait_http "http://localhost:$WEB_PORT/" "web" 30
 
   umask 077
@@ -106,5 +142,7 @@ up() {
 case "${1:-}" in
   up) up ;;
   down) down ;;
-  *) echo "usage: $0 up|down" >&2; exit 2 ;;
+  ai-start) ai_start ;;
+  ai-stop) ai_stop ;;
+  *) echo "usage: $0 up|down|ai-start|ai-stop" >&2; exit 2 ;;
 esac

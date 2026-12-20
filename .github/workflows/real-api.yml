@@ -115,11 +115,10 @@ jobs:
       - name: Start the stack (fresh database, migrations, demo seed)
         run: scripts/ci/real-api-stack.sh up
 
-      - name: Run the real-API specs
-        working-directory: frontend
-        run: |
-          set -a; . "$RUN_DIR/real-api.env"; set +a
-          npx playwright test -c playwright.real-api.config.ts
+      - name: Run the real-API specs (three phases: AI service stopped, running, stopped)
+        env:
+          REAL_API_SCREENSHOTS: "1"
+        run: scripts/ci/real-api-run.sh
 
       - name: Stop the stack
         if: always()
