@@ -1,0 +1,961 @@
+{
+  "$defs": {
+    "AgendaItem": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "durationMinutes": {
+          "maximum": 1440,
+          "minimum": 5,
+          "title": "Durationminutes",
+          "type": "integer"
+        },
+        "startOffsetMinutes": {
+          "maximum": 20160,
+          "minimum": 0,
+          "title": "Startoffsetminutes",
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "startOffsetMinutes",
+        "durationMinutes"
+      ],
+      "title": "AgendaItem",
+      "type": "object"
+    },
+    "BudgetAdviceSubmission": {
+      "description": "The ``budgetAdvice`` section of the proposal (additive and optional in schema 1.0).",
+      "properties": {
+        "explanations": {
+          "items": {
+            "$ref": "#/$defs/SubmittedExplanation"
+          },
+          "title": "Explanations",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "recommendations": {
+          "items": {
+            "$ref": "#/$defs/SubmittedRecommendation"
+          },
+          "title": "Recommendations",
+          "type": "array"
+        },
+        "risks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Risks",
+          "type": "array"
+        }
+      },
+      "title": "BudgetAdviceSubmission",
+      "type": "object"
+    },
+    "BudgetOutline": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "maxLength": 3,
+          "minLength": 3,
+          "title": "Currency",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/BudgetOutlineLine"
+          },
+          "maxItems": 20,
+          "title": "Lines",
+          "type": "array"
+        },
+        "total": {
+          "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+          "title": "Total",
+          "type": "string"
+        }
+      },
+      "required": [
+        "total",
+        "currency"
+      ],
+      "title": "BudgetOutline",
+      "type": "object"
+    },
+    "BudgetOutlineLine": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+          "title": "Amount",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "Venue",
+            "Equipment",
+            "Catering",
+            "Staffing",
+            "Marketing",
+            "Other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 120,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "description",
+        "amount"
+      ],
+      "title": "BudgetOutlineLine",
+      "type": "object"
+    },
+    "CostEstimate": {
+      "properties": {
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/CostLine"
+          },
+          "maxItems": 50,
+          "title": "Lines",
+          "type": "array"
+        },
+        "total": {
+          "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+          "title": "Total",
+          "type": "string"
+        }
+      },
+      "required": [
+        "total",
+        "currency"
+      ],
+      "title": "CostEstimate",
+      "type": "object"
+    },
+    "CostLine": {
+      "properties": {
+        "amount": {
+          "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+          "title": "Amount",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "Venue",
+            "Equipment",
+            "Catering",
+            "Staffing",
+            "Marketing",
+            "Other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "description",
+        "amount"
+      ],
+      "title": "CostLine",
+      "type": "object"
+    },
+    "EquipmentNeed": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "maxLength": 80,
+          "title": "Category",
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "quantity": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Quantity",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "category",
+        "quantity"
+      ],
+      "title": "EquipmentNeed",
+      "type": "object"
+    },
+    "PlanTask": {
+      "additionalProperties": false,
+      "properties": {
+        "dueDaysBeforeEvent": {
+          "maximum": 365,
+          "minimum": 0,
+          "title": "Duedaysbeforeevent",
+          "type": "integer"
+        },
+        "priority": {
+          "default": "Medium",
+          "enum": [
+            "Low",
+            "Medium",
+            "High"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "dueDaysBeforeEvent"
+      ],
+      "title": "PlanTask",
+      "type": "object"
+    },
+    "PlanningSection": {
+      "additionalProperties": false,
+      "description": "Agenda and tasks are relative to the event start; nothing here is a date the model chose.",
+      "properties": {
+        "agenda": {
+          "items": {
+            "$ref": "#/$defs/AgendaItem"
+          },
+          "maxItems": 40,
+          "title": "Agenda",
+          "type": "array"
+        },
+        "assumptions": {
+          "items": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "budgetOutline": {
+          "$ref": "#/$defs/BudgetOutline"
+        },
+        "equipmentNeeds": {
+          "items": {
+            "$ref": "#/$defs/EquipmentNeed"
+          },
+          "maxItems": 30,
+          "title": "Equipmentneeds",
+          "type": "array"
+        },
+        "tasks": {
+          "items": {
+            "$ref": "#/$defs/PlanTask"
+          },
+          "maxItems": 40,
+          "title": "Tasks",
+          "type": "array"
+        },
+        "venueCriteria": {
+          "$ref": "#/$defs/VenueCriteria"
+        }
+      },
+      "required": [
+        "venueCriteria",
+        "budgetOutline"
+      ],
+      "title": "PlanningSection",
+      "type": "object"
+    },
+    "RequiredApproval": {
+      "properties": {
+        "minApprovals": {
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Minapprovals",
+          "type": "integer"
+        },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "role": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "minApprovals",
+        "reason"
+      ],
+      "title": "RequiredApproval",
+      "type": "object"
+    },
+    "RequirementsSummary": {
+      "properties": {
+        "budgetLimit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budgetlimit"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "durationHours": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Durationhours"
+        },
+        "expectedAttendance": {
+          "minimum": 0,
+          "title": "Expectedattendance",
+          "type": "integer"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "preferredWindow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "requiredVenueFeatures": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Requiredvenuefeatures",
+          "type": "array"
+        },
+        "summary": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expectedAttendance",
+        "format",
+        "summary"
+      ],
+      "title": "RequirementsSummary",
+      "type": "object"
+    },
+    "ResourcePlanLine": {
+      "properties": {
+        "alternatives": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Alternatives",
+          "type": "array"
+        },
+        "equipmentId": {
+          "format": "uuid",
+          "title": "Equipmentid",
+          "type": "string"
+        },
+        "quantity": {
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "shortage": {
+          "minimum": 0,
+          "title": "Shortage",
+          "type": "integer"
+        },
+        "window": {
+          "$ref": "#/$defs/TimeWindow"
+        }
+      },
+      "required": [
+        "equipmentId",
+        "quantity",
+        "window",
+        "shortage"
+      ],
+      "title": "ResourcePlanLine",
+      "type": "object"
+    },
+    "ResourceProposalSubmission": {
+      "description": "The ``resourceProposal`` section of the proposal (additive and optional in schema 1.0).",
+      "properties": {
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/SubmittedLine"
+          },
+          "maxItems": 50,
+          "title": "Lines",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "title": "ResourceProposalSubmission",
+      "type": "object"
+    },
+    "Risk": {
+      "properties": {
+        "code": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "Info",
+            "Warning",
+            "Blocking"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message"
+      ],
+      "title": "Risk",
+      "type": "object"
+    },
+    "ShortlistScore": {
+      "properties": {
+        "caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Caveats",
+          "type": "array"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "softFit": {
+          "title": "Softfit",
+          "type": "number"
+        },
+        "venueId": {
+          "format": "uuid",
+          "title": "Venueid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "venueId",
+        "softFit",
+        "reason"
+      ],
+      "title": "ShortlistScore",
+      "type": "object"
+    },
+    "SubmittedChoice": {
+      "properties": {
+        "caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Caveats",
+          "type": "array"
+        },
+        "equipmentId": {
+          "format": "uuid",
+          "title": "Equipmentid",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "substitutionNote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Substitutionnote"
+        }
+      },
+      "required": [
+        "equipmentId",
+        "quantity",
+        "reason"
+      ],
+      "title": "SubmittedChoice",
+      "type": "object"
+    },
+    "SubmittedExplanation": {
+      "properties": {
+        "ruleCode": {
+          "title": "Rulecode",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ruleCode",
+        "text"
+      ],
+      "title": "SubmittedExplanation",
+      "type": "object"
+    },
+    "SubmittedLine": {
+      "properties": {
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/SubmittedChoice"
+          },
+          "title": "Choices",
+          "type": "array"
+        },
+        "needKey": {
+          "title": "Needkey",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "needKey"
+      ],
+      "title": "SubmittedLine",
+      "type": "object"
+    },
+    "SubmittedRecommendation": {
+      "properties": {
+        "fixId": {
+          "title": "Fixid",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "tradeOff": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tradeoff"
+        }
+      },
+      "required": [
+        "fixId",
+        "reason"
+      ],
+      "title": "SubmittedRecommendation",
+      "type": "object"
+    },
+    "TimeWindow": {
+      "properties": {
+        "from": {
+          "format": "date-time",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "format": "date-time",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "title": "TimeWindow",
+      "type": "object"
+    },
+    "VenueCriteria": {
+      "additionalProperties": false,
+      "properties": {
+        "minCapacity": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Mincapacity",
+          "type": "integer"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "preferredFeatures": {
+          "items": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Preferredfeatures",
+          "type": "array"
+        },
+        "requiredFeatures": {
+          "items": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Requiredfeatures",
+          "type": "array"
+        }
+      },
+      "required": [
+        "minCapacity"
+      ],
+      "title": "VenueCriteria",
+      "type": "object"
+    },
+    "VenueOption": {
+      "properties": {
+        "conflicts": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Conflicts",
+          "type": "array"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "fitReasons": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Fitreasons",
+          "type": "array"
+        },
+        "priceEstimate": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priceestimate"
+        },
+        "rank": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "venueId": {
+          "format": "uuid",
+          "title": "Venueid",
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/TimeWindow"
+        }
+      },
+      "required": [
+        "venueId",
+        "rank",
+        "window",
+        "currency"
+      ],
+      "title": "VenueOption",
+      "type": "object"
+    },
+    "VenueShortlistSubmission": {
+      "description": "The ``venueShortlist`` section of the proposal (additive and optional in schema 1.0).",
+      "properties": {
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "scores": {
+          "items": {
+            "$ref": "#/$defs/ShortlistScore"
+          },
+          "maxItems": 50,
+          "title": "Scores",
+          "type": "array"
+        }
+      },
+      "title": "VenueShortlistSubmission",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "budgetAdvice": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BudgetAdviceSubmission"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "complianceFlags": {
+      "items": {
+        "$ref": "#/$defs/Risk"
+      },
+      "maxItems": 20,
+      "title": "Complianceflags",
+      "type": "array"
+    },
+    "costEstimate": {
+      "$ref": "#/$defs/CostEstimate"
+    },
+    "dispatchId": {
+      "format": "uuid",
+      "title": "Dispatchid",
+      "type": "string"
+    },
+    "plan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanningSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "requiredApprovals": {
+      "items": {
+        "$ref": "#/$defs/RequiredApproval"
+      },
+      "maxItems": 10,
+      "title": "Requiredapprovals",
+      "type": "array"
+    },
+    "requirements": {
+      "$ref": "#/$defs/RequirementsSummary"
+    },
+    "resourcePlan": {
+      "items": {
+        "$ref": "#/$defs/ResourcePlanLine"
+      },
+      "maxItems": 50,
+      "title": "Resourceplan",
+      "type": "array"
+    },
+    "resourceProposal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResourceProposalSubmission"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "risks": {
+      "items": {
+        "$ref": "#/$defs/Risk"
+      },
+      "maxItems": 20,
+      "title": "Risks",
+      "type": "array"
+    },
+    "runId": {
+      "format": "uuid",
+      "title": "Runid",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schemaversion",
+      "type": "string"
+    },
+    "venueOptions": {
+      "items": {
+        "$ref": "#/$defs/VenueOption"
+      },
+      "maxItems": 10,
+      "title": "Venueoptions",
+      "type": "array"
+    },
+    "venueShortlist": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VenueShortlistSubmission"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "runId",
+    "dispatchId",
+    "requirements",
+    "costEstimate"
+  ],
+  "title": "ProposalSubmission",
+  "type": "object"
+}
