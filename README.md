@@ -138,4 +138,5 @@ GitHub Actions runs the same checks for each app (`.github/workflows/`), trigger
 
 ## Documentation
 - [CLAUDE.md](CLAUDE.md): project rules and commands for AI-assisted development
+- Deploying to production: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), operations: [docs/RUNBOOK.md](docs/RUNBOOK.md), blueprint: [render.yaml](render.yaml).
 - [docs/](docs): architecture, security, API, progress, ADRs and phase prompts

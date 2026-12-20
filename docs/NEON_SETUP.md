@@ -269,3 +269,7 @@ dotnet ef migrations script --idempotent --project src/EventFlow.Infrastructure 
 
 Rolling back (`.\scripts\db\db-migrate.ps1 -Target InitialSchema`, or `-Target 0` for everything) **drops** the
 affected objects and, for `0`, all data. Never do this on production without a Neon branch or backup to restore from.
+
+## Production branch (Phase 19)
+
+For the production branch run `neon-setup.ps1 -SkipDemo` (reference data only; never demo users). The schema now has 10 migrations (10 = `DataProtectionKeys`, one new table). Create the first administrator with the API's `create-admin` command, see [DEPLOYMENT.md](DEPLOYMENT.md) step 4, and make a Neon backup branch before applying new migrations ([RUNBOOK.md](RUNBOOK.md) §3).

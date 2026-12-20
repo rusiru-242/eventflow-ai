@@ -21,8 +21,8 @@ Status values: Not started · In progress · In review · Done.
 | 15 | AI Venue Scheduling Agent | Done | Deterministic venue candidate search and scoring, `venue_search` runs on the existing lifecycle, additive `venueShortlist` proposal section validated at intake (closed candidate set, backend-computed prices, bounded model influence), rule-based fallback, venue agent in the AI service with its own graph and 13 synthetic fixtures, per-agent daily budgets, latency in the run monitor, web Find venue tab (holds through the existing reservation flow). Checked across the real web app, API and AI service on a throwaway database ([screenshots](screenshots/phase-15/)); **the real Gemini call has not been run** ([live checks](ai-service/live-checks.md)). No migration. See [ADR 0007](adr/0007-venue-agent-and-shortlist.md). |
 | 16 | AI Resource Allocation Agent | Done | Deterministic equipment candidate search with exact-peak availability, backend baselines and a quantity band, `resource_search` runs on the existing lifecycle, additive `resourceProposal` section validated at intake (closed catalog, backend-computed costs, no model cost), rule-based fallback, resource agent in the AI service with its own graph and 16 synthetic fixtures, web Find equipment tab with per-line allocation requests through the existing allocation flow (resource manager confirms). Demo seed: idempotent equipment demand on the demo events (re-run `seed --demo`/`neon-setup.ps1`) so shortages show. Checked across the real web app, API and AI service on a throwaway database ([screenshots](screenshots/phase-16/)); Lighthouse accessibility 100 on the Find equipment tab and the admin run monitor. **Migration 7** adds `ai_workflows.kind` and a per-(event, kind) active-run rule: run `neon-setup.ps1`. **The real Gemini call has not been run** ([live checks](ai-service/live-checks.md)). See [ADR 0008](adr/0008-resource-agent-and-equipment-list.md). |
 | 17 | Budget and Compliance Agent, AI Workflow Orchestration | Done | Deterministic AI workflow orchestrator (guided "AI setup": venue and equipment side by side, human checkpoints, cancel-all that never touches bookings, per-event daily cap 429 `ai-event-cap`), budget agent (explains failing rules and ranks backend-generated fixes; additive optional `budgetAdvice`; rule-based fallback), organizer *Budget check* tab with Apply fix, approver "AI assistance" panel, admin workflow view. Checked across the real web app, API and AI service on a throwaway database with the Fake model ([screenshots](screenshots/phase-17/)); Lighthouse accessibility 100 on all new or changed pages. **Migration 8** adds `budget_check` to the run-kind CHECK: run `neon-setup.ps1`. **The real Gemini call has not been run** ([live checks](ai-service/live-checks.md)). See [ADR 0009](adr/0009-ai-workflow-orchestration-and-budget-agent.md). |
-| 18 | Testing, Security, Performance & Bug Fixes | In review | Real-API Playwright specs in CI (run 3 times in a row, locally), atomic Apply-fix provenance, `PUT /settings` ETag, generated authorization matrix + IDOR + token and input-hardening tests, AI red team for all four agents, supply-chain workflow, NUL/size limits, HSTS and Permissions-Policy, rate limits on check-in and AI runs, migration 9 (`ListIndexes`), `GET /budgets` in SQL, coverage gates, axe over every nav entry of every role, Firefox/WebKit smoke, response contract tests, frozen proposal v1. See [SECURITY_REVIEW](SECURITY_REVIEW.md), [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md), [TEST_REPORT](TEST_REPORT.md). |
-| 19 | Deployment & CI/CD | Not started | |
+| 18 | Testing, Security, Performance & Bug Fixes | Done | Real-API Playwright specs in CI (run 3 times in a row, locally), atomic Apply-fix provenance, `PUT /settings` ETag, generated authorization matrix + IDOR + token and input-hardening tests, AI red team for all four agents, supply-chain workflow, NUL/size limits, HSTS and Permissions-Policy, rate limits on check-in and AI runs, migration 9 (`ListIndexes`), `GET /budgets` in SQL, coverage gates, axe over every nav entry of every role, Firefox/WebKit smoke, response contract tests, frozen proposal v1. See [SECURITY_REVIEW](SECURITY_REVIEW.md), [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md), [TEST_REPORT](TEST_REPORT.md). |
+| 19 | Deployment & CI/CD | In review | Production Dockerfiles (API, AI service, nginx web gateway; non-root, health checks, `PORT`), production configuration refusal (API and AI service), schema start-up check (migrations never applied by the app), Resend e-mail sender with retries and a DISABLED state, forwarded-headers/cookie options, data-protection keys in the database (**migration 10**: run `neon-setup.ps1 -SkipDemo` on production), `create-admin` command, `render.yaml`, `docker-images.yml` and `deploy.yml`, `scripts/deploy/smoke.sh` and a local production simulation. **Same-origin gateway instead of a static site** (cookie reasons, [ADR 0013](adr/0013-deployment-and-cookie-cors-model.md)). Host-specific parts are unverified ([DEPLOYMENT §11](DEPLOYMENT.md)). See [RUNBOOK](RUNBOOK.md). |
 | 20 | Final QA, Documentation & Release | Not started | |
 
 ## Known follow-ups
@@ -31,24 +31,18 @@ Status values: Not started · In progress · In review · Done.
 - Seeded demo workflows are labelled "Sample definition, never run" in the run monitor (`isSample`).
 - Agenda, tasks, venue criteria and equipment needs of an accepted proposal stay proposal-only: no tables hold them yet (Phase 15–17 may add them).
 - Mobile checks that need a person and a device (list in `QA_MANUAL_CHECKLIST.md`): physical device, TalkBack, a live approval notification, startup and jank numbers. Widget tests at 2.0 text scale pass (Phase 18).
-- Configure `ForwardedHeaders:KnownProxies` / `KnownNetworks` for the real proxy, or client IPs (rate limits, audit) are the proxy's (Phase 19).
 - Re-check typescript-eslint support for TypeScript 7 before upgrading.
-- Real e-mail delivery for confirmation and password-reset links; outside Development, registration answers 503 until then (Phase 19).
-- Persist and share ASP.NET data-protection keys across API instances (Phase 19).
-- The web host must send `productionHeaders()` from `frontend/security-headers.ts` as HTTP headers (CSP with `frame-ancestors`, nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy) (Phase 19).
 - Portal pages: done in Phase 09 (`PORTAL_PAGES` in `src/app/route-modules.ts`); unmapped pages stay placeholders.
 - Inter is bundled in the Flutter app: done in Phase 12.
 - Mobile refresh token in secure storage with `X-Client: mobile`: done in Phase 12.
 - Expired venue and equipment holds: done (`ReleaseExpiredVenueHolds` in Phase 06, `ReleaseExpiredAllocationHolds` in Phase 07).
 - Venue-scoped check-in for VenueManagers: done in Phase 06 (Confirmed reservation at a managed venue).
 - Outbox dispatcher and notifications: done in Phase 09. Push registration and the sender boundary: done in Phase 12;
-  delivery needs FCM (Phase 19). E-mail waits for a real sender (Phase 19); until then production
-  `notification.email` messages retry and then dead-letter (the health check shows Degraded).
+  delivery needs FCM (planned v1.1, not in v1.0). E-mail: Resend sender done in Phase 19; without a configured sender, `notification.email` messages retry and then dead-letter (health shows Degraded).
 - Purge expired `idempotency_keys` rows: done in Phase 06 (`CleanupIdempotencyKeys` job).
 - `openapi-typescript` declares a TypeScript 5 peer; an npm override points it at TypeScript 6. Re-check on upgrades.
 - Line endings: done in Phase 06 (`.gitattributes` with `eol=lf`, Prettier `endOfLine: lf`).
-- Apply the schema to the Neon production branch in Phase 19 (same wizard, `scripts/db/neon-setup.ps1`; see NEON_SETUP.md).
-- Background jobs run in every API instance (only one runs each job at a time). If the API is scaled out a lot, move them to a dedicated worker (Phase 19).
+- Background jobs run in every API instance (only one runs each job at a time). If the API is scaled out a lot, move them to a dedicated worker (post-1.0).
 - Venue manager UI (venues, reservation calendar, blocks): done in Phase 11. Organizers search and hold venues since Phase 10.
 - Resource manager UI (catalogue, allocations, movements, shortage report): done in Phase 11.
 - Allocation cost estimates use the item's current daily rate when read; freeze the rate on the allocation if
@@ -63,15 +57,15 @@ Status values: Not started · In progress · In review · Done.
 - Contact messages can be read and marked handled in the admin portal (Phase 11).
 - Notification preferences show only the types for the user's permissions: done in Phase 10.
 - SignalR across several API instances needs a backplane (Redis or Azure SignalR) so a notification created on one
-  instance reaches a connection on another (Phase 19). Until then each instance pushes only to its own connections;
+  instance reaches a connection on another (deferred beyond v1.0; single instance until then). Until then each instance pushes only to its own connections;
   the REST endpoints stay correct.
-- A sitemap for the public site (`robots.txt` done in Phase 10) (Phase 19).
+- A sitemap for the public site (`robots.txt` done in Phase 10) (Phase 20 or later).
 - The attendee export rate limit counts per IP, not per user (the limiter runs before authentication).
-- System health job status is kept in memory per API instance; persist it if a fleet-wide view is needed (Phase 19).
+- System health job status is kept in memory per API instance; persist it if a fleet-wide view is needed (post-1.0).
 - Readiness times are structured fields shown in the event's time zone: done in Phase 12.
-- Mobile release signing, store listings, app icons and an iOS build are not set up (Phase 19).
-- E-mail confirmation and reset links open the web app; mobile deep links need a hosted domain (Phase 19).
+- Mobile release signing, store listings, app icons and an iOS build are not set up (owner task; release builds take `--dart-define=API_BASE_URL`, DEPLOYMENT §3).
 - There is no API to list sign-in sessions; the app's screen lists push devices and offers "sign out everywhere".
 - Phase 18: real-API specs run in CI (`real-api.yml`), `PUT /settings` uses ETag/If-Match, `GET /budgets` filters in SQL, HSTS is sent outside Development; HTTPS redirection stays with the host (Phase 19).
 - Phase 18 left for Phase 19: rate limits are per IP and per process (set `ForwardedHeaders` trusted proxies; a shared store if scaled out); make the new `security.yml`, `real-api.yml` and coverage steps required checks in branch protection; run `scripts/db/neon-setup.ps1` for migration 9 and consider `CREATE INDEX CONCURRENTLY` on a large live database; set `jit=off` on Neon (PERFORMANCE_REPORT.md); stale `ExecuteProposal` OpenAPI summary text; the first-load `POST /auth/refresh` 401 console error; persist data-protection keys.
 - Phase 20: live Gemini run of every agent and the `QA_MANUAL_CHECKLIST.md` device checks by a person; final documentation pass and release notes.
+- Phase 19 follow-ups: confirm the same-origin gateway (ADR 0013); verify the Render blueprint, private-network names and proxy ranges on the host; verify a Resend domain (SPF/DKIM/DMARC) and enable e-mail; FCM push is v1.1; mobile deep links need a custom domain; make the new workflows required checks in branch protection.

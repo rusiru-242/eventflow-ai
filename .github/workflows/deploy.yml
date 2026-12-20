@@ -1,0 +1,101 @@
+name: deploy
+
+# Production deploy. Runs ONLY for a version tag (v*) or by hand from the Actions tab; never for a pull request.
+# Render also auto-deploys main once its checks pass (render.yaml, autoDeployTrigger: checksPass); this workflow is the explicit,
+# tag-driven path that additionally calls the host's deploy hooks and smoke-tests the result.
+#
+# Names configured in GitHub (values are never in the repository):
+#   secrets   RENDER_DEPLOY_HOOK_API, RENDER_DEPLOY_HOOK_AI, RENDER_DEPLOY_HOOK_WEB   (Render > service > Settings > Deploy Hook)
+#   variables PRODUCTION_WEB_URL (https URL of the gateway), PRODUCTION_API_URL (optional, when the API has its own URL)
+#   environment "production" (add required reviewers there if you want a manual approval gate)
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Required checks passed on this commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the CI checks of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            runs="$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" --jq '[.check_runs[] | select(.name != "Required checks passed on this commit" and .name != "deploy")]')"
+            total="$(jq 'length' <<<"$runs")"
+            pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")"
+            bad="$(jq '[.[] | select(.status == "completed" and (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))] | length' <<<"$runs")"
+            echo "check runs: $total, pending: $pending, failed: $bad"
+            if [ "$bad" -gt 0 ]; then echo "A check failed on this commit; not deploying."; exit 1; fi
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then exit 0; fi
+            sleep 30
+          done
+          echo "Checks did not finish in time; not deploying."; exit 1
+
+  images:
+    name: Production images build
+    needs: checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: api, context: backend }
+          - { name: ai-service, context: ai-service }
+          - { name: web, context: frontend }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: false
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.PRODUCTION_WEB_URL }}
+
+  deploy:
+    name: deploy
+    needs: images
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - name: Trigger the host deploy hooks
+        env:
+          HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          HOOK_AI: ${{ secrets.RENDER_DEPLOY_HOOK_AI }}
+          HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+        run: |
+          set -euo pipefail
+          called=0
+          for name in HOOK_API HOOK_AI HOOK_WEB; do
+            url="${!name:-}"
+            if [ -z "$url" ]; then echo "::warning::$name is not configured; skipping that service"; continue; fi
+            code="$(curl -sS -o /dev/null -m 30 -w '%{http_code}' -X POST "$url")"
+            echo "$name -> HTTP $code"
+            case "$code" in 2*) called=$((called + 1));; *) echo "::error::deploy hook $name failed"; exit 1;; esac
+          done
+          [ "$called" -gt 0 ] || { echo "::error::no deploy hook is configured (see docs/DEPLOYMENT.md)"; exit 1; }
+      - name: Smoke test the deployed system
+        env:
+          WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          API_URL: ${{ vars.PRODUCTION_API_URL }}
+        run: |
+          set -euo pipefail
+          [ -n "$WEB_URL" ] || { echo "::error::set the PRODUCTION_WEB_URL repository variable"; exit 1; }
+          sleep 60
+          SMOKE_WAIT=300 SMOKE_TIMEOUT=60 scripts/deploy/smoke.sh "$WEB_URL" ${API_URL:+"$API_URL"}

@@ -1,0 +1,94 @@
+# Render Blueprint for EventFlow AI (v1.0: one instance per service).
+# Written without access to Render's documentation: field names follow the blueprint spec as I know it. Validate it in the dashboard
+# (New > Blueprint) before relying on it, and read docs/DEPLOYMENT.md "What is unverified". NO value of any secret is in this file:
+# every `sync: false` variable is asked for in the dashboard when the blueprint is first applied. Names mirror .env.example.
+#
+# Topology (docs/adr/0013-deployment-and-cookie-cors-model.md):
+#   browser --https--> eventflow-web (nginx: static app + same-origin proxy of /api, /hubs, /health) --private--> eventflow-api --private--> eventflow-ai
+#   The mobile app calls eventflow-api's public URL directly. eventflow-ai (the AI service) is a private service: no public URL.
+#   The database is Neon (not managed here): ConnectionStrings__DefaultConnection comes from the Neon console / neon-setup wizard.
+#
+# Deploys: autoDeployTrigger "checksPass" deploys a commit of main only when its GitHub checks have passed. The tag-driven
+# workflow (.github/workflows/deploy.yml) can additionally call a deploy hook (see docs/DEPLOYMENT.md).
+
+services:
+  # ---- API (public: the mobile app and the gateway use it) ------------------------------------------------------------------------
+  - type: web
+    name: eventflow-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free                      # v1.0 single instance. A free instance sleeps when idle (first request is slow): docs/RUNBOOK.md.
+    region: frankfurt               # keep the three services and the Neon branch in one region
+    healthCheckPath: /health/live
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: "10000"
+      - key: ConnectionStrings__DefaultConnection   # Neon: the runtime role (eventflow_app), pooled host, sslmode=require
+        sync: false
+      - key: Jwt__SigningKey
+        generateValue: true         # Render generates a random value; rotate: docs/RUNBOOK.md
+      - key: Qr__SigningKey
+        generateValue: true
+      - key: Jwt__Issuer
+        value: eventflow-api
+      - key: Jwt__Audience
+        value: eventflow-clients
+      - key: App__PublicWebUrl      # https URL of eventflow-web, e.g. https://eventflow-web.onrender.com
+        sync: false
+      - key: Cors__AllowedOrigins__0  # same value as App__PublicWebUrl (the web origin)
+        sync: false
+      - key: ForwardedHeaders__KnownNetworks   # Render's private network ranges; verify on the host (docs/DEPLOYMENT.md)
+        value: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
+      - key: AiService__BaseUrl
+        value: http://eventflow-ai:10000
+      - key: AiService__SharedSecret   # same value as SERVICE_SHARED_SECRET on eventflow-ai (>= 32 bytes)
+        sync: false
+      - key: RESEND_API_KEY            # optional until a sender domain is verified: e-mail shows DISABLED
+        sync: false
+      - key: EMAIL_FROM_ADDRESS        # e.g. no-reply@your-verified-domain
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: EventFlow
+
+  # ---- AI service (private: reachable only from other services of this workspace) ----------------------------------------------------
+  - type: pserv
+    name: eventflow-ai
+    runtime: docker
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    plan: starter                    # private services have no free plan on Render (to be verified); set a plan or run it with the API instead
+    region: frankfurt
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: "10000"
+      - key: AI_PROVIDER             # launch rule-based; switch to gemini by configuration only (docs/RUNBOOK.md)
+        value: fake
+      - key: BACKEND_BASE_URL
+        value: http://eventflow-api:10000
+      - key: SERVICE_SHARED_SECRET   # same value as AiService__SharedSecret on eventflow-api
+        sync: false
+
+  # ---- Web gateway (public: static app + same-origin proxy so the refresh cookie stays first-party) -------------------------------------
+  - type: web
+    name: eventflow-web
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_API_BASE_URL        # BUILD-time: the gateway's own public https URL (same origin as the page), e.g. https://eventflow-web.onrender.com
+        sync: false
+      - key: PORT
+        value: "10000"
+      - key: API_UPSTREAM             # runtime: where nginx forwards /api, /hubs, /health over the private network
+        value: http://eventflow-api:10000
