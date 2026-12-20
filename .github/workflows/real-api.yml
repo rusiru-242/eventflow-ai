@@ -131,7 +131,7 @@ jobs:
       # sent during the run; they are useless once the run ends. A log-leak scan of these logs runs in the Phase 18 checks.
       - name: Upload artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: real-api-artifacts
           retention-days: 7
