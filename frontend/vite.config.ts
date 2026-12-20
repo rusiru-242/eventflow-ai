@@ -77,10 +77,20 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       globals: true,
+      // The big organizer pages take 2-4 s to render under coverage or a loaded CI runner; 5 s was a flake budget of zero.
+      testTimeout: 20000,
       include: ['src/**/*.test.{ts,tsx}'],
       setupFiles: ['./src/test/setup.ts'],
       css: { include: [/src[\\/]index\.css/] },
       env: { VITE_API_BASE_URL: 'http://localhost:5000' },
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/lib/api/schema.d.ts', 'src/main.tsx'],
+        reporter: ['text-summary', 'json-summary'],
+        // Floors under the Phase 18 measurement (see docs/TEST_REPORT.md); raise them, never lower them to pass.
+        thresholds: { lines: 70, statements: 70, functions: 65, branches: 58 },
+      },
     },
   }
 })

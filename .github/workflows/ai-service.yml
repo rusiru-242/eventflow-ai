@@ -47,4 +47,5 @@ jobs:
         run: mypy app
 
       - name: Pytest
-        run: pytest
+        # Coverage floor: measured 97 % in Phase 18; the gate is 90 so an honest refactor does not trip it.
+        run: pytest --cov=app --cov-report=term --cov-fail-under=90
