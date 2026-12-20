@@ -7,7 +7,7 @@ with a reason and a trade-off each. It cannot add a fix, change a rule's result,
 
 from pydantic import Field
 
-from app.schemas.base import ApiModel
+from app.schemas.base import ApiModel, CurrencyCode, Money
 from app.schemas.plan import Sentence, StrictModel
 from app.schemas.venue import Caveat
 
@@ -20,16 +20,16 @@ class BudgetEvent(ApiModel):
     title: str
     description: str | None = None
     expected_attendance: int
-    currency: str
+    currency: CurrencyCode
 
 
 class BudgetLine(ApiModel):
     id: str
     category: str
     description: str  # written by an organizer: untrusted text
-    quantity: str
-    unit_cost: str
-    amount: str
+    quantity: Money
+    unit_cost: Money
+    amount: Money
 
 
 class BudgetRule(ApiModel):
@@ -49,9 +49,9 @@ class RuleChange(ApiModel):
 
 
 class FixEffect(ApiModel):
-    total_before: str
-    total_after: str
-    delta: str
+    total_before: Money
+    total_after: Money
+    delta: Money
     failing_before: int
     failing_after: int
     rule_changes: list[RuleChange] = Field(default_factory=list)
@@ -62,15 +62,15 @@ class BudgetFix(ApiModel):
     kind: str
     title: str  # holds the organizer's line text: untrusted
     category: str
-    new_quantity: str
-    new_amount: str
+    new_quantity: Money
+    new_amount: Money
     effect: FixEffect
 
 
 class BudgetContext(ApiModel):
-    plan_total: str | None = None
-    venue_holds: str | None = None
-    equipment_holds: str | None = None
+    plan_total: Money | None = None
+    venue_holds: Money | None = None
+    equipment_holds: Money | None = None
     line_count: int = 0
 
 
@@ -86,8 +86,8 @@ class BudgetRunInput(ApiModel):
     """Inside the run request. The AI service never queries a database: this is all it knows."""
 
     event: BudgetEvent
-    total: str
-    limit: str
+    total: Money
+    limit: Money
     lines: list[BudgetLine] = Field(default_factory=list, max_length=200)
     rules: list[BudgetRule] = Field(default_factory=list, max_length=MAX_RULES)
     fixes: list[BudgetFix] = Field(default_factory=list, max_length=MAX_FIXES)

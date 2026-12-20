@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.base import ApiModel
+from app.schemas.base import ApiModel, CurrencyCode, Money, TimeZoneName
 from app.schemas.context import TimeWindow
 from app.schemas.plan import Sentence, StrictModel
 
@@ -19,9 +19,9 @@ class VenueEvent(ApiModel):
     description: str | None = None
     category: str | None = None
     expected_attendance: int
-    time_zone: str
-    currency: str
-    budget_ceiling: str | None = None
+    time_zone: TimeZoneName
+    currency: CurrencyCode
+    budget_ceiling: Money | None = None
 
 
 class VenueFilters(ApiModel):
@@ -39,8 +39,8 @@ class VenueCandidate(ApiModel):
     capacity: int
     features: list[str] = Field(default_factory=list)
     description: str | None = None  # written by the venue's manager: untrusted text
-    price: str
-    currency: str
+    price: Money
+    currency: CurrencyCode
     deterministic_score: int
     missing_features: list[str] = Field(default_factory=list)
 
