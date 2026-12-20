@@ -115,7 +115,7 @@ jobs:
       - name: Start the stack (fresh database, migrations, demo seed)
         run: scripts/ci/real-api-stack.sh up
 
-      - name: Run the real-API specs (three phases: AI service stopped, running, stopped)
+      - name: Run the real-API specs (three phases, AI service stopped, running, stopped)
         env:
           REAL_API_SCREENSHOTS: "1"
         run: scripts/ci/real-api-run.sh

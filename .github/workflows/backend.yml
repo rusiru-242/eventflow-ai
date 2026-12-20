@@ -58,7 +58,7 @@ jobs:
       # Measured in Phase 18 (unit + integration): Api 96.7, Application 90.0, Domain 85.1, Infrastructure 98.7 % of lines.
       # The floor is 80 so an honest refactor does not trip it; raise it, never lower it to pass.
       - name: Coverage floor
-        run: python3 scripts/ci/coverage-gate.py TestResults --lines 80
+        run: python3 ../scripts/ci/coverage-gate.py TestResults --lines 80
 
       - name: Upload test results
         if: always()
