@@ -23,8 +23,11 @@ namespace EventFlow.Infrastructure.Persistence;
 /// </summary>
 public sealed class EventFlowDbContext(DbContextOptions<EventFlowDbContext> options)
     : IdentityDbContext<ApplicationUser, ApplicationRole, Guid, ApplicationUserClaim, ApplicationUserRole,
-        ApplicationUserLogin, ApplicationRoleClaim, ApplicationUserToken>(options)
+        ApplicationUserLogin, ApplicationRoleClaim, ApplicationUserToken>(options), Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.IDataProtectionKeyContext
 {
+    /// <summary>ASP.NET Data Protection key ring (e-mail confirmation and password-reset tokens): shared and kept across restarts and deploys.</summary>
+    public DbSet<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey> DataProtectionKeys => Set<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey>();
+
     // Access
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();

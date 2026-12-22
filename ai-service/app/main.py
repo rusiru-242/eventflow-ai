@@ -30,6 +30,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if problems := settings.production_problems():
+            # Fail the start with the reasons (names only), instead of an AI service that answers 401 to everything.
+            raise RuntimeError("The AI service refuses to start in production: " + " ".join(problems))
         yield
         await manager.close()
         await http.aclose()

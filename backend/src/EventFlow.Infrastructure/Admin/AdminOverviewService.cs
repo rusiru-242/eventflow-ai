@@ -17,7 +17,7 @@ namespace EventFlow.Infrastructure.Admin;
 public sealed class AdminOverviewService(
     EventFlowDbContext db, ICurrentUserAccessor currentUser, VenueAccess venues, EquipmentStock stock, AuditLogService auditLogs,
     JobStatusRegistry jobRuns, IOptionsMonitor<JobOptions> jobOptions, IOptions<NotificationOptions> notificationOptions,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider, Email.EmailStatus emailStatus, IOptions<Email.EmailOptions> emailOptions)
 {
     /// <summary>Holding any of these opens the admin area (the web app's staff portal).</summary>
     public static IReadOnlyList<string> AreaPermissions { get; } =
@@ -102,6 +102,7 @@ public sealed class AdminOverviewService(
         var version = typeof(AdminOverviewService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion ?? "unknown";
         return new SystemHealthResponse(version, healthy, healthy ? await OutboxAsync(ct) : new OutboxCounts(0, 0), jobs,
+            new EmailDeliveryInfo(emailOptions.Value.IsConfigured ? "Configured" : "Disabled", emailStatus.Sent, emailStatus.Failed, emailStatus.Dropped),
             "Job runs are those of the API instance that answered, since it started.", timeProvider.GetUtcNow().UtcDateTime);
     }
 

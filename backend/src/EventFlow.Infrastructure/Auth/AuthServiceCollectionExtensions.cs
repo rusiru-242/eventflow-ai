@@ -25,9 +25,10 @@ public static class AuthServiceCollectionExtensions
         services.AddOptions<AppLinkOptions>().Bind(configuration.GetSection(AppLinkOptions.SectionName));
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
-        // Keys protect e-mail confirmation and password-reset tokens. Persisting them for several instances is a
-        // hosting decision (Phase 19); a restart only invalidates links that were not used yet.
-        services.AddDataProtection().SetApplicationName("EventFlow.Api");
+        // Keys protect e-mail confirmation and password-reset tokens. They live in the database (data_protection_keys, migration 10), so
+        // a restart or a deploy does not invalidate links that were sent, and several instances share one key ring. They are not
+        // encrypted at rest: the database is the trust boundary (docs/SECURITY.md); the tokens are also bound to the user's security stamp.
+        services.AddDataProtection().SetApplicationName("EventFlow.Api").PersistKeysToDbContext<EventFlowDbContext>();
 
         services.AddIdentityCore<ApplicationUser>(options =>
             {
@@ -59,6 +60,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<AuditWriter>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserAdministrationService>();
+        services.AddScoped<AdminBootstrapService>();
 
         if (isDevelopment)
         {

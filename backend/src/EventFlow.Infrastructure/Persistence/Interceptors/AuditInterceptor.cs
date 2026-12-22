@@ -33,7 +33,7 @@ public sealed class AuditInterceptor(
     // the dispatcher) and in-app notifications (created by the dispatcher, marked read by their owner). Auditing them
     // would add a row for every message and every click and copy notification text into the audit log.
     private static readonly HashSet<Type> ExcludedEntities =
-        [typeof(RefreshToken), typeof(ApplicationUserToken), typeof(OutboxMessage), typeof(Notification), typeof(DeviceToken)];
+        [typeof(RefreshToken), typeof(ApplicationUserToken), typeof(OutboxMessage), typeof(Notification), typeof(DeviceToken), typeof(Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey)];  // key material must never reach the audit log
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {

@@ -564,3 +564,16 @@ flowchart LR
   that document, and CI gates coverage (backend 80 % lines per package, web v8 floors, AI service 90 %), runs axe over
   every navigation entry of every role, a Firefox and WebKit smoke, a supply-chain workflow, and the real-API specs
   against a throwaway Postgres (ADR 0012).
+
+## Deployment view (Phase 19)
+
+```
+ browser ──https──> eventflow-web (nginx gateway: static app, /api /hubs /health proxy) ──private──> eventflow-api ──private──> eventflow-ai (no public URL, no DB)
+ mobile  ──https──────────────────────────────────────────────────────────────────────────────> eventflow-api                    │
+                                                                                                    eventflow-api ──TLS──> Neon PostgreSQL (runtime role)
+                                                                                                    eventflow-api ──https──> Resend (e-mail, optional)
+```
+
+Single instance per service for v1.0. Start-up order inside the API: configuration safety check (Production) → schema check (fails when migrations are missing) → e-mail options
+(DISABLED notice when unset) → data-protection keys from the database → hosted jobs. Health: `/health/live`, `/health/ready`. Images run as non-root and read `PORT`. Details, variables and limits:
+[DEPLOYMENT.md](DEPLOYMENT.md); decisions: [ADR 0013](adr/0013-deployment-and-cookie-cors-model.md).

@@ -115,6 +115,7 @@ describe('overview', () => {
         version: '1.0.0',
         databaseHealthy: true,
         outbox: { pending: 0, deadLetter: 2 },
+        email: { status: 'Disabled', sent: 0, failed: 0, dropped: 0 },
         jobs: [
           {
             name: 'HoldExpiry',

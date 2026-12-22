@@ -78,6 +78,29 @@ class Settings(BaseSettings):
         return [s.get_secret_value() for s in secrets if s and len(s.get_secret_value().encode()) >= MIN_SECRET_BYTES]
 
     @property
+    def is_production(self) -> bool:
+        return self.environment != "Development"
+
+    def production_problems(self) -> list[str]:
+        """Why this service must not start as production with these settings (setting names only, never values)."""
+        if not self.is_production:
+            return []
+        problems: list[str] = []
+        if not (self.backend_base_url and self.backend_base_url.strip()):
+            problems.append("BACKEND_BASE_URL is missing (the API's private address).")
+        secret = self.service_shared_secret
+        if not secret or len(secret.get_secret_value().encode()) < MIN_SECRET_BYTES:
+            problems.append("SERVICE_SHARED_SECRET is missing or shorter than 32 bytes.")
+        previous = self.service_shared_secret_previous
+        if previous and 0 < len(previous.get_secret_value().encode()) < MIN_SECRET_BYTES:
+            problems.append("SERVICE_SHARED_SECRET_PREVIOUS is set but shorter than 32 bytes.")
+        if self.ai_provider == "gemini" and self.ai_provider_tier == "free":
+            problems.append(
+                "AI_PROVIDER_TIER=free is not allowed in production (free-tier input may be used by the provider)."
+            )
+        return problems
+
+    @property
     def is_ready(self) -> bool:
         current = self.service_shared_secret
         return bool(self.backend_base_url and current and len(current.get_secret_value().encode()) >= MIN_SECRET_BYTES)

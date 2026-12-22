@@ -10,6 +10,7 @@ using EventFlow.Infrastructure.Admin;
 using EventFlow.Infrastructure.Ai;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Auth;
+using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Jobs;
 using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
@@ -24,7 +25,29 @@ if (SeedCommand.IsInvoked(args))
     return await SeedCommand.RunAsync(args);
 }
 
+if (OperationsCommands.IsInvoked(args))
+{
+    return await OperationsCommands.RunAsync(args);
+}
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Platforms hand the listening port over as PORT (Render, Railway, Fly): listen on it unless the URLs are set explicitly.
+if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) && int.TryParse(Environment.GetEnvironmentVariable("PORT"), out var platformPort) && platformPort is > 0 and < 65536)
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{platformPort}");
+}
+
+// Production refuses to start on an unsafe or incomplete configuration (names of the wrong settings, never values).
+ProductionConfiguration.ThrowIfUnsafe(builder.Configuration, builder.Environment);
+// Production: refuse to start without a current schema (migrations are never applied by the API). First hosted service, so it runs before the jobs.
+if (builder.Configuration.GetValue("Startup:RequireCurrentSchema", builder.Environment.IsProduction()))
+{
+    builder.Services.AddHostedService<SchemaStartupCheck>();
+}
+
+builder.Services.AddOptions<RefreshCookieOptions>().Bind(builder.Configuration.GetSection(RefreshCookieOptions.SectionName))
+    .Validate(o => o.Validate() is null, "Auth:RefreshCookie is invalid.").ValidateOnStart();
 
 // Every request body in this API is small JSON: refuse anything over 1 MiB before it is read (413), and bound the headers.
 builder.WebHost.ConfigureKestrel(kestrel =>
@@ -58,6 +81,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment.IsDevelopment()); // before Identity and Notifications: their defaults only apply when nothing is registered
 builder.Services.AddIdentityAndTokens(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddConfiguredAuthentication(builder.Configuration); // fails fast without valid Jwt settings
 builder.Services.AddEventManagement(builder.Configuration);          // fails at startup without a valid Qr:SigningKey
@@ -87,7 +111,8 @@ builder.Services.AddConfiguredCors(builder.Configuration);
 builder.Services.AddConfiguredRateLimiting(builder.Configuration);
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name, tags: [DatabaseHealthCheck.Tag])
-    .AddCheck<OutboxHealth>(OutboxHealth.Name);
+    .AddCheck<OutboxHealth>(OutboxHealth.Name)
+    .AddCheck<EventFlow.Infrastructure.Email.EmailHealthCheck>(EventFlow.Infrastructure.Email.EmailHealthCheck.Name);
 
 // Migrations are never applied at startup, in any environment: see docs/NEON_SETUP.md.
 
@@ -144,6 +169,12 @@ app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
+}
+
+// Optional: redirect http to https when TLS ends at the API itself (never behind a platform proxy that already redirects: its health checks use plain http).
+if (app.Configuration.GetValue<bool>("Https:RedirectEnabled"))
+{
+    app.UseHttpsRedirection();
 }
 
 app.UseSecurityHeaders();

@@ -39,7 +39,7 @@ public class GrantsTests(SeededDatabaseFixture fixture) : IClassFixture<SeededDa
     public async Task App_role_has_the_designed_privileges_on_every_table()
     {
         var tables = await TablesAsync();
-        tables.Should().HaveCount(53);
+        tables.Should().HaveCount(54);
 
         foreach (var table in tables)
         {

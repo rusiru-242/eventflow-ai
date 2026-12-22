@@ -27,9 +27,13 @@ public sealed record JobHealth(
     string Name, bool Enabled, double IntervalSeconds, DateTime? LastStartedAt, DateTime? LastFinishedAt, JobOutcome? LastOutcome,
     int? ItemsProcessed);
 
+/// <summary>E-mail delivery state: <c>Disabled</c> until a sender is configured, else <c>Configured</c>; counters are since this instance started.</summary>
+public sealed record EmailDeliveryInfo(string Status, long Sent, long Failed, long Dropped);
+
 /// <summary><see cref="Note"/> says that job runs are those of the answering instance only.</summary>
 public sealed record SystemHealthResponse(
-    string Version, bool DatabaseHealthy, OutboxCounts Outbox, IReadOnlyList<JobHealth> Jobs, string Note, DateTime CheckedAt);
+    string Version, bool DatabaseHealthy, OutboxCounts Outbox, IReadOnlyList<JobHealth> Jobs, EmailDeliveryInfo Email, string Note,
+    DateTime CheckedAt);
 
 // ---- Audit logs ------------------------------------------------------------------------------------------------
 
