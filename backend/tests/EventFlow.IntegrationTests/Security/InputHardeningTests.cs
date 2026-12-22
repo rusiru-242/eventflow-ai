@@ -24,7 +24,17 @@ public partial class InputHardeningTests(AuthFixture fixture) : IClassFixture<Au
         "\\'; --", "\0", "{\"$ne\":null}", "${jndi:ldap://x}", "../../etc/passwd", "<script>alert(1)</script>",
     ];
 
-    private static readonly string[] LeakMarkers = ["npgsql", "syntax error", "42601", "42703", "stack trace", "   at EventFlow."];
+    // The SQLSTATE codes are matched only as whole tokens: every ProblemDetails body carries a traceId made of 32 hex digits, which by
+    // chance contains "42601" or "42703" now and then (about 1 run in 10 over this many requests), so a bare substring test is flaky.
+    [GeneratedRegex(@"(?<![0-9a-fA-F])(42601|42703)(?![0-9a-fA-F])")]
+    private static partial Regex SqlState();
+
+    private static readonly string[] LeakMarkers = ["npgsql", "syntax error", "stack trace", "   at EventFlow."];
+
+    /// <summary>The first database or stack marker found in a response body, or null.</summary>
+    internal static string? FindLeak(string body) =>
+        LeakMarkers.FirstOrDefault(m => body.Contains(m, StringComparison.OrdinalIgnoreCase))
+        ?? (SqlState().Match(body) is { Success: true } state ? state.Value : null);
 
     private readonly EventKit kit = new(fixture);
 
@@ -75,9 +85,12 @@ public partial class InputHardeningTests(AuthFixture fixture) : IClassFixture<Au
                     {
                         failures.Add($"{path}?{name}= {probe} -> {(int)response.StatusCode}");
                     }
-                    else if (LeakMarkers.Any(m => body.Contains(m, StringComparison.OrdinalIgnoreCase)))
+                    else if (FindLeak(body) is { } marker)
                     {
-                        failures.Add($"{path}?{name}= {probe} leaks database or stack detail");
+                        // Say what matched, where, and a short excerpt around it (response bodies of error answers carry no secrets).
+                        var at = body.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                        var excerpt = body.Substring(Math.Max(0, at - 80), Math.Min(body.Length - Math.Max(0, at - 80), 240)).ReplaceLineEndings(" ");
+                        failures.Add($"{path}?{name}= {probe} -> {(int)response.StatusCode} {response.Content.Headers.ContentType} leaks database or stack detail: marker '{marker}' in: …{excerpt}…");
                     }
                 }
             }
@@ -87,6 +100,36 @@ public partial class InputHardeningTests(AuthFixture fixture) : IClassFixture<Au
 
         // The probes were data, not code: the tables they name still answer.
         (await AuthApi.GetAsync(kit.Client, "/api/v1/events?pageSize=1", admin)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("{\"traceId\":\"00-a8442601c0d1e2f3a4b5c6d7e8f90123-1111222233334444-00\"}")]
+    [InlineData("{\"traceId\":\"00-0123456789abcdef0123456789142703-1111222233334444-00\"}")]
+    public void A_trace_id_that_happens_to_contain_a_sqlstate_number_is_not_a_leak(string body) => FindLeak(body).Should().BeNull();
+
+    [Theory]
+    [InlineData("Npgsql.PostgresException: 42601: syntax error at or near", "Npgsql")]
+    [InlineData("SqlState: 42703", "42703")]
+    [InlineData("code 42601.", "42601")]
+    [InlineData("   at EventFlow.Infrastructure.Foo()", "   at EventFlow.")]
+    public void Real_database_and_stack_detail_is_still_a_leak(string body, string marker) =>
+        FindLeak(body).Should().BeEquivalentTo(marker);
+
+    [Fact]
+    public async Task Health_and_system_health_answers_carry_no_configuration()
+    {
+        var admin = await kit.TokenAsync(EventKit.Admin);
+        foreach (var path in new[] { "/health/live", "/health/ready", "/api/v1/ping", "/api/v1/admin/system-health" })
+        {
+            using var response = await AuthApi.GetAsync(kit.Client, path + "?probe=" + Uri.EscapeDataString("' OR '1'='1"), admin);
+            var body = await response.Content.ReadAsStringAsync();
+            ((int)response.StatusCode).Should().BeLessThan(500, path);
+            FindLeak(body).Should().BeNull(path);
+            foreach (var secretLike in new[] { "Password=", "Username=", "Host=", "SigningKey", "ConnectionString", "re_", "Bearer " })
+            {
+                body.Should().NotContain(secretLike, $"{path} must not describe configuration");
+            }
+        }
     }
 
     [Fact]
