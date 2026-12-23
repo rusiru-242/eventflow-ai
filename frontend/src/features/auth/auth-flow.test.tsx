@@ -130,6 +130,17 @@ describe('Session', () => {
     expect(localStorage.getItem('eventflow.session-hint')).toBeNull()
   })
 
+  it('keeps the hint when the refresh cannot be answered (network error), so the next page load tries again', async () => {
+    localStorage.setItem('eventflow.session-hint', '1')
+    server.use(http.post(`${API}/api/v1/auth/refresh`, () => HttpResponse.error()))
+
+    const { router } = renderApp('/me', { bootstrap: true })
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(localStorage.getItem('eventflow.session-hint')).toBe('1')
+  })
+
   it('redirects to sign-in when the refresh fails during use', async () => {
     useAuthStore.getState().setSession('expired', '2020-01-01T00:00:00Z')
     server.use(

@@ -40,7 +40,11 @@ interface AuthState {
   endReason: SessionEndReason | null
   setSession: (accessToken: string, accessTokenExpiresAt: string) => void
   /** Forget the access token. The refresh token is an HttpOnly cookie that only the API can clear. */
-  clearSession: (reason: SessionEndReason | null) => void
+  /**
+   * `keepHint: true` is for a refresh that could not be answered (network error, request aborted by a navigation): the session may
+   * still be valid, so the next page load must try again. Every definitive end (401, sign-out, expiry) forgets the hint.
+   */
+  clearSession: (reason: SessionEndReason | null, options?: { keepHint?: boolean }) => void
 }
 
 export const useAuthStore = create<AuthState>()((set) => ({
@@ -52,8 +56,8 @@ export const useAuthStore = create<AuthState>()((set) => ({
     writeSessionHint(true)
     set({ status: 'authenticated', accessToken, accessTokenExpiresAt, endReason: null })
   },
-  clearSession: (reason) => {
-    writeSessionHint(false)
+  clearSession: (reason, options) => {
+    if (options?.keepHint !== true) writeSessionHint(false)
     set({ status: 'anonymous', accessToken: null, accessTokenExpiresAt: null, endReason: reason })
   },
 }))

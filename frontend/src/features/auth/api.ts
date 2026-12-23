@@ -110,7 +110,8 @@ export function restoreSession(): Promise<void> {
       if (!refreshed) useAuthStore.getState().clearSession(null)
     })
     .catch(() => {
-      useAuthStore.getState().clearSession(null)
+      // Could not reach the server (or the request was aborted by a navigation): not proof that the session ended.
+      useAuthStore.getState().clearSession(null, { keepHint: true })
     })
   return restoring
 }
