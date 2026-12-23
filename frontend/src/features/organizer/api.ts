@@ -88,7 +88,7 @@ export function useSavePlanningRequest() {
   })
 }
 
-/** Proposal review and execution are not enabled yet: those endpoints answer 501 with this problem type. */
+/** Automatic execution of a proposal is not available by design: that endpoint answers 501 with this problem type. */
 export function isAiNotEnabled(error: unknown): boolean {
   return error instanceof ApiError && error.is('ai-not-enabled')
 }

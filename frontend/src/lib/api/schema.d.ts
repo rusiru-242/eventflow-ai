@@ -505,7 +505,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Runs an approved proposal through the same validated commands as the manual path (needs Idempotency-Key and the approved proposalVersion). 501 ai-not-enabled until Phase 17. */
+        /** Not available by design: an AI proposal is never executed automatically. It is reviewed (accept/reject) and its changes are applied through the normal, separately authorized screens and commands. Always answers 501 ai-not-enabled; the contract (Idempotency-Key, proposalVersion) is reserved. */
         post: operations["ExecuteProposal"];
         delete?: never;
         options?: never;

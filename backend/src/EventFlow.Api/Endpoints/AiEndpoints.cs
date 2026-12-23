@@ -14,7 +14,7 @@ namespace EventFlow.Api.Endpoints;
 /// </summary>
 internal static class AiEndpoints
 {
-    private const string NotEnabledTitle = "Proposal review and execution are not enabled yet. They arrive in Phase 17; use the manual path meanwhile.";
+    private const string NotEnabledTitle = "AI proposals are never executed automatically. Review the proposal and apply its changes through the normal screens.";
 
     private static readonly string ReadEvent = PermissionPolicies.AnyOf(Permissions.Events.ReadOwn, Permissions.Events.ReadAny);
     private static void MapVenueShortlist(IEndpointRouteBuilder app)
@@ -297,7 +297,7 @@ internal static class AiEndpoints
             .Validate<ExecuteProposalInput>()
             .RequireIdempotencyKey<ExecuteProposalInput>()
             .WithName("ExecuteProposal")
-            .WithSummary("Runs an approved proposal through the same validated commands as the manual path (needs Idempotency-Key and the approved proposalVersion). 501 ai-not-enabled until Phase 17.")
+            .WithSummary("Not available by design: an AI proposal is never executed automatically. It is reviewed (accept/reject) and its changes are applied through the normal, separately authorized screens and commands. Always answers 501 ai-not-enabled; the contract (Idempotency-Key, proposalVersion) is reserved.")
             .Produces<ProposalExecutionResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
