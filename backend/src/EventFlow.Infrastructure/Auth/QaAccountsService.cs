@@ -96,7 +96,7 @@ public sealed class QaAccountsService(EventFlowDbContext db, UserManager<Applica
             await users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
             await users.UpdateSecurityStampAsync(user);
             var now = DateTime.UtcNow;
-            await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
+            await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now).SetProperty(t => t.RevokeReason, RevokeReasons.AdminRevoked), cancellationToken);
             audit.Add(AuditActions.UserLocked, AuditWriter.UserEntity, id.ToString(), null, new { via = "qa-users command" });
             disabled++;
         }

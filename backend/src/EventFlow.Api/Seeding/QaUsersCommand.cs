@@ -137,7 +137,7 @@ internal static class QaUsersCommand
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            await JsonSerializer.SerializeAsync(stream, content, new JsonSerializerOptions { WriteIndented = true });
+            await JsonSerializer.SerializeAsync(stream, content, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
         }
 
         RestrictToCurrentUser(file);
@@ -154,7 +154,7 @@ internal static class QaUsersCommand
             return 3;
         }
 
-        var content = JsonSerializer.Deserialize<CredentialsFile>(await File.ReadAllTextAsync(file), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var content = JsonSerializer.Deserialize<CredentialsFile>(await File.ReadAllTextAsync(file), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         if (content is null || !string.Equals(content.DatabaseHost, databaseHost, StringComparison.OrdinalIgnoreCase))
         {
             await Console.Error.WriteLineAsync("The credentials file belongs to another database host: nothing was done.");

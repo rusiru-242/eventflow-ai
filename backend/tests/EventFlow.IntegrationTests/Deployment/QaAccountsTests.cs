@@ -71,6 +71,17 @@ public class QaAccountsTests
         var other = new ApplicationUser { UserName = "real.person@example.org", Email = "real.person@example.org", EmailConfirmed = true };
         (await users.CreateAsync(other, "Aa1-" + Guid.NewGuid().ToString("N"))).Succeeded.Should().BeTrue();
 
+        // An account that has signed in holds a live refresh token: disabling must revoke it (the table requires a reason with the time).
+        var dbForTokens = scope.ServiceProvider.GetRequiredService<EventFlowDbContext>();
+        dbForTokens.RefreshTokens.Add(new EventFlow.Domain.Access.RefreshToken
+        {
+            UserId = accounts[0].Id,
+            TokenHash = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32),
+            FamilyId = Guid.NewGuid(),
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+        });
+        await dbForTokens.SaveChangesAsync();
+
         var disabled = await qa.DisableAsync(accounts.Select(a => a.Id).Append(other.Id));
 
         disabled.Should().Be(7);
@@ -81,6 +92,8 @@ public class QaAccountsTests
         }
 
         (await users.IsLockedOutAsync((await users.FindByIdAsync(other.Id.ToString()))!)).Should().BeFalse("a non-QA account is never touched");
+        (await dbForTokens.RefreshTokens.AsNoTracking().Where(t => t.UserId == accounts[0].Id).ToListAsync())
+            .Should().OnlyContain(t => t.RevokedAt != null && t.RevokeReason != null);
     }
 
     [Theory]

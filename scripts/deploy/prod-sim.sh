@@ -7,6 +7,7 @@
 #   scripts/deploy/prod-sim.sh smoke   # runs scripts/deploy/smoke.sh against it
 #   scripts/deploy/prod-sim.sh down    # removes the containers, the network and the temp folder
 #
+# SIM_PG_PORT=55440 also publishes Postgres on 127.0.0.1 (for the QA user command; the superuser password is in $SIM_DIR/secrets).
 # Web gateway: http://localhost:${SIM_WEB_PORT:-18080}; API direct: http://localhost:${SIM_API_PORT:-15000}.
 # The API validates its configuration as Production, so it is given an https web origin (https://sim.example.test) that nothing serves.
 set -euo pipefail
@@ -39,7 +40,7 @@ up() {
 
   echo "==> postgres (throwaway)"
   docker network create "$NET" >/dev/null
-  docker run -d --name "$PG" --network "$NET" -e POSTGRES_PASSWORD="$pgpw" -e POSTGRES_DB=eventflow postgres:17 >/dev/null
+  docker run -d --name "$PG" --network "$NET" ${SIM_PG_PORT:+-p 127.0.0.1:$SIM_PG_PORT:5432} -e POSTGRES_PASSWORD="$pgpw" -e POSTGRES_DB=eventflow postgres:17 >/dev/null
   for _ in $(seq 1 60); do docker exec "$PG" pg_isready -U postgres -d eventflow >/dev/null 2>&1 && break; sleep 1; done
   sleep 2
 
