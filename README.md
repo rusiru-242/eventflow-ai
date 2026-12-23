@@ -1,6 +1,21 @@
 # EventFlow AI
 
-EventFlow AI is an AI-powered event management platform. This monorepo contains:
+EventFlow AI is an event management platform for organizations that run events with real venues, equipment and budgets. Organizers plan an event, hold a venue and equipment, check the budget and submit it for approval; approvers decide; venue and resource managers confirm; attendees register and get QR tickets; administrators run the platform. AI assistants **suggest** (a plan, venues, equipment, budget fixes); a person always accepts, and the server validates everything.
+
+**Status:** version 1.0 is being prepared (Phase 20A done, deployment and final QA in 20B). See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md), [CHANGELOG.md](CHANGELOG.md) and [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+
+## Architecture
+
+```
+ Browser (React) ──┐                       ┌── Neon PostgreSQL
+ Phone app (Flutter)┼─► nginx gateway ─►  ASP.NET Core API ──┤    (only the API connects)
+                    │   (same origin,       │  rules, permissions,
+                    │    /api, /hubs)       │  audit, outbox, jobs
+                    │                       └─► AI service (FastAPI + LangGraph, no database;
+                    │                            proposes only; Gemini optional)
+                    └─ SignalR live notifications through the same gateway
+```
+The API is the single gateway to data and business rules. The web app, the phone app and the AI service all go through it. Design: [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md), decisions in [docs/adr](docs/adr).
 
 | App | Path | Stack |
 |---|---|---|
@@ -9,8 +24,7 @@ EventFlow AI is an AI-powered event management platform. This monorepo contains:
 | Mobile app | [`mobile/`](mobile) | Flutter, Riverpod, Dio, GoRouter |
 | AI service (internal, no database access) | [`ai-service/`](ai-service) | Python 3.12, FastAPI, LangGraph, Pydantic v2 |
 
-Data lives in Neon PostgreSQL, accessed only by the API through EF Core.
-**Current status:** Phase 03 (authentication and role-based access control) is in review. See [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md).
+Who uses it and how: [role guides](docs/guides/README.md) and the [administrator guide](docs/ADMIN_GUIDE.md).
 
 ## Prerequisites
 
@@ -44,7 +58,7 @@ dotnet run --project src/EventFlow.Api --launch-profile http
 ```
 - `GET /health`: overall health, including the database
 - `GET /health/ready`: readiness (database reachable); `GET /health/live`: liveness (no database)
-- `GET /api/v1/ping`: `{ "status": "ok", "version": "0.1.0", "timestampUtc": "..." }`
+- `GET /api/v1/ping`: `{ "status": "ok", "version": "<the current version>", "timestampUtc": "..." }`
 - `/swagger`: Swagger UI (Development, or when `Swagger__Enabled=true`)
 
 Without a database connection string the API still starts: `/health/live` is 200 and `/health/ready` is 503.
@@ -116,7 +130,7 @@ docker compose up --build              # API :5000 + AI service :8000 (needs Jwt
 - `AiService__SharedSecret` (API) and `SERVICE_SHARED_SECRET` (AI service) must be the same value, or every AI call is refused.
 - `Jwt__SigningKey` and `Qr__SigningKey` (32+ bytes each) and `ConnectionStrings__DefaultConnection` come from your `.env`.
 - Outside Development the API starts without an e-mail sender, so `POST /auth/register` answers 503
-  `email-not-configured` by design (Phase 19 adds delivery).
+  `email-not-configured` by design (set up Resend as described in docs/DEPLOYMENT.md section 6).
 - The API container prints `libgssapi_krb5.so.2: cannot open shared object file` once at start. It is Npgsql probing for
   Kerberos; it is harmless because the database uses passwords.
 
@@ -136,7 +150,27 @@ Or one app at a time:
 
 GitHub Actions runs the same checks for each app (`.github/workflows/`), triggered by changes under that app's folder.
 
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `scripts/check.sh` / `check.ps1` | Every app's lint, build and tests |
+| `scripts/dev-up.sh` / `dev-up.ps1` | Starts the stack for local work |
+| `scripts/dev/set-dev-secrets.ps1` | Creates the API's local signing keys (never printed) |
+| `scripts/dev/set-gemini-key.ps1`, `run-ai-service.ps1` | Live AI with your own key (run by you only) |
+| `scripts/db/neon-setup.ps1` | Applies the schema to a Neon branch (`-Production -SecretsId <id>` for production); tests in `scripts/db/tests` |
+| `scripts/deploy/prod-sim.sh up/smoke/down` | Runs the production images locally against a throwaway database |
+| `scripts/qa/qa.sh` / `qa.ps1` | QA suite for a deployed host ([docs/QA_STAGING.md](docs/QA_STAGING.md)) |
+| `scripts/release/set-version.py` | Shows or sets the version everywhere ([docs/RELEASE.md](docs/RELEASE.md)) |
+| `scripts/ci/*` | Helpers the workflows call (real-API run, leak scan, licence check) |
+
+Beyond unit and integration tests, the web app has Playwright suites (mock API, accessibility sweeps in light and dark themes, real API in CI, Firefox and WebKit).
+
+## Deployment
+Production runs on a Docker host (Render blueprint in [render.yaml](render.yaml)) with Neon PostgreSQL: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), operations in [docs/RUNBOOK.md](docs/RUNBOOK.md), database in [docs/NEON_SETUP.md](docs/NEON_SETUP.md). Check a deployed host with [docs/QA_STAGING.md](docs/QA_STAGING.md).
+
 ## Documentation
 - [CLAUDE.md](CLAUDE.md): project rules and commands for AI-assisted development
-- Deploying to production: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), operations: [docs/RUNBOOK.md](docs/RUNBOOK.md), blueprint: [render.yaml](render.yaml).
-- [docs/](docs): architecture, security, API, progress, ADRs and phase prompts
+- [docs/](docs): architecture, security ([SECURITY.md](docs/SECURITY.md)), API ([API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)), progress, ADRs and phase prompts
+- Release: [CHANGELOG.md](CHANGELOG.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), [docs/ROADMAP_V1_1.md](docs/ROADMAP_V1_1.md), [docs/RELEASE.md](docs/RELEASE.md)
+- Manual testing: [docs/QA_MANUAL_CHECKLIST.md](docs/QA_MANUAL_CHECKLIST.md), [docs/ai-service/live-checks.md](docs/ai-service/live-checks.md)

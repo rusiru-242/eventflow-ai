@@ -28,7 +28,7 @@ Version numbers in the code are still 0.x until the final bump ([docs/RELEASE.md
 - Dark theme passes the axe sweep on every route and role (now tested).
 
 ### Security
-- No known vulnerable packages (npm audit, NuGet, pip-audit clean at 20A). Secrets scan clean. See [docs/SECURITY.md](docs/SECURITY.md).
+- No known vulnerable packages (npm audit, NuGet and pip-audit report nothing at 20A). Secret scanning: two false positives pending an allow-list decision. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ### Not in 1.0
 Push notifications when the app is closed, a verified e-mail domain, store publication of the mobile app, scaling past one instance: see [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) and [docs/ROADMAP_V1_1.md](docs/ROADMAP_V1_1.md).
