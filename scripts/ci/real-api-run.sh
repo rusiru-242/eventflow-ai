@@ -16,7 +16,9 @@ export REAL_AI_STAMP="${REAL_AI_STAMP:-$(date +%s)}" REAL_API_LOG="$RUN_DIR/api.
 [ "${REAL_API_SCREENSHOTS:-}" = 1 ] && export SCREENSHOTS=1
 cd "$ROOT/frontend"
 # Not npx: on Windows its cmd shim re-quotes the "|" and spaces of --grep-invert and hangs.
-pw() { node node_modules/@playwright/test/cli.js test -c playwright.real-api.config.ts "$@"; }
+# Every call writes to its own test-results/pN and playwright-report/pN, so the CI artifact keeps the failing phase's evidence.
+runs=0
+pw() { runs=$((runs + 1)); REAL_API_OUT="p$runs" node node_modules/@playwright/test/cli.js test -c playwright.real-api.config.ts "$@"; }
 status=0
 phase() { echo; echo "=== phase $1 ==="; }
 

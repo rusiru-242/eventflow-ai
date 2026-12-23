@@ -135,6 +135,8 @@ jobs:
         with:
           name: real-api-artifacts
           retention-days: 7
+          # .real-api is a hidden folder: upload-artifact skips those unless asked (only *.log is matched below).
+          include-hidden-files: true
           path: |
             frontend/playwright-report
             frontend/test-results
