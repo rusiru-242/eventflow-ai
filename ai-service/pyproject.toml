@@ -15,6 +15,8 @@ dependencies = [
     "pydantic-settings>=2.3",
     "httpx>=0.27",
     "langgraph>=1.0,<2",
+    # Kept below 2: pydantic-ai 2.x changes how output-validation retries are fed back to the model; 15 repair-fixture tests fail on 2.84
+    # and the real Gemini call has never been run, so the 2.x migration waits for the live checks (docs/ROADMAP_V1_1.md).
     "pydantic-ai-slim[google]>=1.0,<2",
     "pyjwt>=2.10,<3",
 ]
