@@ -42,7 +42,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
@@ -58,7 +58,7 @@ jobs:
           --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;Unlicense;OFL-1.1;MIT-0;BlueOak-1.0.0;CC0-1.0;CC-BY-4.0;Python-2.0;MIT AND ISC AND BSD-3-Clause;(MIT OR CC0-1.0)"
       - name: SBOM
         run: npx --yes @cyclonedx/cyclonedx-npm --omit dev --output-format JSON --output-file ../sbom-web.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: sbom-web, path: sbom-web.cdx.json }
 
   dotnet:
@@ -68,7 +68,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: backend/global.json
       - run: dotnet restore
@@ -84,7 +84,7 @@ jobs:
         run: |
           dotnet tool install --global CycloneDX
           dotnet CycloneDX EventFlow.sln -o .. -fn sbom-api.cdx.json -F Json --exclude-test-projects
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: sbom-api, path: sbom-api.cdx.json }
 
   python:
@@ -94,7 +94,7 @@ jobs:
         working-directory: ai-service
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -108,7 +108,7 @@ jobs:
         run: python ../scripts/ci/python-license-check.py
       - name: SBOM
         run: cyclonedx-py environment --output-format JSON --output-file ../sbom-ai-service.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: sbom-ai-service, path: sbom-ai-service.cdx.json }
 
   flutter:
