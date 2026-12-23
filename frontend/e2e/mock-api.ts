@@ -107,6 +107,11 @@ export async function mockApi(page: Page, options: MockOptions) {
   const { role, signedIn = false } = options
   const state: { signedIn: boolean; token: string | null; issued: number } = { signedIn, token: null, issued: 0 }
   const unexpected: string[] = []
+  // A browser that holds a refresh cookie also holds the (non-secret) session hint the app checks before refreshing silently.
+  if (signedIn)
+    await page.addInitScript(() => {
+      localStorage.setItem('eventflow.session-hint', '1')
+    })
   const events = options.events ?? []
   const registrations: Registration[] = []
   const tickets: Ticket[] = []

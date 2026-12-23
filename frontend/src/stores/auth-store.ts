@@ -8,6 +8,30 @@ export type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
 /** Why the last session ended, so the sign-in page can say so. */
 export type SessionEndReason = 'expired' | 'signed-out'
 
+const SESSION_HINT_KEY = 'eventflow.session-hint'
+
+/**
+ * A non-secret "this browser signed in" marker. The refresh cookie is HttpOnly, so the page cannot tell whether one exists; without a hint
+ * every first visit of an anonymous visitor would POST /auth/refresh and log a 401 in the console. The hint holds no token and grants
+ * nothing: the cookie stays the only credential, and a stale hint just costs one refresh that answers 401 and clears the hint.
+ */
+export function hasSessionHint(): boolean {
+  try {
+    return globalThis.localStorage.getItem(SESSION_HINT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeSessionHint(present: boolean): void {
+  try {
+    if (present) globalThis.localStorage.setItem(SESSION_HINT_KEY, '1')
+    else globalThis.localStorage.removeItem(SESSION_HINT_KEY)
+  } catch {
+    // Storage blocked (private mode, policy): the app then simply refreshes on every load, as before.
+  }
+}
+
 interface AuthState {
   status: SessionStatus
   /** The short-lived access token. Kept in memory only: never in localStorage or sessionStorage. */
@@ -25,9 +49,11 @@ export const useAuthStore = create<AuthState>()((set) => ({
   accessTokenExpiresAt: null,
   endReason: null,
   setSession: (accessToken, accessTokenExpiresAt) => {
+    writeSessionHint(true)
     set({ status: 'authenticated', accessToken, accessTokenExpiresAt, endReason: null })
   },
   clearSession: (reason) => {
+    writeSessionHint(false)
     set({ status: 'anonymous', accessToken: null, accessTokenExpiresAt: null, endReason: reason })
   },
 }))
