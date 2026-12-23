@@ -1,70 +1,38 @@
-# Manual QA checklist (things only a person with a device, a key or a mailbox can do)
+# Manual checklist (what only a person, a phone, a key or a mailbox can do)
 
-Everything an automated check could do is in CI (see [TEST_REPORT.md](TEST_REPORT.md)). This list is what is left. **Nothing
-here has been done by the assistant that wrote it**: tick a box only after you did the step, and note the date, device and result.
+Everything a machine could check is automated: CI, the deployed-host suite in [QA_STAGING.md](QA_STAGING.md) and [TEST_REPORT.md](TEST_REPORT.md).
+This list is the rest, **in the order to do it**. Tick a box only after you did the step. Never paste a key, token, password or connection string into a chat, ticket or screenshot.
+When done, fill in [QA_REPORT_TEMPLATE.md](QA_REPORT_TEMPLATE.md) and send that back.
 
-Record results in the table at the end or in the PR. Never paste a key, token or password into a chat, a ticket or a screenshot.
+## A. Phone (Android first; iPhone only if you have one and a build for it)
+Needs a release build signed with your key (or the debug key for a trial): `flutter build apk --release --dart-define=API_BASE_URL=https://<your web host>` in `mobile/`.
+1. [ ] **Install** the APK (`adb install -r build/app/outputs/flutter-apk/app-release.apk` or copy the file). It opens without a crash. Note the phone model and Android version.
+2. [ ] **Sign in** as an attendee, then sign out, then as an organizer. Wrong password gives a plain message. After a kill and restart you are still signed in with no flash of the sign-in screen.
+3. [ ] **Offline ticket:** register for an event, open the ticket (QR visible), switch on airplane mode, reopen the ticket: it still shows; other screens show a friendly offline message, not a crash. Switch it off: data returns.
+4. [ ] **QR check-in** (organizer or venue manager phone, a second device or print showing a real ticket QR): valid ticket, the same ticket again ("already checked in"), another event's ticket, a cancelled ticket. Each shows the right result, in normal and dim light.
+5. [ ] **Haptics:** success, warning and error scans feel different; silent when the system setting is off.
+6. [ ] **TalkBack** (Settings, Accessibility): sign in, home, event list, ticket and scan screens can be traversed in a sensible order; buttons say what they do; the scan result is spoken; no unlabeled icon.
+7. [ ] **Large text:** system font size at maximum: nothing clipped or overlapping on sign-in, home, tickets and scan.
+8. [ ] **Live notifications:** attendee phone open in the app; on the web submit/approve something that notifies that user. The alert and badge appear within a few seconds. (Background push is **not** in v1.0: FCM is v1.1. Note "no push when closed" as expected.)
+9. [ ] **Feel:** cold start and scrolling on a mid-range phone feel acceptable (say "ok" or describe the lag; emulator numbers are in [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 
-## 1. Live Gemini checks (needs your own key; the assistant never calls Google)
+## B. Web by hand (5 minutes each)
+10. [ ] Safari or Firefox desktop and Chrome on a phone: sign in, register, see the ticket.
+11. [ ] Keyboard only (no mouse): sign in, register for an event, organizer wizard up to submit, approver decision, admin changes a setting. Focus is always visible, never trapped.
+12. [ ] A screen reader (NVDA or VoiceOver) on the sign-in page and an event page.
+13. [ ] Print a ticket page: the QR is large enough to scan from paper.
 
-Prepare once: `scripts/dev/set-gemini-key.ps1`, then `scripts/dev/run-ai-service.ps1` (they read the key from your own secure
-store; do not run them anywhere you are screen-sharing). The detailed steps and what to look for are in
-[ai-service/live-checks.md](ai-service/live-checks.md); the short form:
+## C. Mail (only once a sender domain is verified; until then expect "not configured")
+14. [ ] Register a new account with a real mailbox: the confirmation mail arrives (check spam) and the link works. Then the password-reset mail and link.
+15. [ ] Admin, System health: e-mail shows configured and no dead letters.
 
-- [ ] **Planning agent** (live-checks.md, Planning agent): objectives in, plan out; the plan's budget outline is the only part
-      Accept applies; injection text in the objectives changes nothing but wording.
-- [ ] **Venue agent**: AI-assisted shortlist badge; the order may change but never the venues, facts or the deterministic scores;
-      injection text in a venue description does not move a venue.
-- [ ] **Equipment (resource) agent**: items come only from the candidate list, quantities stay inside the shown band, prices and
-      availability are identical to the rule-based list; injection text in an item description changes nothing.
-- [ ] **Budget agent**: each failing rule gets an explanation that quotes only numbers from the rule result; fixes are the
-      backend's list, only reordered; injection text in a budget line name changes no verdict or fix.
-- [ ] **Guided "AI setup" workflow**: plan → accept → venue and equipment together → hold venue → request equipment → budget check
-      → apply a fix → submit; cancel-all leaves holds and budget lines untouched; after the per-event cap the next run says
-      "AI quota reached, try later."
-- [ ] Quota behaviour: run until Google answers 429 once; the run ends with "AI quota reached, try later." and the rule-based result stays.
-- [ ] Look at the run monitor (admin): tokens, attempts and the failure code are shown; no prompt or raw model text anywhere.
-- [ ] Record: date, model id, tier, run time, tokens, anything odd (table in live-checks.md, "What to record").
+## D. Live AI (needs your Gemini key: [ai-service/live-checks.md](ai-service/live-checks.md))
+16. [ ] One run per agent, as in that file.
 
-## 2. Mobile on a physical phone (Android and, if you have one, iPhone)
+## E. Operations
+17. [ ] After a phase with a migration, run `scripts/db/neon-setup.ps1 -VerifyOnly` (see [NEON_SETUP.md](NEON_SETUP.md)).
+18. [ ] First request after the database slept is slow but succeeds.
+19. [ ] Backup and restore rehearsal, and one secret rotation (Jwt, Qr, AI shared secret, Gemini key) following [RUNBOOK.md](RUNBOOK.md).
 
-Build: `flutter run --dart-define=API_BASE_URL=http://<your computer's LAN address>:5000` (the API must listen on the LAN and
-the dev CORS/HTTP settings must allow it; the emulator address `10.0.2.2` does not work on a real phone).
-
-- [ ] Sign in as attendee, organizer and approver; the role-specific home screens appear.
-- [ ] **Live notification**: sign in as the approver on the phone, submit an event for approval as the organizer on the web; the
-      alert arrives on the phone while the app is open (SignalR) and the badge updates. Then with the app in the background
-      (push is only wired when a push provider is configured; otherwise note "not configured").
-- [ ] **Camera QR scanning** (organizer check-in): scan a real ticket QR in normal and dim light; a valid ticket, a second scan of
-      the same ticket ("already checked in"), a ticket of another event, and a cancelled ticket each show the right result.
-- [ ] **Haptics**: success, warning and error scans each vibrate differently (and not at all when the system setting is off).
-- [ ] **TalkBack** (Android) / **VoiceOver** (iOS): every screen can be traversed in a sensible order; buttons announce their
-      purpose (not "button"); the scan result is announced; dialogs trap focus; no unlabeled icon.
-- [ ] **Text scale 2.0** (system font size at the maximum): no clipped or overlapping text on sign-in, home, event list, event
-      detail, ticket, scan and approval screens (widget tests cover this at 2.0 on a simulated screen; a real device differs).
-- [ ] Dark mode and light mode on the same screens; contrast stays readable outdoors at full brightness.
-- [ ] Rotate, background and resume; kill and restart (session restored, no flash of the sign-in screen when signed in).
-- [ ] Airplane mode: friendly offline message, no crash; reconnect resumes the live connection.
-- [ ] Startup time and scroll smoothness feel acceptable on a mid-range phone (numbers from the emulator are in
-      [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md); a phone is the real test).
-
-## 3. Web, by hand
-
-- [ ] Safari and Firefox (desktop) and Chrome on Android: sign in, register for an event, see the ticket.
-- [ ] Keyboard only (no mouse) through the five critical journeys: sign in; register for an event; organizer wizard to submit;
-      approver decision; admin changes a setting. Focus is always visible and never trapped.
-- [ ] Screen reader (NVDA on Windows, VoiceOver on macOS) on sign-in and the event page.
-- [ ] Print the ticket page; the QR code is large enough to scan from paper.
-- [ ] Real e-mail: once an e-mail provider is configured (Phase 19), confirmation and password-reset links arrive and work.
-
-## 4. Operations (after Phase 19 deployment, listed so they are not forgotten)
-
-- [ ] Neon: run `scripts/dev/neon-setup.ps1` after pulling a phase with a migration (Phase 17: migration 8; Phase 18: see PROJECT_PROGRESS).
-- [ ] Neon cold start: after the database has been idle, the first request is slow but succeeds (PERFORMANCE_REPORT.md, Neon).
-- [ ] Backups and restore rehearsal; secrets rotation (Jwt, Qr, AI shared secret, Gemini key).
-
-## Results
-
-| Date | Who | Device / model | Item | Result | Notes |
-|---|---|---|---|---|---|
-| | | | | | |
+## What cannot be verified without a device or the live host
+Install and run on real hardware, TalkBack and VoiceOver, camera scanning quality, haptics, startup and jank, background behaviour, real e-mail delivery, the live AI provider's output quality, Render-specific behaviour (private networking, proxy ranges, cold starts).
