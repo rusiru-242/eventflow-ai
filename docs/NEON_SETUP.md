@@ -270,6 +270,26 @@ dotnet ef migrations script --idempotent --project src/EventFlow.Infrastructure 
 Rolling back (`.\scripts\db\db-migrate.ps1 -Target InitialSchema`, or `-Target 0` for everything) **drops** the
 affected objects and, for `0`, all data. Never do this on production without a Neon branch or backup to restore from.
 
-## Production branch (Phase 19)
+## Production branch (Phase 19, safe procedure since Phase 20A)
 
-For the production branch run `neon-setup.ps1 -SkipDemo` (reference data only; never demo users). The schema now has 10 migrations (10 = `DataProtectionKeys`, one new table). Create the first administrator with the API's `create-admin` command, see [DEPLOYMENT.md](DEPLOYMENT.md) step 4, and make a Neon backup branch before applying new migrations ([RUNBOOK.md](RUNBOOK.md) §3).
+The wizard normally saves its connection strings in the **EventFlow.Api user-secrets**, i.e. the settings your local development API reads. For
+production never do that. Use a separate store and production mode:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/db/neon-setup.ps1 -Production -SecretsId eventflow-production
+```
+
+- `-SecretsId <name>` selects a separate store (`dotnet user-secrets --id <name>`); `-Production` requires it, and refuses the development store's id. (The old hidden
+  `-TestUserSecretsId` still works as an alias.) Your development store is only *read*, once, to refuse a production host that equals a development host; it is never written.
+- Prompts: the two Neon URLs for branch `production` (direct = pooling OFF, pooled = pooling ON, database `eventflow`, owner role `neondb_owner`), then you must **type the word `production`** (not `y`).
+  No demo password is asked: demo data is never seeded in production. Before step 9 it asks whether the wizard may start the API on this machine in Development mode against production
+  (answer `n` to skip; then check `GET /health/ready` on the hosted API after the first deploy).
+- The runtime role `eventflow_app` gets a random 40-character password. **It exists only in the `-SecretsId` store** (not in the Neon console; the console can reset it, which would
+  also work). At the end the wizard prints what to do: copy `ConnectionStrings:DefaultConnection` into the host dashboard only, keep `ConnectionStrings:MigrationsConnection` (owner) until the first
+  administrator exists (`create-admin`, [DEPLOYMENT.md](DEPLOYMENT.md) step 4), then `dotnet user-secrets clear --id eventflow-production`.
+- **Warning:** `dotnet user-secrets list` prints every secret in clear text. Never paste its output anywhere (chat, tickets, documents, files). Read a value on your own screen and copy only what you need into the host dashboard.
+- Verify later with `... -VerifyOnly -Production -SecretsId eventflow-production` (reads that store). Expected: 54 tables in the public schema (53 data tables + `__EFMigrationsHistory`), 10 migrations
+  ending in `DataProtectionKeys`, 0 demo users, roles and permissions above zero, `eventflow_app` can read and cannot UPDATE `audit_logs`.
+- Tests that need no Neon: `powershell -ExecutionPolicy Bypass -File scripts/db/tests/neon-setup.tests.ps1`.
+
+The schema now has 10 migrations (10 = `DataProtectionKeys`, one new table). Make a Neon backup branch before applying new migrations ([RUNBOOK.md](RUNBOOK.md) §3).
