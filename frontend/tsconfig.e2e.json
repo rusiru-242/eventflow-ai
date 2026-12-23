@@ -18,5 +18,11 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["playwright.config.ts", "playwright.real-api.config.ts", "e2e", "src/test/role-permissions.ts"]
+  "include": [
+    "playwright.config.ts",
+    "playwright.real-api.config.ts",
+    "playwright.qa.config.ts",
+    "e2e",
+    "src/test/role-permissions.ts"
+  ]
 }

@@ -105,7 +105,7 @@ stamp). **403** when signed in without the required permission. **409** for a bu
 | `invalid-condition` | 422 | Approval policy condition is not valid DSL (`errors`, e.g. `condition.all[0].field`) |
 | `invalid-state` | 409 | A planning request for an event that is not Draft, ChangesRequested or PlanningFailed |
 | `currency-not-allowed` | 422 | A planning request's budget limit is not in the platform currency |
-| `ai-not-enabled` | 501 | Proposal review and execution are not built yet (Phases 14–17), or no AI service is configured |
+| `ai-not-enabled` | 501 | No AI service is configured, or the action does not exist by design (`POST /proposals/{id}/execute`: AI proposals are never executed automatically) |
 | `invalid-proposal` | 422 | A proposal from the AI service failed validation (`errors`) |
 | `run-not-active` | 409 | A callback for a run or dispatch that is cancelled, finished or replaced |
 
@@ -867,7 +867,7 @@ SYSTEM_ARCHITECTURE.md, AI run lifecycle.
 | `GET /api/v1/proposals/{id}/validation` | same | | **200** `{ proposalId, proposalVersion, valid, results: [{ ruleCode, severity, passed, message }], validatedAt }` | 404 |
 | `POST /api/v1/proposals/{id}/accept` | `planning.submit_own` and `events.update_own` (owner only) | `{}` | **200** `{ proposal, applied, proposalOnly: [{ section, reason }] }`. Applies the budget outline as `AIProposal` lines of an existing, unlocked budget in the same currency; everything else is proposal-only. Status becomes `Approved` (accepted by the organizer). The event status is unchanged | 404; 403; 409 `invalid-state` (not `Validated`, or event not Draft/ChangesRequested/PlanningFailed) |
 | `POST /api/v1/proposals/{id}/reject` | same | `{ reason }` (1–500 characters) | **200** `{ proposal, applied: [], proposalOnly: [] }`; status `Rejected` | 400/422; 404; 403; 409 |
-| `POST /api/v1/proposals/{id}/execute` | `proposals.execute_own` or `execute_any` | `{ proposalVersion }` + `Idempotency-Key` | | **501** `ai-not-enabled` |
+| `POST /api/v1/proposals/{id}/execute` | `proposals.execute_own` or `execute_any` | `{ proposalVersion }` + `Idempotency-Key` | | **501** `ai-not-enabled` always, by design: a proposal is applied through the normal screens (accept the plan, place the hold, apply the fix), each validated by the backend |
 
 ### Venue shortlist (Phase 15)
 
@@ -946,3 +946,7 @@ pushes `unreadCountChanged` to the user's other tabs.
 
 The message is stored for staff (`contact_messages`, read in the admin portal); no e-mail is sent. A
 filled `website` field (a honeypot hidden from people) gets the same 202 but nothing is stored.
+
+## Operator commands (not API endpoints)
+
+Run by a person with the owner connection string, never over HTTP: `seed`, `create-admin`, `healthcheck`, and `qa-users create|disable` (disposable QA accounts for [QA_STAGING.md](QA_STAGING.md); `disable` locks them out for good, they are never deleted because the audit log refers to them).

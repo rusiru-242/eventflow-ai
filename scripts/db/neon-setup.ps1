@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Interactive wizard that sets up the EventFlow AI database on a Neon development branch.
+    Interactive wizard that sets up the EventFlow AI database on a Neon branch (development by default, production with -Production).
 
 .DESCRIPTION
     Runs the whole docs/NEON_SETUP.md runbook in 9 steps: pre-checks, Neon URLs, owner connection string,
@@ -17,6 +17,16 @@
     environment or standard input, and stored in the EventFlow.Api user-secrets (outside the repository).
     They are never shown, never passed as command-line arguments and never written to files.
 
+.PARAMETER SecretsId
+    Name of a SEPARATE user-secrets store (dotnet user-secrets --id <name>) for everything the wizard saves and reads. Without it the
+    wizard uses the EventFlow.Api project's store, i.e. the one your local development API reads. Alias: -TestUserSecretsId.
+
+.PARAMETER Production
+    For the Neon PRODUCTION branch. Requires -SecretsId, so your development settings are never changed. Production wording in the
+    prompts; you must type the word "production" instead of y; refuses a host that is also in your development store; never seeds demo
+    data (-SkipDemo is implied); asks before starting a local Development API against production in step 9. The generated
+    eventflow_app password exists only in the -SecretsId store: copy the runtime connection string into the host dashboard, then clear the store.
+
 .PARAMETER SkipDemo
     Seed reference data only (no demo users, venues, equipment or events).
 
@@ -31,6 +41,9 @@
 param(
     [switch]$SkipDemo,
     [switch]$VerifyOnly,
+    [Alias('TestUserSecretsId')]
+    [string]$SecretsId,
+    [switch]$Production,
     [ValidateSet('VerifyFull', 'Require', 'Disable')]
     [string]$SslMode = 'VerifyFull',
 
@@ -40,8 +53,9 @@ param(
     # Reads the inputs from EVENTFLOW_TEST_DIRECT_URL, EVENTFLOW_TEST_POOLED_URL, EVENTFLOW_TEST_DEMO_PASSWORD
     # and EVENTFLOW_TEST_CONFIRM instead of prompting.
     [Parameter(DontShow)][switch]$TestInputsFromEnvironment,
-    # Uses a throwaway user-secrets id instead of the EventFlow.Api one.
-    [Parameter(DontShow)][string]$TestUserSecretsId
+    # Tests only: the id of the store that plays "the development store" (default: the EventFlow.Api project's), and no tool pre-checks.
+    [Parameter(DontShow)][string]$TestDevSecretsId,
+    [Parameter(DontShow)][switch]$TestSkipPreChecks
 )
 
 . (Join-Path $PSScriptRoot 'DbCommon.ps1')   # $script:RepoRoot, Assert-Docker, Invoke-PsqlFile, New-StrongPassword, ...
@@ -52,8 +66,9 @@ param(
 $TotalSteps = 9
 $DatabaseName = 'eventflow'
 $AppRole = 'eventflow_app'
-$MinTableCount = 53            # Phase 02: 52 tables + __EFMigrationsHistory
+$MinTableCount = 53            # Phase 02: 52 tables + __EFMigrationsHistory (54 with migration 10, which adds data_protection_keys)
 $KeyTriggers = @('tg_ai_proposals_immutable', 'tg_venue_blocks_reservation_overlap', 'tg_venue_reservations_block_overlap')
+$DevSecretsIdOfApi = '18dac172-d5ce-4b79-b323-f185b2a68002'   # <UserSecretsId> in EventFlow.Api.csproj: the development store
 $BackendDir = Join-Path $script:RepoRoot 'backend'
 $ApiProjectDir = Join-Path $BackendDir 'src\EventFlow.Api'
 $MigrationsDir = Join-Path $BackendDir 'src\EventFlow.Infrastructure\Persistence\Migrations'
@@ -208,8 +223,44 @@ function Invoke-DbScript([string]$Script, [hashtable]$Parameters = @{}, [hashtab
 # User-secrets (EventFlow.Api). Values are sent as JSON on standard input, never as arguments.
 # ---------------------------------------------------------------------------------------------------------------
 function Get-UserSecretsTarget {
-    if ($TestUserSecretsId) { return @('--id', $TestUserSecretsId) }
+    if ($SecretsId) { return @('--id', $SecretsId) }
     return @('--project', $ApiProjectDir)
+}
+
+# The development store, read-only: used only to refuse a production host that is also a development host.
+function Get-DevStoreTarget {
+    if ($TestDevSecretsId) { return @('--id', $TestDevSecretsId) }
+    return @('--project', $ApiProjectDir)
+}
+
+function Get-DevStoreEndpoints {
+    $r = Invoke-Captured -FilePath 'dotnet' -ArgumentList (@('user-secrets', 'list', '--json') + (Get-DevStoreTarget))
+    $endpoints = New-Object System.Collections.Generic.List[string]
+    if ($r.ExitCode -ne 0) { return @() }
+    $m = [regex]::Match($r.Output, '(?s)//BEGIN\s*(.*?)\s*//END')
+    if ($m.Success -and $m.Groups[1].Value.Trim()) {
+        $json = $m.Groups[1].Value | ConvertFrom-Json
+        foreach ($prop in $json.PSObject.Properties) {
+            Register-Secret ([string]$prop.Value)
+            if ($prop.Name -in @('ConnectionStrings:DefaultConnection', 'ConnectionStrings:MigrationsConnection')) {
+                try { $endpoints.Add((Get-EndpointId (ConvertFrom-NpgsqlConnectionString ([string]$prop.Value) $prop.Name).Host)) } catch { }
+            }
+        }
+    }
+    $r = $null
+    return @($endpoints | Select-Object -Unique)
+}
+
+# Production safety rules that need no network: checked before anything is asked or written.
+function Assert-ProductionParameters {
+    if (-not $Production) { return }
+    if (-not $SecretsId) {
+        throw '-Production requires -SecretsId <name> (for example -SecretsId eventflow-production): production secrets go into their own store so your development settings stay untouched.'
+    }
+    if ($SecretsId -eq $DevSecretsIdOfApi -or ($TestDevSecretsId -and $SecretsId -eq $TestDevSecretsId)) {
+        throw "-SecretsId must not be the development store ($SecretsId). Choose a different name, for example eventflow-production."
+    }
+    $script:SkipDemo = $true   # never any demo data in production
 }
 
 function ConvertTo-JsonText([string]$Value) {
@@ -406,6 +457,16 @@ function Read-YesNo([string]$Prompt) {
     }
 }
 
+# Production confirmation: the exact word, not y.
+function Read-Word([string]$Prompt, [string]$Expected) {
+    if ($TestInputsFromEnvironment) {
+        $answer = [Environment]::GetEnvironmentVariable('EVENTFLOW_TEST_CONFIRM', 'Process')
+        Write-Host "$Prompt $answer (test mode)"
+        return $answer -ceq $Expected
+    }
+    return ((Read-Host $Prompt).Trim() -ceq $Expected)
+}
+
 function Get-ResumeCommand([switch]$Verify) {
     $parts = @('powershell -ExecutionPolicy Bypass -File scripts/db/neon-setup.ps1')
     if ($Verify -or $VerifyOnly) { $parts += '-VerifyOnly' }
@@ -413,7 +474,10 @@ function Get-ResumeCommand([switch]$Verify) {
     if ($SslMode -ne 'VerifyFull') { $parts += "-SslMode $SslMode" }
     if ($AllowLocalTestHosts) { $parts += '-AllowLocalTestHosts' }
     if ($TestInputsFromEnvironment) { $parts += '-TestInputsFromEnvironment' }
-    if ($TestUserSecretsId) { $parts += "-TestUserSecretsId $TestUserSecretsId" }
+    if ($SecretsId) { $parts += "-SecretsId $SecretsId" }
+    if ($Production) { $parts += '-Production' }
+    if ($TestSkipPreChecks) { $parts += '-TestSkipPreChecks' }
+    if ($TestDevSecretsId) { $parts += "-TestDevSecretsId $TestDevSecretsId" }
     $parts -join ' '
 }
 
@@ -463,7 +527,9 @@ function Invoke-PreChecks {
 
 function Read-NeonUrls {
     Write-StepBanner 2 'Asking for your Neon connection URLs...'
-    Write-Host '  Open the Neon console > your project > Connect. Choose branch "dev" and database "eventflow".'
+    $branchName = if ($Production) { 'production' } else { 'dev' }
+    Write-Host "  Open the Neon console > your project > Connect. Choose branch `"$branchName`" and database `"eventflow`"."
+    if ($Production) { Write-Host '  PRODUCTION MODE: secrets are saved only in the store named' $SecretsId '(your development settings are not changed).' -ForegroundColor Yellow }
     Write-Host '  Copy the URL with Connection pooling OFF first, then with Connection pooling ON.'
     Write-Host '  What you paste stays hidden (you will see only * characters).'
     if ($TestInputsFromEnvironment) { Write-Warn 'Test mode: reading the inputs from environment variables.' }
@@ -482,6 +548,20 @@ function Read-NeonUrls {
     Write-Host "    Pooled host:  $($pooled.Host)"
     Write-Host "    Database:     $($direct.Database)"
     Write-Host ''
+    if ($Production) {
+        $devEndpoints = @(Get-DevStoreEndpoints)
+        foreach ($h in @($direct.Host, $pooled.Host)) {
+            if ($devEndpoints -contains (Get-EndpointId $h)) {
+                throw "The host $h is the same Neon endpoint your development settings use. That is not the production branch. Nothing was changed. Copy the URLs of the production branch and run the wizard again."
+            }
+        }
+        Write-Warn 'This will create tables, a database role and reference data on the PRODUCTION branch.'
+        if (-not (Read-Word '  Is this the PRODUCTION branch? Type the word production to continue' 'production')) {
+            throw 'Stopped: you did not type the word production. Nothing was changed.'
+        }
+        Write-Ok 'Confirmed: production branch'
+        return @{ DirectUrl = $directUrl; Direct = $direct; Pooled = $pooled }
+    }
     if (-not (Read-YesNo '  Is this your dev branch? (y/n)')) {
         throw 'Stopped at your request. Nothing was changed. Copy the URLs from the dev branch and run the wizard again.'
     }
@@ -693,14 +773,15 @@ function Get-ExpectedMigrations {
 
 function Invoke-Verification {
     Write-StepBanner 9 'Verifying the database, the app role, the seed data and the API...'
-    if ($VerifyOnly) {
-        try { Assert-Docker } catch { throw 'Docker is not running. Start Docker Desktop and run the wizard again.' }
-    }
     $stored = Get-StoredSecrets
     foreach ($key in @('ConnectionStrings:MigrationsConnection', 'ConnectionStrings:DefaultConnection')) {
         if (-not $stored.ContainsKey($key)) {
-            throw "$key is not in user-secrets yet. Run the full wizard first (without -VerifyOnly)."
+            $where = if ($SecretsId) { "the store '$SecretsId'" } else { 'user-secrets' }
+            throw "$key is not in $where yet. Run the full wizard first (without -VerifyOnly)."
         }
+    }
+    if ($VerifyOnly) {
+        try { Assert-Docker } catch { throw 'Docker is not running. Start Docker Desktop and run the wizard again.' }
     }
     $owner = ConvertFrom-NpgsqlConnectionString $stored['ConnectionStrings:MigrationsConnection'] 'MigrationsConnection'
     $app = ConvertFrom-NpgsqlConnectionString $stored['ConnectionStrings:DefaultConnection'] 'DefaultConnection'
@@ -727,7 +808,7 @@ SELECT 'events|' || count(*) FROM events;
 
     $tables = [int]$v['tables']
     if ($tables -ge $MinTableCount) {
-        $detail = if ($tables -eq $MinTableCount) { ' (52 + __EFMigrationsHistory)' } else { '' }
+        $detail = if ($tables -eq $MinTableCount) { ' (52 + __EFMigrationsHistory)' } else { ' (53 data tables + __EFMigrationsHistory after migration 10)' }
         Write-Ok "$tables tables in the public schema$detail"
     }
     else { Write-Bad "$tables tables in the public schema (expected at least $MinTableCount)"; $problems.Add('Missing tables: run the full wizard again.') }
@@ -777,10 +858,22 @@ ROLLBACK;
     $r = $null
 
     # --- The API itself ---
+    $startApi = $true
+    if ($Production) {
+        Write-Warn 'The next check starts the API on THIS machine, in Development mode, connected to PRODUCTION (up to 60 seconds). Its background jobs may run once against production data.'
+        $startApi = Read-YesNo '  Start it? (y/n)'
+    }
+    if (-not $startApi) {
+        $defaultCs = $null
+        Write-Warn 'Skipped the local API check. After the first deploy, GET /health/ready on the hosted API shows the same thing.'
+        $h = @{ Status = 200; Body = '(skipped)'; Port = 0; Log = '' }
+    }
+    else {
     Write-Info 'Starting the API in the background (Development) to call /health/ready (up to 60 seconds)...'
     $h = Test-ApiReadiness $defaultCs
     $defaultCs = $null
-    if ($h.Status -eq 200) { Write-Ok "API /health/ready answered 200 $($h.Body) (port $($h.Port)); API stopped again" }
+    }
+    if ($startApi -and $h.Status -eq 200) { Write-Ok "API /health/ready answered 200 $($h.Body) (port $($h.Port)); API stopped again" }
     else {
         $shown = if ($h.Status) { "$($h.Status) $($h.Body)" } else { 'no answer within 60 seconds' }
         Write-Bad "API /health/ready: $shown"
@@ -803,6 +896,7 @@ try {
     if ($SslMode -eq 'Disable' -and -not $AllowLocalTestHosts) {
         throw '-SslMode Disable is only for local tests. Use VerifyFull (default) or Require for Neon.'
     }
+    Assert-ProductionParameters
     Write-Host ''
     Write-Host 'EventFlow AI - Neon database setup wizard' -ForegroundColor White
     Write-Host 'Nothing secret is shown or saved in the repository. Press Ctrl+C at any time to stop.'
@@ -811,7 +905,7 @@ try {
         $hostName = Invoke-Verification
     }
     else {
-        Invoke-PreChecks
+        if (-not $TestSkipPreChecks) { Invoke-PreChecks }
         $inputs = Read-NeonUrls
         $stored = Get-StoredSecrets
         $migrationsCs = Save-MigrationsConnection $inputs $stored
@@ -828,6 +922,15 @@ try {
     }
     Write-Host ''
     Write-Host "$Check Phase 02 Neon setup complete for $hostName" -ForegroundColor Green
+    if ($Production) {
+        Write-Host ''
+        Write-Host 'NEXT (production):' -ForegroundColor Yellow
+        Write-Host "  1. The runtime connection string (role $AppRole) exists ONLY in the store '$SecretsId'. Copy ConnectionStrings:DefaultConnection into the host dashboard"
+        Write-Host '     (ConnectionStrings__DefaultConnection) and nowhere else. Never paste the output of `dotnet user-secrets list` into chat, a ticket or a file.'
+        Write-Host '  2. Keep ConnectionStrings:MigrationsConnection (the owner) until the first administrator exists (create-admin needs it), then clear the store:'
+        Write-Host "       dotnet user-secrets clear --id $SecretsId"
+        Write-Host '  3. Your development settings were not changed.'
+    }
 }
 catch {
     $exitCode = 1

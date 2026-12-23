@@ -114,7 +114,7 @@ export function fromCondition(condition: unknown): ConditionDraft {
     rows: list.map((c) => ({
       field: c.field,
       op: c.op,
-      value: Array.isArray(c.value) ? c.value.join(', ') : String(c.value as string | number),
+      value: Array.isArray(c.value) ? c.value.join(', ') : String(c.value),
     })),
   }
 }

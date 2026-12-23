@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { apiRequest, refreshAccessToken, tokenResponseSchema } from '@/lib/api-client'
-import { useAuthStore } from '@/stores/auth-store'
+import { hasSessionHint, useAuthStore } from '@/stores/auth-store'
 
 // Must match the API's password policy (EventFlow.Infrastructure.Auth.PasswordPolicy).
 export const PASSWORD_POLICY_MESSAGE =
@@ -99,12 +99,19 @@ let restoring: Promise<void> | null = null
  * without a password. Safe to call more than once (React StrictMode runs effects twice).
  */
 export function restoreSession(): Promise<void> {
+  if (!hasSessionHint()) {
+    // Nobody signed in in this browser: skip the request that could only answer 401 (and show up as a console error).
+    useAuthStore.getState().clearSession(null)
+    restoring ??= Promise.resolve()
+    return restoring
+  }
   restoring ??= refreshAccessToken()
     .then((refreshed) => {
       if (!refreshed) useAuthStore.getState().clearSession(null)
     })
     .catch(() => {
-      useAuthStore.getState().clearSession(null)
+      // Could not reach the server (or the request was aborted by a navigation): not proof that the session ended.
+      useAuthStore.getState().clearSession(null, { keepHint: true })
     })
   return restoring
 }

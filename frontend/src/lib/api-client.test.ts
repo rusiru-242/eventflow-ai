@@ -12,7 +12,8 @@ describe('API client', () => {
     server.use(meHandler('token-1'))
 
     await expect(getMe()).resolves.toEqual(demoUser)
-    expect(localStorage.length).toBe(0)
+    // The only thing kept is the non-secret session hint, never the token.
+    expect(Object.fromEntries(Object.entries(localStorage))).toEqual({ 'eventflow.session-hint': '1' })
     expect(sessionStorage.length).toBe(0)
   })
 

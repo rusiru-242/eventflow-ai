@@ -61,6 +61,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<AuthService>();
         services.AddScoped<UserAdministrationService>();
         services.AddScoped<AdminBootstrapService>();
+        services.AddScoped<QaAccountsService>();
 
         if (isDevelopment)
         {

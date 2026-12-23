@@ -36,7 +36,8 @@ describe('Login', () => {
     expect(loginBody).toEqual({ email: demoUser.email, password: 'Correct-Horse-1' })
     expect(fetches.credentialsFor('/api/v1/auth/login')).toBe('include')
     expect(useAuthStore.getState().accessToken).toBe('access-1')
-    expect(localStorage.length + sessionStorage.length).toBe(0)
+    expect(Object.fromEntries(Object.entries(localStorage))).toEqual({ 'eventflow.session-hint': '1' }) // a hint, never a token
+    expect(sessionStorage.length).toBe(0)
   })
 
   it('shows the API error and stays signed out when the credentials are wrong', async () => {
@@ -84,7 +85,24 @@ describe('Login', () => {
 })
 
 describe('Session', () => {
+  it('does not call the API at all on app load when no session hint exists (no 401 in the console)', async () => {
+    let refreshCalls = 0
+    server.use(
+      http.post(`${API}/api/v1/auth/refresh`, () => {
+        refreshCalls += 1
+        return problem(401, 'The session has ended. Sign in again.')
+      }),
+    )
+
+    const { router } = renderApp('/me', { bootstrap: true })
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(refreshCalls).toBe(0)
+  })
+
   it('restores the session silently on app load with ONE refresh, even under StrictMode', async () => {
+    localStorage.setItem('eventflow.session-hint', '1')
     let refreshCalls = 0
     server.use(
       http.post(`${API}/api/v1/auth/refresh`, () => {
@@ -100,7 +118,8 @@ describe('Session', () => {
     expect(refreshCalls).toBe(1)
   })
 
-  it('sends a visitor without a session to sign-in, keeping the return path', async () => {
+  it('sends a visitor without a session to sign-in, keeping the return path (stale hint: one refresh answers 401, the hint is cleared)', async () => {
+    localStorage.setItem('eventflow.session-hint', '1')
     server.use(http.post(`${API}/api/v1/auth/refresh`, () => problem(401, 'The session has ended. Sign in again.')))
 
     const { router } = renderApp('/me', { bootstrap: true })
@@ -108,6 +127,18 @@ describe('Session', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.search).toBe('?returnTo=%2Fme')
+    expect(localStorage.getItem('eventflow.session-hint')).toBeNull()
+  })
+
+  it('keeps the hint when the refresh cannot be answered (network error), so the next page load tries again', async () => {
+    localStorage.setItem('eventflow.session-hint', '1')
+    server.use(http.post(`${API}/api/v1/auth/refresh`, () => HttpResponse.error()))
+
+    const { router } = renderApp('/me', { bootstrap: true })
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(localStorage.getItem('eventflow.session-hint')).toBe('1')
   })
 
   it('redirects to sign-in when the refresh fails during use', async () => {

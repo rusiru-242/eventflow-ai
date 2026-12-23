@@ -104,6 +104,33 @@ async function makeFixable(request: APIRequestContext, eventId: string) {
   expect(first.rules.length).toBeGreaterThan(0)
 }
 
+/**
+ * Waits (as strictly as a plain expect would) for the "AI-assisted" label. When it does not come, the failure says what the
+ * server answers for the same list and what alerts the page shows: a run that is still queued, one that failed or was rejected
+ * and one the page never refetched look the same in a bare timeout.
+ */
+async function expectAiAssisted(page: Page, request: APIRequestContext, eventId: string, path: string) {
+  try {
+    await expect(page.getByText('AI-assisted — review before acting')).toBeVisible({ timeout: 120_000 })
+  } catch (error) {
+    const headers = await auth(request)
+    const server = await request
+      .get(`${apiUrl}/api/v1/events/${eventId}/${path}`, { headers })
+      .then(async (r) => {
+        const body = (await r.json().catch(() => null)) as { provenance?: string; ai?: unknown } | null
+        return JSON.stringify({ status: r.status(), provenance: body?.provenance, ai: body?.ai })
+      })
+      .catch((e: unknown) => `request failed: ${String(e)}`)
+    const alerts = await page
+      .getByRole('alert')
+      .allInnerTexts()
+      .catch(() => [])
+    throw new Error(`No AI-assisted label. Server (${path}): ${server}. Page alerts: ${JSON.stringify(alerts)}`, {
+      cause: error,
+    })
+  }
+}
+
 async function staff(browser: Browser, user: string, landing: RegExp) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   await signIn(page, user, landing)
@@ -166,7 +193,7 @@ test.describe('guided AI setup and budget check', () => {
     await page.getByRole('button', { name: 'Build list' }).click()
     await expect(page.getByRole('list', { name: 'Equipment lines' })).toBeVisible()
     await page.getByRole('button', { name: 'Improve with AI' }).click()
-    await expect(page.getByText('AI-assisted — review before acting')).toBeVisible({ timeout: 120_000 })
+    await expectAiAssisted(page, request, eventId, 'resource-proposal/?source=latest')
     await tab(page, 'AI setup')
     await page.screenshot({ path: `${shots}/guided-setup-after-equipment.png`, fullPage: true })
     await tab(page, 'Find equipment')

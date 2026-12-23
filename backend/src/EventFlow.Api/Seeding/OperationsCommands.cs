@@ -10,14 +10,21 @@ namespace EventFlow.Api.Seeding;
 /// <item><c>create-admin --email E --first-name F --last-name L [--password-stdin] [--connection-name N]</c>: the first SystemAdministrator. The
 /// password is typed twice at a hidden prompt, or read as one line from standard input with <c>--password-stdin</c>; never an argument,
 /// never an environment variable, never a file, never logged.</item>
+/// <item><c>qa-users create|disable</c>: accounts for the staging QA suite, see <see cref="QaUsersCommand"/>.</item>
 /// </list>
 /// </summary>
 internal static class OperationsCommands
 {
     public static bool IsInvoked(string[] args) =>
-        args.Length > 0 && (args[0] is "healthcheck" or "create-admin");
+        args.Length > 0 && (args[0] is "healthcheck" or "create-admin" or "qa-users");
 
-    public static async Task<int> RunAsync(string[] args) => args[0] == "healthcheck" ? await HealthCheckAsync() : await CreateAdminAsync(args);
+    public static async Task<int> RunAsync(string[] args) =>
+        args[0] switch
+        {
+            "healthcheck" => await HealthCheckAsync(),
+            "qa-users" => await QaUsersCommand.RunAsync(args),
+            _ => await CreateAdminAsync(args),
+        };
 
     private static async Task<int> HealthCheckAsync()
     {
