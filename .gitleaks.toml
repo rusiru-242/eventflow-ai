@@ -15,3 +15,15 @@ paths = [
   '''backend/tests/EventFlow\.UnitTests/Events/EventHelpersTests\.cs''',
   '''backend/tests/EventFlow\.UnitTests/Email/ResendClientTests\.cs''',
 ]
+
+# The development user-secrets STORE ID. It is the <UserSecretsId> in backend/src/EventFlow.Api/EventFlow.Api.csproj, a public identifier
+# of a folder name, not a credential (it unlocks nothing). The production wizard names it so it can refuse to write to that store.
+# Allowed only when BOTH hold: the match is exactly this GUID AND the file is one of the two below. Any other value or path still fails.
+[[allowlists]]
+description = "Dev user-secrets store id (public UserSecretsId), only in the production wizard and its test"
+condition = "AND"
+regexes = ['''18dac172-d5ce-4b79-b323-f185b2a68002''']
+paths = [
+  '''scripts/db/neon-setup\.ps1''',
+  '''scripts/db/tests/neon-setup\.tests\.ps1''',
+]
