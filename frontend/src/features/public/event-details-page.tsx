@@ -1,6 +1,9 @@
 import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { EmptyState, ErrorState, LoadingState } from '@/components/states'
+import { AbstractArt } from '@/components/art'
+import { SectionLabel } from '@/components/editorial'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState, ErrorState } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { usePublicEvent } from '@/features/events/api'
@@ -24,7 +27,7 @@ export function EventDetailsPage() {
   })
 
   return (
-    <div className="mx-auto flex max-w-(--container-content) flex-col gap-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto flex max-w-(--container-content) flex-col gap-6 px-4 py-10 sm:px-6 lg:px-10">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link to="/events">
@@ -34,7 +37,7 @@ export function EventDetailsPage() {
         </Button>
       </div>
       {event.isPending ? (
-        <LoadingState label="Loading event…" rows={5} />
+        <EventDetailsSkeleton />
       ) : notFound ? (
         <EmptyState
           title="Event not found"
@@ -55,21 +58,41 @@ export function EventDetailsPage() {
   )
 }
 
+/** Same block structure as the loaded page, so the footer does not jump when the event arrives. */
+function EventDetailsSkeleton() {
+  return (
+    <div role="status" aria-live="polite" className="grid gap-8 lg:grid-cols-[1fr_380px]">
+      <span className="sr-only">Loading event…</span>
+      <Skeleton className="aspect-[21/6] min-h-28 w-full rounded-xl lg:col-span-2" />
+      <div className="flex min-h-96 flex-col gap-4">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+      <Skeleton className="h-72 w-full rounded-xl" />
+    </div>
+  )
+}
+
 function EventDetails({ event }: { event: NonNullable<ReturnType<typeof usePublicEvent>['data']> }) {
   const when = eventWhen(event.startsAt, event.endsAt, event.timeZone)
   return (
     <article className="grid gap-8 lg:grid-cols-[1fr_380px]">
-      <div className="flex flex-col gap-5">
+      <AbstractArt className="aspect-[21/6] min-h-28 w-full rounded-xl border lg:col-span-2" variant="wave" />
+      <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
           <div>
             <Badge variant="secondary">{event.category.name}</Badge>
           </div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{event.title}</h1>
+          <h1 className="text-display-lg font-extrabold tracking-[-0.03em] text-balance [overflow-wrap:anywhere]">
+            {event.title}
+          </h1>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          <div className="flex gap-3 rounded-lg border bg-card p-4">
+          <div className="flex gap-3 rounded-xl border bg-card p-4">
             <dt>
-              <CalendarDays className="size-5 text-muted-foreground" aria-hidden="true" />
+              <CalendarDays className="size-5 text-primary" aria-hidden="true" />
               <span className="sr-only">When</span>
             </dt>
             <dd className="flex flex-col gap-1">
@@ -78,16 +101,19 @@ function EventDetails({ event }: { event: NonNullable<ReturnType<typeof usePubli
               {when.viewer ? <span className="text-xs text-muted-foreground">Your time: {when.viewer}</span> : null}
             </dd>
           </div>
-          <div className="flex gap-3 rounded-lg border bg-card p-4">
+          <div className="flex gap-3 rounded-xl border bg-card p-4">
             <dt>
-              <MapPin className="size-5 text-muted-foreground" aria-hidden="true" />
+              <MapPin className="size-5 text-primary" aria-hidden="true" />
               <span className="sr-only">Where</span>
             </dt>
             <dd className="font-medium">{event.venueCity ?? 'Venue to be announced'}</dd>
           </div>
         </dl>
         <section aria-labelledby="about-event" className="flex flex-col gap-2">
-          <h2 id="about-event" className="text-lg font-semibold">
+          <SectionLabel tone="muted" as="p">
+            Details
+          </SectionLabel>
+          <h2 id="about-event" className="text-xl font-bold tracking-[-0.02em]">
             About this event
           </h2>
           {event.description ? (
@@ -99,9 +125,9 @@ function EventDetails({ event }: { event: NonNullable<ReturnType<typeof usePubli
       </div>
       <aside
         aria-labelledby="tickets-heading"
-        className="flex h-fit flex-col gap-4 rounded-xl border bg-card p-5 shadow-card"
+        className="flex h-fit flex-col gap-4 rounded-xl border bg-card p-5 lg:sticky lg:top-24"
       >
-        <h2 id="tickets-heading" className="text-lg font-semibold">
+        <h2 id="tickets-heading" className="text-xl font-bold tracking-[-0.02em]">
           Tickets
         </h2>
         <RegistrationPanel event={event} />

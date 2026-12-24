@@ -20,6 +20,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
+        label="Attendee"
         title={me.data ? `Welcome, ${me.data.firstName}` : 'Dashboard'}
         description="Your upcoming events, tickets and latest notifications."
         actions={

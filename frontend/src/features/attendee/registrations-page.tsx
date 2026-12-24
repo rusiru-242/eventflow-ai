@@ -32,6 +32,7 @@ export function RegistrationsPage() {
   return (
     <>
       <PageHeader
+        label="Attendee"
         title="My registrations"
         description="Cancel a registration until the event starts; the seat goes to the waitlist."
       />

@@ -1,6 +1,7 @@
 import { Ticket } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowUpRightIcon } from '@/components/editorial'
 import { PageHeader } from '@/components/page-header'
 import { Pager } from '@/components/pager'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
@@ -20,7 +21,11 @@ export function TicketsPage() {
 
   return (
     <>
-      <PageHeader title="My tickets" description="Open a ticket to show its QR code at the entrance." />
+      <PageHeader
+        label="Attendee wallet"
+        title="My tickets"
+        description="Open a ticket to show its QR code at the entrance."
+      />
       {tickets.isPending ? (
         <LoadingState label="Loading tickets…" />
       ) : tickets.isError ? (
@@ -39,33 +44,43 @@ export function TicketsPage() {
         />
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-5 lg:grid-cols-2">
             {tickets.data.items.map((ticket) => {
               const when = ticket.event.startsAt
                 ? eventWhen(ticket.event.startsAt, ticket.event.endsAt, ticket.event.timeZone)
                 : null
               return (
-                <li key={ticket.id} className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-card">
-                  <div className="flex items-center justify-between gap-2">
-                    <Ticket className="size-5 text-primary" aria-hidden="true" />
-                    <StatusBadge domain="ticket" status={ticket.status} />
+                <li
+                  key={ticket.id}
+                  className="grid overflow-hidden rounded-xl border bg-tint text-tint-foreground sm:grid-cols-[1fr_auto]"
+                >
+                  <div className="flex flex-col gap-3 p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge domain="ticket" status={ticket.status} />
+                      <Ticket className="size-5 text-primary" aria-hidden="true" />
+                    </div>
+                    <h2 className="text-xl font-bold tracking-[-0.025em]">{ticket.event.title}</h2>
+                    <p className="text-sm text-muted-foreground">
+                      <span className="font-mono text-xs tracking-wide text-primary uppercase">
+                        {when?.local ?? 'Date to be announced'}
+                      </span>
+                      <br />
+                      {ticket.ticketTypeName}
+                    </p>
                   </div>
-                  <h2 className="font-semibold">{ticket.event.title}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {when?.local ?? 'Date to be announced'}
-                    <br />
-                    {ticket.ticketTypeName}
-                  </p>
-                  <Button
-                    asChild
-                    variant={ticket.status === 'Valid' ? 'default' : 'outline'}
-                    size="sm"
-                    className="mt-auto self-start"
-                  >
-                    <Link to={`/app/tickets/${ticket.id}`}>
-                      {ticket.status === 'Valid' ? 'Show QR code' : 'Details'}
-                    </Link>
-                  </Button>
+                  <div className="flex items-center justify-center border-t border-dashed p-5 sm:min-w-44 sm:border-t-0 sm:border-l">
+                    <Button
+                      asChild
+                      variant={ticket.status === 'Valid' ? 'default' : 'outline'}
+                      size="sm"
+                      className="group"
+                    >
+                      <Link to={`/app/tickets/${ticket.id}`}>
+                        {ticket.status === 'Valid' ? 'Show QR code' : 'Details'}
+                        <ArrowUpRightIcon />
+                      </Link>
+                    </Button>
+                  </div>
                 </li>
               )
             })}

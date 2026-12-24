@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { Pager } from '@/components/pager'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { selectClass } from '@/components/ui/select-class'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useEventCategories, usePublicEvents } from '@/features/events/api'
@@ -12,9 +14,6 @@ import { dateParamToUtc, formText, readFilters } from '@/features/public/format'
 import type { PublicEventsParams } from '@/lib/api/query-keys'
 
 export const EVENTS_PAGE_SIZE = 12
-
-const selectClass =
-  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30'
 
 /** Search, category and dates (in the URL), then the matching published events as cards. */
 export function EventsBrowser({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
@@ -67,7 +66,7 @@ export function EventsBrowser({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
         onSubmit={onSubmit}
         // Re-mount when the URL changes (back/forward) so the inputs show the current filters.
         key={searchParams.toString()}
-        className="grid gap-3 rounded-xl border bg-card p-4 shadow-card sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
+        className="grid gap-3 rounded-xl border bg-tint p-4 text-tint-foreground sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
       >
         <div className="flex flex-col gap-2 sm:col-span-2 lg:col-span-1">
           <Label htmlFor={`${id}-q`}>Search</Label>
@@ -75,7 +74,12 @@ export function EventsBrowser({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-category`}>Category</Label>
-          <select id={`${id}-category`} name="category" defaultValue={filters.category} className={selectClass}>
+          <select
+            id={`${id}-category`}
+            name="category"
+            defaultValue={filters.category}
+            className={cn('w-full', selectClass)}
+          >
             <option value="">All categories</option>
             {(categories.data ?? [])
               .filter((category) => category.isActive)
@@ -135,10 +139,10 @@ export function EventsBrowser({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
           />
         ) : (
           <>
-            <p className="text-sm text-muted-foreground" aria-live="polite">
+            <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase" aria-live="polite">
               {events.data.totalCount} {events.data.totalCount === 1 ? 'event' : 'events'}
             </p>
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {events.data.items.map((event) => (
                 <li key={event.id}>
                   <EventCard event={event} />

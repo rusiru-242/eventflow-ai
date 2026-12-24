@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowUpRightIcon } from '@/components/editorial'
 import { PageHeader } from '@/components/page-header'
 import { Pager } from '@/components/pager'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
+import { Badge } from '@/components/ui/badge'
 import { useApprovals } from '@/features/approvals/api'
 import { roleLabel } from '@/features/admin/labels'
 import { PAGE_SIZE, SectionTabs, SelectField } from '@/features/admin/ui'
@@ -19,7 +21,11 @@ export function ApprovalsPage() {
   const canDecide = usePermission(['approvals.decide_assigned', 'approvals.override'])
   return (
     <>
-      <PageHeader title="Approval Center" description="Requests waiting for a decision." />
+      <PageHeader
+        label="Governance · AI proposes, people approve"
+        title="Approval Center"
+        description="Requests waiting for a decision."
+      />
       <SectionTabs label="Approval screens" tabs={APPROVAL_TABS} />
       {canDecide ? <Inbox /> : <EmptyState title="Open Policies to manage approval routing" />}
     </>
@@ -77,28 +83,43 @@ function Inbox() {
       ) : approvals.data.items.length === 0 ? (
         <EmptyState title="Nothing to decide" description="New requests appear here as organizers submit events." />
       ) : (
-        <ul className="flex flex-col gap-3" aria-label="Approval requests">
+        <ul className="flex flex-col gap-4" aria-label="Approval requests">
           {approvals.data.items.map((request) => (
-            <li key={request.id} className="rounded-xl border bg-card">
+            <li key={request.id} className="group rounded-xl border bg-card transition-colors hover:border-primary/60">
               <Link
                 to={`/admin/approvals/${request.id}`}
-                className="flex flex-col gap-2 rounded-xl p-4 hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between"
+                className="grid gap-4 rounded-xl p-5 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_auto]"
               >
-                <span className="min-w-0">
-                  <span className="block font-medium break-words">{request.eventTitle}</span>
-                  <span className="block text-sm text-muted-foreground">
+                <span className="flex min-w-0 flex-col gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary">{statusLabel(request.status)}</Badge>
+                    <Badge variant="outline">
+                      {request.approvals} of {request.minApprovals} signed
+                    </Badge>
+                  </span>
+                  <span className="text-xl font-bold tracking-[-0.025em] break-words">{request.eventTitle}</span>
+                  <span className="text-sm text-muted-foreground">
                     {request.organizerName ?? 'Organizer'} ·{' '}
-                    {request.eventStartsAt ? `${formatDateTime(request.eventStartsAt, 'UTC')} UTC` : 'No dates'} ·{' '}
+                    {request.eventStartsAt ? `${formatDateTime(request.eventStartsAt, 'UTC')} UTC` : 'No dates'}
+                  </span>
+                </span>
+                <span className="flex flex-col gap-1 sm:items-end sm:text-right">
+                  <span className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
+                    Planned budget
+                  </span>
+                  <span className="text-2xl font-bold tracking-[-0.03em] tabular-nums">
                     {request.budgetPlanned && request.currency
                       ? formatMoney(request.budgetPlanned, request.currency)
                       : 'No budget'}
                   </span>
                 </span>
-                <span className="text-sm sm:text-right">
-                  <span className="block font-medium">{statusLabel(request.status)}</span>
-                  <span className="block text-muted-foreground">
-                    {request.approvals} of {request.minApprovals} approvals · {roleLabel(request.requiredRole)} ·{' '}
-                    {relativeTime(request.requestedAt)}
+                <span className="flex items-center justify-between gap-3 border-t pt-3 font-mono text-xs tracking-wide text-muted-foreground uppercase sm:col-span-2">
+                  <span>
+                    {roleLabel(request.requiredRole)} · {relativeTime(request.requestedAt)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-primary">
+                    Review
+                    <ArrowUpRightIcon />
                   </span>
                 </span>
               </Link>

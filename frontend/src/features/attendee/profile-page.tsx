@@ -9,6 +9,8 @@ import { PageHeader } from '@/components/page-header'
 import { Section } from '@/components/section'
 import { ErrorState, LoadingState } from '@/components/states'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { selectClass } from '@/components/ui/select-class'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useChangePassword, useUpdateProfile } from '@/features/attendee/api'
@@ -29,7 +31,7 @@ export function ProfilePage() {
   const me = useCurrentUser()
   return (
     <>
-      <PageHeader title="Profile" description="Your details, your password and how we notify you." />
+      <PageHeader label="Account" title="Profile" description="Your details, your password and how we notify you." />
       {me.isPending ? (
         <LoadingState label="Loading your profile…" />
       ) : me.isError ? (
@@ -67,9 +69,6 @@ function timeZones(current: string): string[] {
   const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
   return all.includes(current) ? all : [current, ...all]
 }
-
-const selectClass =
-  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30'
 
 function ProfileForm({ me }: { me: MeResponse }) {
   const update = useUpdateProfile()
@@ -120,7 +119,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="time-zone">Time zone</Label>
-        <select id="time-zone" className={selectClass} {...register('timeZone')}>
+        <select id="time-zone" className={cn('w-full', selectClass)} {...register('timeZone')}>
           {zones.map((zone) => (
             <option key={zone} value={zone}>
               {zone}

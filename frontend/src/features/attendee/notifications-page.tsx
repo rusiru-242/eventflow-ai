@@ -24,6 +24,7 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader
+        label="Inbox"
         title="Notifications"
         description="Updates about your registrations, tickets and events. They arrive live while you are signed in."
         actions={

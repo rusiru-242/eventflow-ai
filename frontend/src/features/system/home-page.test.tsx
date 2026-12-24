@@ -6,7 +6,7 @@ import { API, server } from '@/test/msw-server'
 import { renderApp } from '@/test/render'
 
 describe('Home page', () => {
-  it('shows the next six public events and is honest that the AI agents are not here yet', async () => {
+  it('shows the next six public events and says plainly that the AI only proposes', async () => {
     let query = new URLSearchParams()
     server.use(
       http.get(`${API}/api/v1/events/public`, ({ request }) => {
@@ -33,8 +33,10 @@ describe('Home page', () => {
     )
     expect(within(upcoming).getByRole('link', { name: 'Tech Talk' })).toBeInTheDocument()
     expect(query.get('pageSize')).toBe('6')
-    expect(screen.getByText(/arrive in Phases 13–17/)).toBeInTheDocument()
-    expect(screen.getByText('Not yet available')).toBeInTheDocument()
+    // The AI agents exist now: the page must say what they do (propose) and that people decide.
+    expect(screen.getByText('AI-assisted planning')).toBeInTheDocument()
+    expect(screen.getByText(/They only propose: people approve every change/)).toBeInTheDocument()
+    expect(screen.queryByText('Not yet available')).not.toBeInTheDocument()
     expect(document.title).toBe('EventFlow AI')
   })
 

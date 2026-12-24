@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Bot, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Bot, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { AiAssistedPanel } from '@/components/ai-assisted-panel'
 import { FormAlert, FormField, TextareaField } from '@/components/form-field'
 import { Section } from '@/components/section'
 import { EmptyState, ErrorState, LoadingState } from '@/components/states'
@@ -33,19 +34,10 @@ const FORMATS = [
 /** Says plainly what saving does before there is a run (CLAUDE.md rule 7: nothing pretends to work). */
 function PreviewNotice() {
   return (
-    <div
-      role="note"
-      className="flex gap-3 rounded-xl border border-status-ai-foreground/20 bg-status-ai p-4 text-sm text-status-ai-foreground"
-    >
-      <Sparkles className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-      <div className="flex flex-col gap-1">
-        <p className="font-medium">AI planning is a preview</p>
-        <p>
-          Where the AI service is connected, saving a request starts a run that uses a demo (Fake) model. Otherwise the
-          request is only saved. Either way nothing is booked or changed for you.
-        </p>
-      </div>
-    </div>
+    <AiAssistedPanel title="AI planning is a preview">
+      Where the AI service is connected, saving a request starts a run that uses a demo (Fake) model. Otherwise the
+      request is only saved. Either way nothing is booked or changed for you.
+    </AiAssistedPanel>
   )
 }
 

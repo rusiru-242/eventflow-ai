@@ -7,7 +7,11 @@ export function DiscoverPage() {
   usePageMeta({ title: 'Discover events' })
   return (
     <>
-      <PageHeader title="Discover events" description="Open an event to see its tickets and register." />
+      <PageHeader
+        label="Public events"
+        title="Discover events"
+        description="Open an event to see its tickets and register."
+      />
       <EventsBrowser />
     </>
   )

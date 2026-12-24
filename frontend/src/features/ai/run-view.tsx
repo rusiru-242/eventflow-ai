@@ -1,5 +1,6 @@
-import { Loader2, RotateCcw, Sparkles, XCircle } from 'lucide-react'
+import { Loader2, RotateCcw, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import { AiAssistedPanel } from '@/components/ai-assisted-panel'
 import { Section } from '@/components/section'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -16,22 +17,11 @@ export function DemoNotice({ model }: { model?: string | null }) {
   // The built-in model reports itself as "fake-…"; anything else is a real provider.
   const real = Boolean(model) && !model?.startsWith('fake')
   return (
-    <div
-      role="note"
-      className="flex gap-3 rounded-xl border border-status-ai-foreground/20 bg-status-ai p-4 text-sm text-status-ai-foreground"
-    >
-      <Sparkles className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-      <div className="flex flex-col gap-1">
-        <p className="font-medium">
-          {real ? 'Demo data only: non-production AI tier' : 'Demo output: the built-in Fake model'}
-        </p>
-        <p>
-          {real
-            ? 'A real model wrote this on a non-production tier. Do not put real personal data in an event. It is a suggestion: nothing is booked, and only an accepted budget outline changes your event.'
-            : 'Runs use a built-in Fake model, so the text is placeholder wording. Nothing is booked or changed until you accept a suggestion.'}
-        </p>
-      </div>
-    </div>
+    <AiAssistedPanel title={real ? 'Demo data only: non-production AI tier' : 'Demo output: the built-in Fake model'}>
+      {real
+        ? 'A real model wrote this on a non-production tier. Do not put real personal data in an event. It is a suggestion: nothing is booked, and only an accepted budget outline changes your event.'
+        : 'Runs use a built-in Fake model, so the text is placeholder wording. Nothing is booked or changed until you accept a suggestion.'}
+    </AiAssistedPanel>
   )
 }
 

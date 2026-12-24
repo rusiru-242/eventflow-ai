@@ -51,12 +51,9 @@ export function TicketPage() {
   return (
     <>
       {back}
-      <PageHeader title={ticket.event.title} description={<TicketWhen ticket={ticket} />} />
+      <PageHeader label="Attendee wallet" title={ticket.event.title} description={<TicketWhen ticket={ticket} />} />
       <div className="grid gap-6 md:grid-cols-[minmax(0,360px)_1fr]">
-        <section
-          aria-label="QR code"
-          className="flex flex-col items-center gap-4 rounded-xl border bg-card p-6 shadow-card"
-        >
+        <section aria-label="QR code" className="flex flex-col items-center gap-4 rounded-xl border bg-tint p-6">
           {ticket.status !== 'Valid' ? (
             <EmptyState
               title={ticket.status === 'Used' ? 'This ticket has been used' : 'This ticket was cancelled'}
@@ -88,10 +85,7 @@ export function TicketPage() {
             <LoadingState label="Loading QR code…" rows={4} className="w-full" />
           )}
         </section>
-        <section
-          aria-label="Ticket details"
-          className="flex h-fit flex-col gap-4 rounded-xl border bg-card p-6 shadow-card"
-        >
+        <section aria-label="Ticket details" className="flex h-fit flex-col gap-4 rounded-xl border bg-card p-6">
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm">
             <dt className="text-muted-foreground">Status</dt>
             <dd>

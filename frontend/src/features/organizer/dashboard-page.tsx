@@ -33,7 +33,7 @@ function PendingActionItem({ action }: { action: PendingAction }) {
   return (
     <li className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <span className="font-mono text-xs font-medium tracking-wide text-primary uppercase">
           {ACTION_LABELS[action.kind] ?? action.kind}
           {action.dueAt ? ` · ${relativeTime(action.dueAt)}` : ''}
         </span>
@@ -57,6 +57,7 @@ export function OrganizerDashboardPage() {
   return (
     <>
       <PageHeader
+        label="Organizer workspace"
         title="Organizer dashboard"
         description="Your events, what needs your attention and how registrations are going."
         actions={
