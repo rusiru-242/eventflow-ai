@@ -17,11 +17,11 @@ interface EmptyStateProps {
 export function EmptyState({ title, description, icon: Icon = Inbox, action, className }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center gap-3 px-6 py-12 text-center', className)}>
-      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <span className="flex size-12 items-center justify-center rounded-full border bg-tint text-primary">
         <Icon className="size-6" aria-hidden="true" />
       </span>
       <div className="flex max-w-md flex-col gap-1">
-        <p className="font-medium">{title}</p>
+        <p className="text-base font-bold tracking-[-0.02em]">{title}</p>
         {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
       </div>
       {action}

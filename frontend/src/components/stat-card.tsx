@@ -14,14 +14,12 @@ interface StatCardProps {
 /** A labelled figure for dashboards. */
 export function StatCard({ label, value, hint, icon: Icon, className }: StatCardProps) {
   return (
-    <div
-      className={cn('flex flex-col gap-2 rounded-xl border bg-card p-5 text-card-foreground shadow-card', className)}
-    >
-      <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+    <div className={cn('flex flex-col gap-2 rounded-xl border bg-card p-5 text-card-foreground', className)}>
+      <div className="flex items-center justify-between gap-2 font-mono text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase">
         <span>{label}</span>
         {Icon ? <Icon className="size-4" aria-hidden="true" /> : null}
       </div>
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
+      <div className="text-3xl font-bold tracking-[-0.03em] tabular-nums">{value}</div>
       {hint ? <div className="text-xs text-muted-foreground">{hint}</div> : null}
     </div>
   )

@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { homePortal, PORTALS, visibleNav, type Portal, type PortalId } from '@/app/navigation'
 import { AppBreadcrumbs } from '@/components/app-breadcrumbs'
 import { AppLogo } from '@/components/app-logo'
+import { SectionLabel } from '@/components/editorial'
 import { NotificationsBell } from '@/components/notifications-bell'
 import { SkipLink } from '@/components/skip-link'
 import { ErrorState, LoadingState } from '@/components/states'
@@ -48,10 +49,10 @@ function SidebarNav({
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
+                'flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors max-md:h-11',
                 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                 'focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50 focus-visible:outline-none',
-                isActive ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground',
+                isActive ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'text-sidebar-foreground',
                 collapsed && 'justify-center px-0',
               )
             }
@@ -123,9 +124,9 @@ export function PortalLayout({ portal: portalId }: PortalLayoutProps) {
           </Link>
         </div>
         {!collapsed ? (
-          <p className="px-4 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <SectionLabel tone="muted" className="px-4 pb-3">
             {portal.label} portal
-          </p>
+          </SectionLabel>
         ) : null}
         <ScrollArea className="flex-1 px-2">
           <SidebarNav portal={portal} collapsed={collapsed} />

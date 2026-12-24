@@ -14,10 +14,10 @@ interface SectionProps {
 export function Section({ title, description, actions, children, className }: SectionProps) {
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} className={cn('flex flex-col gap-4', className)}>
+    <section aria-labelledby={headingId} className={cn('flex min-w-0 flex-col gap-4', className)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-lg font-semibold tracking-tight">
+          <h2 id={headingId} className="text-lg font-bold tracking-[-0.02em]">
             {title}
           </h2>
           {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}

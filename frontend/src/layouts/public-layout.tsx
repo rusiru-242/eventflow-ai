@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { PUBLIC_NAV } from '@/app/navigation'
 import { AppLogo } from '@/components/app-logo'
+import { ArrowUpRightIcon, SectionLabel } from '@/components/editorial'
 import { SkipLink } from '@/components/skip-link'
 import { LoadingState } from '@/components/states'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -14,8 +15,9 @@ import { useAuthStore } from '@/stores/auth-store'
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
-    'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
-    isActive ? 'text-foreground' : 'text-muted-foreground',
+    'relative inline-flex min-h-10 items-center px-2 text-sm lg:px-3 font-medium transition-colors hover:text-foreground max-md:min-h-11',
+    'after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity',
+    isActive ? 'font-semibold text-primary after:opacity-100' : 'text-muted-foreground',
   )
 }
 
@@ -28,8 +30,11 @@ function AccountActions() {
       <Button asChild variant="ghost" size="sm">
         <Link to="/login">Sign in</Link>
       </Button>
-      <Button asChild size="sm">
-        <Link to="/register">Register</Link>
+      <Button asChild size="sm" className="group">
+        <Link to="/register">
+          Register
+          <ArrowUpRightIcon />
+        </Link>
       </Button>
     </div>
   )
@@ -42,12 +47,12 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-svh flex-col">
       <SkipLink />
-      <header className="sticky top-0 z-(--z-header) border-b bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-(--container-content) items-center gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-(--z-header) border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-(--container-content) items-center gap-3 px-4 sm:px-6 lg:gap-6 lg:px-10">
           <Link to="/" className="rounded-md">
             <AppLogo />
           </Link>
-          <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
+          <nav aria-label="Main" className="hidden min-w-0 flex-1 items-center md:flex lg:gap-1">
             {PUBLIC_NAV.map((item) => (
               <NavLink key={item.href} to={item.href} end={item.href === '/'} className={navClass}>
                 {item.label}
@@ -100,17 +105,36 @@ export function PublicLayout() {
         </Suspense>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-(--container-content) flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <AppLogo className="text-foreground" />
-          <nav aria-label="Footer" className="flex flex-wrap gap-4">
+      <footer className="bg-ink text-ink-foreground">
+        <div className="mx-auto grid max-w-(--container-content) gap-10 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-10">
+          <div className="flex flex-col gap-3">
+            <AppLogo onInk />
+            <p className="max-w-xs text-ink-muted">
+              AI proposes, people approve. Event planning, budgets and QR tickets.
+            </p>
+          </div>
+          <nav aria-label="Footer" className="flex flex-col gap-3">
+            <SectionLabel tone="on-ink">Explore</SectionLabel>
             {PUBLIC_NAV.slice(1).map((item) => (
-              <Link key={item.href} to={item.href} className="hover:text-foreground">
+              <Link key={item.href} to={item.href} className="inline-flex min-h-6 w-fit hover:text-ink-accent">
                 {item.label}
               </Link>
             ))}
           </nav>
-          <p>© {new Date().getFullYear()} EventFlow AI</p>
+          <div className="flex flex-col gap-3">
+            <SectionLabel tone="on-ink">Account</SectionLabel>
+            <Link to="/login" className="inline-flex min-h-6 w-fit hover:text-ink-accent">
+              Sign in
+            </Link>
+            <Link to="/register" className="inline-flex min-h-6 w-fit hover:text-ink-accent">
+              Register
+            </Link>
+          </div>
+        </div>
+        <div className="border-t border-ink-foreground/15">
+          <p className="mx-auto max-w-(--container-content) px-4 py-4 font-mono text-xs tracking-wide text-ink-muted sm:px-6 lg:px-10">
+            © {new Date().getFullYear()} EventFlow AI
+          </p>
         </div>
       </footer>
     </div>
