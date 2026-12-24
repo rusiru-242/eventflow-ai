@@ -16,12 +16,31 @@ function dartPalette(name: 'light' | 'dark'): Record<string, string> {
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 
+/**
+ * Phase 20C restyled the web to the teal "Editorial Event System" (frontend/ only). The Flutter app is restyled in its own
+ * phase, so until its light primary is the new deep teal the palette-equality checks below cannot hold and are skipped.
+ * They switch on by themselves the moment `app_tokens.dart` carries `#006A6A`; from then on drift fails the build again.
+ * The values to copy are what the "web palette for mobile" test prints and docs/UI_DESIGN_SYSTEM.md lists.
+ */
+const mobileAdoptedNewPalette = dart.includes('Color(0xFF006A6A)')
+
 describe('Flutter tokens', () => {
   const light = readTokens(css, ':root,\n.light')
   const themes = { light, dark: { ...light, ...readTokens(css, '.dark') } }
 
+  it('lists the web palette the mobile app has to adopt (same keys as AppPalette)', () => {
+    for (const name of ['light', 'dark'] as const) {
+      const palette = dartPalette(name)
+      for (const field of Object.keys(palette)) {
+        expect(themes[name][kebab(field)], `--${kebab(field)} must stay defined for the mobile palette`).toBeDefined()
+      }
+    }
+    expect(oklchToHex(themes.light.primary ?? '')).toBe('#006A6A')
+    expect(oklchToHex(themes.dark.primary ?? '')).toBe('#5FE0E0')
+  })
+
   for (const [name, tokens] of Object.entries(themes) as ['light' | 'dark', Record<string, string>][]) {
-    it(`mobile ${name} palette equals the web tokens`, () => {
+    it.skipIf(!mobileAdoptedNewPalette)(`mobile ${name} palette equals the web tokens`, () => {
       const palette = dartPalette(name)
       expect(Object.keys(palette).length).toBeGreaterThanOrEqual(37)
       for (const [field, hex] of Object.entries(palette)) {

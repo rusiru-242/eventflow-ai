@@ -1,14 +1,75 @@
 /*
- * EventFlow AI design tokens: the single source of truth for colour, type, radius, shadow, z-index and motion.
- * Colours are OKLCH. Every foreground/background pair below is checked for WCAG 2.1 AA contrast by
+ * EventFlow AI design tokens (Phase 20C, "Editorial Event System"): the single source of truth for colour, type, radius,
+ * shadow, z-index and motion. Colours are sRGB hex taken from the design export (teal #2FA8A8 / #006A6A, aqua #5FE0E0,
+ * ink #0A1516). Every foreground/background pair below is checked for WCAG 2.1 AA contrast by
  * src/styles/contrast.test.ts (text ≥ 4.5:1, focus ring ≥ 3:1), in both themes.
  * Documentation: docs/UI_DESIGN_SYSTEM.md
  */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Fonts, self-hosted from npm packages (the Content Security Policy allows font-src 'self' only). Latin subset only: the
+ * app's copy is English today (Sinhala/Tamil would add a subset here). font-display: swap, with metric-matched fallbacks
+ * (size-adjust and the ascent/descent overrides) so the swap does not move the layout.
+ * ------------------------------------------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../node_modules/@fontsource/playfair-display/files/playfair-display-latin-500-italic.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Red Hat Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../node_modules/@fontsource/red-hat-mono/files/red-hat-mono-latin-500-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Liberation Sans');
+  size-adjust: 105.15%;
+  ascent-override: 98.71%;
+  descent-override: 21.11%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Playfair Display Fallback';
+  src: local('Times New Roman Italic'), local('Georgia Italic'), local('Liberation Serif Italic');
+  font-style: italic;
+  size-adjust: 107.27%;
+  ascent-override: 100.86%;
+  descent-override: 23.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Red Hat Mono Fallback';
+  src: local('Courier New'), local('Liberation Mono');
+  size-adjust: 99.98%;
+  ascent-override: 101.82%;
+  descent-override: 30.5%;
+  line-gap-override: 0%;
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -16,8 +77,9 @@
  * Theme-independent tokens (Tailwind v4 @theme: each one also becomes a utility, e.g. text-display, shadow-card).
  * ------------------------------------------------------------------------------------------------------------- */
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+  --font-sans: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Playfair Display', 'Playfair Display Fallback', Georgia, 'Times New Roman', serif;
+  --font-mono: 'Red Hat Mono', 'Red Hat Mono Fallback', ui-monospace, 'Cascadia Code', monospace;
 
   /* Type scale: size / line height. */
   --text-xs: 0.75rem;
@@ -36,19 +98,26 @@
   --text-3xl--line-height: 2.25rem;
   --text-display: 3rem;
   --text-display--line-height: 1.1;
+  /* Editorial display sizes (the design's display-xl / display-lg): fluid, so a long word never overflows a phone. */
+  --text-display-xl: clamp(2.25rem, 1.2rem + 5vw, 4.5rem);
+  --text-display-xl--line-height: 1.03;
+  --text-display-lg: clamp(2rem, 1.2rem + 3.4vw, 3.25rem);
+  --text-display-lg--line-height: 1.08;
 
   /* Spacing: Tailwind's 4px base unit (p-1 = 4px, p-4 = 16px). */
   --spacing: 0.25rem;
 
   /* Elevation. */
-  --shadow-xs: 0 1px 2px 0 oklch(0.2 0.03 265 / 6%);
-  --shadow-card: 0 1px 3px 0 oklch(0.2 0.03 265 / 8%), 0 1px 2px -1px oklch(0.2 0.03 265 / 8%);
-  --shadow-overlay: 0 10px 30px -10px oklch(0.2 0.05 265 / 25%), 0 4px 10px -6px oklch(0.2 0.05 265 / 15%);
+  /* Flat editorial surfaces: hairline borders, no drop shadows; only overlays (menus, dialogs, sticky bars) lift. */
+  --shadow-xs: 0 0 #0000;
+  --shadow-card: 0 0 #0000;
+  --shadow-overlay: 0 12px 32px -12px rgb(10 21 22 / 28%), 0 4px 10px -6px rgb(10 21 22 / 16%);
 
   /* Motion. */
   --duration-fast: 120ms;
   --duration-normal: 200ms;
   --duration-slow: 320ms;
+  --ease-editorial: cubic-bezier(0.2, 0, 0, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Layout. */
@@ -100,6 +169,15 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-aqua: var(--aqua);
+  --color-aqua-foreground: var(--aqua-foreground);
+  --color-aqua-muted: var(--aqua-muted);
+  --color-tint: var(--tint);
+  --color-tint-foreground: var(--tint-foreground);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-accent: var(--ink-accent);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -133,123 +211,146 @@
   --color-status-danger-foreground: var(--status-danger-foreground);
 }
 
-/* Light theme (default). Primary = indigo, neutral = slate. `.light` scopes it inside a dark page (/dev/ui). */
+/* Light theme (default). Primary = deep teal #006A6A (white text passes AA), brand teal #2FA8A8 and aqua #5FE0E0 are
+ * surfaces that carry dark text only. `.light` scopes it inside a dark page (/dev/ui). */
 :root,
 .light {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.208 0.042 265.755);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.208 0.042 265.755);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.042 265.755);
-  --primary: oklch(0.511 0.262 276.966);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.279 0.041 260.031);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.446 0.043 257.281);
-  --accent: oklch(0.962 0.018 272.314);
-  --accent-foreground: oklch(0.398 0.195 277.366);
-  --destructive: oklch(0.505 0.213 27.518);
-  --destructive-foreground: oklch(1 0 0);
-  --success: oklch(0.448 0.119 151.328);
-  --success-foreground: oklch(1 0 0);
-  --warning: oklch(0.769 0.188 70.08);
-  --warning-foreground: oklch(0.279 0.077 45.635);
-  --info: oklch(0.5 0.134 242.749);
-  --info-foreground: oklch(1 0 0);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.869 0.022 252.894);
-  --ring: oklch(0.585 0.233 277.117);
-  --chart-1: oklch(0.585 0.233 277.117);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.606 0.25 292.717);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.279 0.041 260.031);
-  --sidebar-primary: oklch(0.511 0.262 276.966);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.93 0.034 272.788);
-  --sidebar-accent-foreground: oklch(0.359 0.144 278.697);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.585 0.233 277.117);
-  --status-neutral: oklch(0.929 0.013 255.508);
-  --status-neutral-foreground: oklch(0.279 0.041 260.031);
-  --status-info: oklch(0.951 0.026 236.824);
-  --status-info-foreground: oklch(0.391 0.09 240.876);
-  --status-progress: oklch(0.93 0.034 272.788);
-  --status-progress-foreground: oklch(0.398 0.195 277.366);
-  --status-ai: oklch(0.943 0.029 294.588);
-  --status-ai-foreground: oklch(0.432 0.232 292.759);
-  --status-success: oklch(0.962 0.044 156.743);
-  --status-success-foreground: oklch(0.393 0.095 152.535);
-  --status-warning: oklch(0.962 0.059 95.617);
-  --status-warning-foreground: oklch(0.414 0.112 45.904);
-  --status-danger: oklch(0.936 0.032 17.717);
-  --status-danger-foreground: oklch(0.444 0.177 26.899);
-  /* AI accent: a subtle violet gradient, used sparingly (AI badges, AI panels). */
-  --ai-gradient: linear-gradient(135deg, oklch(0.943 0.029 294.588), oklch(0.93 0.034 272.788));
-  --brand-gradient: linear-gradient(145deg, oklch(0.398 0.195 277.366), oklch(0.38 0.189 293.745));
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #0a1516;
+  --card: #ffffff;
+  --card-foreground: #0a1516;
+  --popover: #ffffff;
+  --popover-foreground: #0a1516;
+  --primary: #006a6a;
+  --primary-foreground: #ffffff;
+  --secondary: #d9f5f5;
+  --secondary-foreground: #003737;
+  --muted: #eaf4f4;
+  --muted-foreground: #3d494a;
+  --accent: #d9f5f5;
+  --accent-foreground: #003737;
+  --destructive: #ba1a1a;
+  --destructive-foreground: #ffffff;
+  --success: #0e7a55;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #0b5c73;
+  --info-foreground: #ffffff;
+  --border: #cbd8d8;
+  --input: #7a8c8d;
+  --ring: #006a6a;
+  --chart-1: #006a6a;
+  --chart-2: #2fa8a8;
+  --chart-3: #b45309;
+  --chart-4: #3d494a;
+  --chart-5: #ba1a1a;
+  --sidebar: #f4fafa;
+  --sidebar-foreground: #0a1516;
+  --sidebar-primary: #006a6a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #d9f5f5;
+  --sidebar-accent-foreground: #003737;
+  --sidebar-border: #cbd8d8;
+  --sidebar-ring: #006a6a;
+  --status-neutral: #eaf4f4;
+  --status-neutral-foreground: #3d494a;
+  --status-info: #d9f5f5;
+  --status-info-foreground: #003737;
+  --status-progress: #cdeaf0;
+  --status-progress-foreground: #063b4a;
+  --status-ai: #003737;
+  --status-ai-foreground: #adfffe;
+  --status-success: #d3f7e8;
+  --status-success-foreground: #053b28;
+  --status-warning: #fef3c7;
+  --status-warning-foreground: #5a2804;
+  --status-danger: #ffdad6;
+  --status-danger-foreground: #410002;
+  /* Editorial bands of the public pages (white / tint / aqua / ink). Text on aqua is always the dark foreground. */
+  --aqua: #5fe0e0;
+  --aqua-foreground: #002020;
+  --aqua-muted: #003737;
+  --tint: #f0fcfd;
+  --tint-foreground: #0a1516;
+  --ink: #0a1516;
+  --ink-foreground: #f0fcfd;
+  --ink-muted: #a8b8b9;
+  --ink-accent: #5fe0e0;
+  /* AI accent: the aqua-to-teal wash behind AI panels (text on it is the normal foreground). */
+  --ai-gradient: linear-gradient(135deg, #e6fafa, #d9f5f5);
+  --brand-gradient: linear-gradient(145deg, #003737, #006a6a 60%, #2fa8a8);
+  /* The landing hero field: ink to deep teal (light text on it stays above 5.9:1 everywhere). */
+  --hero-gradient: linear-gradient(160deg, #0a1516 0%, #003737 55%, #006a6a 100%);
 }
 
-/* Dark theme. */
+/* Dark theme: ink surfaces, aqua primary. */
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.673 0.182 276.935);
-  --primary-foreground: oklch(0.129 0.042 264.695);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.769 0.034 256.8);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.87 0.065 274.039);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.129 0.042 264.695);
-  --success: oklch(0.792 0.209 151.711);
-  --success-foreground: oklch(0.129 0.042 264.695);
-  --warning: oklch(0.828 0.189 84.429);
-  --warning-foreground: oklch(0.129 0.042 264.695);
-  --info: oklch(0.746 0.16 232.661);
-  --info-foreground: oklch(0.129 0.042 264.695);
-  --border: oklch(0.279 0.041 260.031);
-  --input: oklch(0.372 0.044 257.287);
-  --ring: oklch(0.673 0.182 276.935);
-  --chart-1: oklch(0.673 0.182 276.935);
-  --chart-2: oklch(0.704 0.14 182.503);
-  --chart-3: oklch(0.828 0.189 84.429);
-  --chart-4: oklch(0.702 0.183 293.541);
-  --chart-5: oklch(0.712 0.194 13.428);
-  --sidebar: oklch(0.17 0.042 265);
-  --sidebar-foreground: oklch(0.929 0.013 255.508);
-  --sidebar-primary: oklch(0.673 0.182 276.935);
-  --sidebar-primary-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(0.279 0.041 260.031);
-  --sidebar-ring: oklch(0.673 0.182 276.935);
-  --status-neutral: oklch(0.279 0.041 260.031);
-  --status-neutral-foreground: oklch(0.929 0.013 255.508);
-  --status-info: oklch(0.293 0.066 243.157);
-  --status-info-foreground: oklch(0.882 0.059 254.128);
-  --status-progress: oklch(0.257 0.09 281.288);
-  --status-progress-foreground: oklch(0.87 0.065 274.039);
-  --status-ai: oklch(0.283 0.141 291.089);
-  --status-ai-foreground: oklch(0.894 0.057 293.283);
-  --status-success: oklch(0.266 0.065 152.934);
-  --status-success-foreground: oklch(0.905 0.093 164.15);
-  --status-warning: oklch(0.279 0.077 45.635);
-  --status-warning-foreground: oklch(0.924 0.12 95.746);
-  --status-danger: oklch(0.258 0.092 26.042);
-  --status-danger-foreground: oklch(0.885 0.062 18.334);
-  --ai-gradient: linear-gradient(135deg, oklch(0.283 0.141 291.089), oklch(0.257 0.09 281.288));
-  --brand-gradient: linear-gradient(145deg, oklch(0.257 0.09 281.288), oklch(0.283 0.141 291.089));
+  --background: #0a1516;
+  --foreground: #f0fcfd;
+  --card: #101e1f;
+  --card-foreground: #f0fcfd;
+  --popover: #162627;
+  --popover-foreground: #f0fcfd;
+  --primary: #5fe0e0;
+  --primary-foreground: #002020;
+  --secondary: #12292a;
+  --secondary-foreground: #86f4f4;
+  --muted: #162627;
+  --muted-foreground: #a8b8b9;
+  --accent: #1e3133;
+  --accent-foreground: #adfffe;
+  --destructive: #ffb4ab;
+  --destructive-foreground: #690005;
+  --success: #5fd8a6;
+  --success-foreground: #00210f;
+  --warning: #fbbf24;
+  --warning-foreground: #2e1500;
+  --info: #7fd3ea;
+  --info-foreground: #00212b;
+  --border: #243638;
+  --input: #5d7577;
+  --ring: #5fe0e0;
+  --chart-1: #5fe0e0;
+  --chart-2: #2fa8a8;
+  --chart-3: #fbbf24;
+  --chart-4: #a8b8b9;
+  --chart-5: #ffb4ab;
+  --sidebar: #0d1a1b;
+  --sidebar-foreground: #f0fcfd;
+  --sidebar-primary: #5fe0e0;
+  --sidebar-primary-foreground: #002020;
+  --sidebar-accent: #1e3133;
+  --sidebar-accent-foreground: #adfffe;
+  --sidebar-border: #243638;
+  --sidebar-ring: #5fe0e0;
+  --status-neutral: #1e3133;
+  --status-neutral-foreground: #d3e0e1;
+  --status-info: #12292a;
+  --status-info-foreground: #86f4f4;
+  --status-progress: #0d3b4a;
+  --status-progress-foreground: #b5ecfb;
+  --status-ai: #004f50;
+  --status-ai-foreground: #adfffe;
+  --status-success: #0f3a2a;
+  --status-success-foreground: #a8f0cf;
+  --status-warning: #4a2e05;
+  --status-warning-foreground: #fde68a;
+  --status-danger: #4a1414;
+  --status-danger-foreground: #ffdad6;
+  --aqua: #5fe0e0;
+  --aqua-foreground: #002020;
+  --aqua-muted: #003737;
+  --tint: #101e1f;
+  --tint-foreground: #f0fcfd;
+  --ink: #050d0e;
+  --ink-foreground: #f0fcfd;
+  --ink-muted: #a8b8b9;
+  --ink-accent: #5fe0e0;
+  --ai-gradient: linear-gradient(135deg, #12292a, #0d3b3c);
+  --brand-gradient: linear-gradient(145deg, #002020, #004f50 60%, #2fa8a8);
+  --hero-gradient: linear-gradient(160deg, #050d0e 0%, #002020 55%, #004f50 100%);
 }
 
 @layer base {
@@ -264,6 +365,22 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+  /* Editorial headings: tight, bold, balanced. Components may override size and weight with utilities. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  /* Interactive controls keep a 44px hit area on touch widths. */
+  @media (pointer: coarse) {
+    button,
+    [role='button'],
+    summary {
+      min-height: 2.75rem;
+    }
   }
   code,
   kbd,

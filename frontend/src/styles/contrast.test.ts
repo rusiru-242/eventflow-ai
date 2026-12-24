@@ -29,12 +29,38 @@ const TEXT_PAIRS: [string, string][] = [
   ['status-success-foreground', 'status-success'],
   ['status-warning-foreground', 'status-warning'],
   ['status-danger-foreground', 'status-danger'],
+  // Phase 20C: the editorial bands and the text colours used on them and on tinted surfaces.
+  ['aqua-foreground', 'aqua'],
+  ['aqua-muted', 'aqua'],
+  ['tint-foreground', 'tint'],
+  ['muted-foreground', 'tint'],
+  ['primary', 'tint'],
+  ['primary', 'card'],
+  ['primary', 'muted'],
+  ['primary', 'secondary'],
+  ['primary', 'accent'],
+  ['ink-foreground', 'ink'],
+  ['ink-muted', 'ink'],
+  ['ink-accent', 'ink'],
+  ['destructive', 'card'],
+  ['destructive', 'muted'],
+  ['success', 'background'],
+  ['success', 'card'],
+  ['warning', 'background'],
+  ['info', 'background'],
+  ['foreground', 'muted'],
+  ['foreground', 'accent'],
+  ['foreground', 'tint'],
+  ['sidebar-primary', 'sidebar'],
+  ['muted-foreground', 'sidebar'],
 ]
 
 /** Non-text pairs (focus ring, WCAG 1.4.11): 3:1. */
 const UI_PAIRS: [string, string][] = [
   ['ring', 'background'],
   ['ring', 'card'],
+  ['ring', 'tint'],
+  ['input', 'background'],
   ['sidebar-ring', 'sidebar'],
 ]
 

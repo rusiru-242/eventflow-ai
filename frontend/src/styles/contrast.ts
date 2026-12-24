@@ -26,13 +26,29 @@ export function oklchToLinearSrgb(value: string): Rgb {
   ]
 }
 
+const HEX = /^#([0-9a-f]{6})$/i
+
+/** Linear-light sRGB channels of `#RRGGBB`. */
+export function hexToLinearSrgb(value: string): Rgb {
+  const match = HEX.exec(value.trim())
+  if (!match) throw new Error(`Not a #RRGGBB colour: ${value}`)
+  const n = Number.parseInt(match[1] as string, 16)
+  const decode = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)
+  return [decode((n >> 16) & 255), decode((n >> 8) & 255), decode(n & 255)]
+}
+
+/** A token value: `#RRGGBB` (the palette since Phase 20C) or an opaque `oklch(L C H)`. */
+export function colorToLinearSrgb(value: string): Rgb {
+  return value.trim().startsWith('#') ? hexToLinearSrgb(value) : oklchToLinearSrgb(value)
+}
+
 export function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
 export function contrastRatio(foreground: string, background: string): number {
-  const a = relativeLuminance(oklchToLinearSrgb(foreground))
-  const b = relativeLuminance(oklchToLinearSrgb(background))
+  const a = relativeLuminance(colorToLinearSrgb(foreground))
+  const b = relativeLuminance(colorToLinearSrgb(background))
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
@@ -58,10 +74,10 @@ export function readTokens(css: string, selector: string): Record<string, string
   return tokens
 }
 
-/** `#RRGGBB` for an OKLCH colour (gamut-clamped), e.g. for the Flutter theme in mobile/lib/core/theme. */
+/** `#RRGGBB` (upper case) for a token value: an OKLCH colour is gamut-clamped; a hex value is normalised. */
 export function oklchToHex(value: string): string {
   const encode = (x: number) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
-  return `#${oklchToLinearSrgb(value)
+  return `#${colorToLinearSrgb(value)
     .map((channel) =>
       Math.round(encode(channel) * 255)
         .toString(16)
