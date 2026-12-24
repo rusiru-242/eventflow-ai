@@ -6,8 +6,8 @@ radius (see [Mobile](#mobile)). Live catalogue: run `npm run dev` in `frontend/`
 
 ## 1. Principles
 
-- **Calm SaaS:** indigo/violet primary on slate neutrals, white space, few borders, one accent per screen.
-- **AI is marked, not shouted:** a subtle violet tone (`status-ai`, `--ai-gradient`) for anything an agent made.
+- **Editorial and calm:** teal on near-white / near-black, flat cards with hairline borders, tall tight display headings with one italic serif accent word, bracketed mono labels (`[ LABEL ]`). Public pages alternate white / aqua / ink bands; portals use the same tokens, denser.
+- **AI is marked, not shouted:** a teal-tint tone (`status-ai`, `AiAssistedPanel`) for anything an agent made.
 - **Honest UI:** pages that later phases build say so ("This page is built in Phase NN"). No sample or fake data.
 - **Accessible by default:** WCAG 2.1 AA, keyboard first, status never by colour alone.
 
@@ -24,23 +24,24 @@ Each role has a matching `-foreground` for text on it. Light values are in `:roo
 |---|---|---|
 | `background` / `foreground` | `bg-background`, `text-foreground` | Page |
 | `card`, `popover` | `bg-card`, `bg-popover` | Raised surfaces |
-| `primary` | `bg-primary` | Main action, active nav item (indigo) |
+| `primary` | `bg-primary` | Main action, active nav item (teal `#006A6A` light, aqua `#5FE0E0` dark) |
 | `secondary`, `muted`, `accent` | `bg-secondary`, `text-muted-foreground`, `bg-accent` | Quiet actions, secondary text, highlights |
 | `destructive`, `success`, `warning`, `info` | `bg-destructive`, `bg-success`, ... | Solid feedback colours (buttons, toasts) |
 | `status-{neutral,info,progress,ai,success,warning,danger}` | `bg-status-ai text-status-ai-foreground` | Soft badge tones (StatusBadge) |
 | `border`, `input`, `ring` | `border-border`, `ring-ring` | Lines, field borders, focus ring |
 | `sidebar-*` | `bg-sidebar` | Portal sidebar |
 | `chart-1..5` | `fill-chart-1` | Charts (Recharts) |
-| `--ai-gradient`, `--brand-gradient` | `bg-(image:--ai-gradient)` | AI panels; auth brand panel |
+| `aqua`, `tint`, `ink` (+ `-foreground`, `ink-muted`, `ink-accent`) | `bg-aqua text-aqua-foreground` | Public bands: aqua takes dark text only; tint = pale section; ink = near-black section |
+| `--ai-gradient`, `--brand-gradient`, `--hero-gradient` | `bg-(image:--hero-gradient)` | Abstract art (`components/art.tsx`), auth brand panel |
 
 ### Other tokens
 
 | Group | Tokens |
 |---|---|
-| Type | `--font-sans` Inter Variable, `--font-mono` JetBrains Mono Variable (both self-hosted via @fontsource). Scale `text-xs` 12/16 · `sm` 14/20 · `base` 16/24 · `lg` 18/28 · `xl` 20/28 · `2xl` 24/32 · `3xl` 30/36 · `display` 48/1.1 |
+| Type | `--font-sans` Plus Jakarta Sans Variable, `--font-serif` Playfair Display italic 500 (accent word only), `--font-mono` Red Hat Mono 500 (labels), all self-hosted via @fontsource (Latin only, preload of the sans, size-adjusted fallbacks in `index.css`; CSP unchanged). Display sizes `--text-display-xl/lg` are fluid `clamp()` values. Scale `text-xs` 12/16 · `sm` 14/20 · `base` 16/24 · `lg` 18/28 · `xl` 20/28 · `2xl` 24/32 · `3xl` 30/36 · `display` 48/1.1 |
 | Spacing | `--spacing` 0.25rem (Tailwind scale); `--container-content` 80rem |
-| Radius | `--radius` 0.625rem; `rounded-sm` … `rounded-4xl` derive from it |
-| Shadow | `shadow-xs`, `shadow-card`, `shadow-overlay` |
+| Radius | `--radius` 0.5rem; `rounded-sm` … `rounded-4xl` derive from it |
+| Shadow | flat: `shadow-xs` and `shadow-card` are none; `shadow-overlay` for popovers only |
 | Z-index | `--z-header`, `--z-sidebar`, `--z-overlay`, `--z-toast` (use as `z-(--z-header)`) |
 | Motion | `--duration-fast` 120ms, `--duration-normal` 200ms, `--duration-slow` 320ms, `--ease-standard`. All animation is disabled under `prefers-reduced-motion: reduce` |
 
@@ -49,6 +50,27 @@ Each role has a matching `-foreground` for text on it. Light values are in `:roo
 Light, dark or system (the default). The choice is stored in `localStorage` under `eventflow.theme` only when the
 user picks one; it is a UI preference, never auth data. `public/theme-init.js` applies it before the first paint.
 Toggle: the sun/moon button in every header (`ThemeToggle`).
+
+### Phase 20C palette (copy for mobile)
+
+| Role | Light | Dark |
+|---|---|---|
+| background / foreground | `#FFFFFF` / `#0A1516` | `#0A1516` / `#F0FCFD` |
+| card / popover | `#FFFFFF` | `#101E1F` / `#162627` |
+| primary / on-primary | `#006A6A` / `#FFFFFF` | `#5FE0E0` / `#002020` |
+| secondary, accent / on | `#D9F5F5` / `#003737` | see `index.css` |
+| muted / muted-foreground | `#EAF4F4` / `#3D494A` | see `index.css` (`#A8B8B9` text) |
+| border / input / ring | `#CBD8D8` / `#7A8C8D` / `#006A6A` | `#243638` / `#5D7577` / `#5FE0E0` |
+| destructive | `#BA1A1A` | `#FFB4AB` |
+| success / warning / info | `#0E7A55` / `#B45309` / `#0B5C73` | `#5FD8A6` / `#FBBF24` / `#7FD3EA` |
+| aqua (band) / on-aqua | `#5FE0E0` / `#002020` | same |
+
+### Editorial helpers and public bands
+
+`SectionLabel` renders `[ LABEL ]` (the brackets are CSS, not text; tones `default | muted | on-aqua | on-ink`).
+`EditorialHeading` renders a bold sans heading with one italic serif accent word (`accent` prop; `as`, `size`). `PageHeader`
+takes an optional `label`. `AiAssistedPanel` is the one "AI-assisted — review before acting" note. The landing hero uses
+`AbstractArt`; to use a real photo, set `HERO_IMAGE` in `src/lib/site-config.ts` (size, alt text, source).
 
 ## 3. Components
 
@@ -185,7 +207,7 @@ as a failing test.
 the OKLCH tokens to sRGB), radius and type scale; `app_theme.dart` builds the Material 3 `ThemeData` from them.
 Widgets read extra roles with `AppPalette.of(context).statusSuccess`. A frontend unit test
 (`src/styles/mobile-tokens.test.ts`) recomputes the colours from `index.css` and fails if the Dart file drifts.
-Inter is bundled (`mobile/assets/fonts`, SIL Open Font License), so the app needs no font download.
+Inter is bundled (`mobile/assets/fonts`, SIL Open Font License), so the app needs no font download. The web moved to the teal palette in Phase 20C ([ADR 0015](adr/0015-editorial-web-redesign.md)); the mobile app is still on the old palette until its own restyle phase, and `mobile-tokens.test.ts` skips the palette-equality checks until then.
 
 - **Navigation:** a bottom bar built from permissions (Discover, Tickets, My events, Approvals, Alerts); the account
   is in the app bar. Detail screens are pushed above it.

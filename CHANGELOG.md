@@ -17,6 +17,7 @@ Version numbers in the code are still 0.x until the final bump ([docs/RELEASE.md
 - **Quality (18):** real-API browser tests in CI, generated authorization matrix, IDOR, token and input-hardening tests, AI red team, supply-chain workflow, rate limits, HSTS.
 - **Deployment (19):** production Docker images (API, AI service, nginx same-origin gateway), Render blueprint, configuration refused when unsafe, schema check at start-up, Resend e-mail sender, forwarded headers, deploy workflow, `scripts/deploy/prod-sim.sh`.
 - **Release preparation (20A):** deployed-host QA suite (`scripts/qa`, `docs/QA_STAGING.md`) with disposable accounts (`qa-users create|disable`); `neon-setup.ps1 -SecretsId -Production`; role guides, admin guide, known limitations, roadmap; single-step version bump (`scripts/release/set-version.py`); optional release signing for the Android app.
+- **Web restyle (20C):** editorial teal design for the web app in light and dark (tokens, self-hosted fonts, shared `SectionLabel` / `EditorialHeading` / `AiAssistedPanel`), redesigned public pages, attendee portal, approval center and organizer dashboard; presentation only.
 
 ### Changed
 - `ExecuteProposal` OpenAPI summary now states what it does (always 501 `ai-not-enabled` by design: AI proposals are never executed automatically).
