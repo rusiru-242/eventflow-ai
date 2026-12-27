@@ -58,7 +58,7 @@ jobs:
           - { name: ai-service, context: ai-service }
           - { name: web, context: frontend }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Trigger the host deploy hooks
         env:
           HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}

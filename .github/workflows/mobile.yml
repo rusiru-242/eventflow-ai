@@ -24,7 +24,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Setup Flutter (stable)
         uses: subosito/flutter-action@v2
